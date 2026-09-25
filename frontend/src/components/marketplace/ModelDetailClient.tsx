@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -45,11 +45,15 @@ interface ReviewsResponse {
  * the review were gone with nothing offering to bring them back. The main
  * action higher up the same page already says "Sign in to use this model", so
  * the page knows before the typing starts. Say it here too.
+ *
+ * The same goes for a signed-in reader who has not used the model yet, or has
+ * reviewed it already: `blockedReason` says why, in place of the button.
  */
 export function ReviewsHeader({
   total,
   isAuthenticated,
   isOwnModel,
+  blockedReason = null,
   onWrite,
   onSignIn,
 }: {
@@ -58,6 +62,8 @@ export function ReviewsHeader({
   isAuthenticated: boolean;
   /** The reader's organization published this model, so it cannot review it. */
   isOwnModel: boolean;
+  /** Why a signed-in reader cannot review yet, already translated; null when they can. */
+  blockedReason?: string | null;
   onWrite: () => void;
   onSignIn: () => void;
 }) {
@@ -73,6 +79,10 @@ export function ReviewsHeader({
         // in a minute, so the server refuses this one; saying so here means the
         // form is never offered for something that cannot be sent.
         <p className="text-sm text-muted-foreground">{t("cannotReviewOwnModel")}</p>
+      ) : isAuthenticated && blockedReason ? (
+        <p className="text-sm text-muted-foreground" data-testid="marketplace-review-blocked">
+          {blockedReason}
+        </p>
       ) : (
         <Button
           variant="outline"
@@ -113,6 +123,11 @@ export function ModelDetailClient({ modelId }: { modelId: string }) {
   const [reviewComment, setReviewComment] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
 
+  // Why the reader cannot review yet, as the code a submit would be refused
+  // with. People filled in the whole form and only then learned they had to
+  // use the model first (full-site browser test, 2026-09-25).
+  const [reviewBlockCode, setReviewBlockCode] = useState<string | null>(null);
+
   // Report
   const [reportingReviewId, setReportingReviewId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState("");
@@ -140,6 +155,24 @@ export function ModelDetailClient({ modelId }: { modelId: string }) {
       cancelled = true;
     };
   }, [isAuthenticated, modelId]);
+
+  const loadReviewEligibility = useCallback(async () => {
+    try {
+      const status = await api.getReviewEligibility(modelId);
+      setReviewBlockCode(status.can_review ? null : status.code);
+    } catch {
+      // Unknown: offer the form, and the submit says why if it is refused.
+      setReviewBlockCode(null);
+    }
+  }, [modelId]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setReviewBlockCode(null);
+      return;
+    }
+    void loadReviewEligibility();
+  }, [isAuthenticated, loadReviewEligibility]);
 
   const toggleFavorite = async () => {
     const next = !isFavorite;
@@ -230,6 +263,7 @@ export function ModelDetailClient({ modelId }: { modelId: string }) {
       setReviewTitle("");
       setReviewComment("");
       loadReviews();
+      void loadReviewEligibility();
     } catch (err) {
       // The API's `detail` is English by contract; a refusal that names itself
       // is rendered from its code instead.
@@ -280,9 +314,11 @@ export function ModelDetailClient({ modelId }: { modelId: string }) {
   }
 
   // The reader's organization published this model, so it cannot review it.
-  const isOwnModel = Boolean(
-    organization?.id && model.author_organization_id === organization.id,
-  );
+  const isOwnModel =
+    reviewBlockCode === "review.own_model" ||
+    Boolean(organization?.id && model.author_organization_id === organization.id);
+  const reviewBlockedReason =
+    reviewBlockCode && reviewBlockCode !== "review.own_model" ? tError(reviewBlockCode) : null;
 
   const hasSectionContent = Boolean(
     model.section_overview ||
@@ -469,6 +505,7 @@ export function ModelDetailClient({ modelId }: { modelId: string }) {
           total={reviews?.total ?? null}
           isAuthenticated={isAuthenticated}
           isOwnModel={isOwnModel}
+          blockedReason={reviewBlockedReason}
           onWrite={() => setShowReviewForm(!showReviewForm)}
           onSignIn={() => router.push(loginPathReturningTo(`/marketplace/${modelId}`))}
         />

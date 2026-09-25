@@ -1410,6 +1410,17 @@ export const api = {
     return request(`/api/v2/models/catalog/${catalogId}/reviews`, { params });
   },
 
+  /**
+   * Whether the signed-in user may review this model. `code` is the error code
+   * a submit would be refused with (`review.requires_use`, …), so the page can
+   * say it before the form is filled in.
+   */
+  getReviewEligibility(
+    catalogId: string,
+  ): Promise<{ can_review: boolean; code: string | null }> {
+    return request(`/api/v2/models/catalog/${catalogId}/reviews/eligibility`);
+  },
+
   createReview(
     catalogId: string,
     data: { rating: number; title?: string; comment?: string },

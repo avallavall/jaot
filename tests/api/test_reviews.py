@@ -481,3 +481,138 @@ class TestReportingAReviewIsOneVoicePerPerson:
         assert len(rows) == 1
         assert rows[0].user_id == test_admin_user.id
         assert rows[0].reason == "Abusive"
+
+
+class TestTheModelPageAsksBeforeOfferingTheForm:
+    """``GET /models/catalog/{id}/reviews/eligibility``.
+
+    People filled in the whole review form and only learned on submit that
+    they had to use the model first (full-site browser test, 2026-09-25). The
+    page now asks first. The answer comes from the same rules the create route
+    applies, so the code it gives is the code a submit would be refused with.
+    """
+
+    _URL = "/api/v2/models/catalog/{}/reviews/eligibility"
+
+    def test_a_visitor_who_is_not_signed_in_gets_401(self, client, db_session, test_organization):
+        _listing(db_session, test_organization, pid="elig_anon")
+        db_session.commit()
+
+        res = client.get(self._URL.format("elig_anon"))
+
+        assert res.status_code == 401, res.text
+
+    def test_an_unknown_model_is_404(self, authenticated_client):
+        res = authenticated_client.get(self._URL.format("elig_missing"))
+
+        assert res.status_code == 404, res.text
+
+    def test_a_model_never_used_says_use_it_first(
+        self, authenticated_client, db_session, test_organization_2
+    ):
+        _listing(db_session, test_organization_2, pid="elig_unused")
+        db_session.commit()
+
+        res = authenticated_client.get(self._URL.format("elig_unused"))
+
+        assert res.status_code == 200, res.text
+        assert res.json() == {"can_review": False, "code": "review.requires_use"}
+
+    def test_a_copy_never_run_says_run_it_first(
+        self, authenticated_client, db_session, test_organization, test_organization_2, test_user
+    ):
+        _listing(db_session, test_organization_2, pid="elig_fork_only")
+        _fork(
+            db_session,
+            test_organization,
+            test_user,
+            listing_id="elig_fork_only",
+            fork_id="fork_elig_1",
+        )
+        db_session.commit()
+
+        res = authenticated_client.get(self._URL.format("elig_fork_only"))
+
+        assert res.json() == {"can_review": False, "code": "review.requires_run"}
+
+    def test_a_used_model_can_be_reviewed(
+        self, authenticated_client, db_session, test_organization, test_organization_2, test_user
+    ):
+        _listing(db_session, test_organization_2, pid="elig_used")
+        _fork(
+            db_session, test_organization, test_user, listing_id="elig_used", fork_id="fork_elig_2"
+        )
+        _completed_execution(
+            db_session, test_organization, test_user, fork_id="fork_elig_2", exe_id="exe_elig_2"
+        )
+        db_session.commit()
+
+        res = authenticated_client.get(self._URL.format("elig_used"))
+
+        assert res.json() == {"can_review": True, "code": None}
+        # Asking writes nothing.
+        assert (
+            db_session.query(ModelReview)
+            .filter(ModelReview.model_project_id == "elig_used")
+            .count()
+            == 0
+        )
+
+    def test_a_second_review_is_refused_up_front(
+        self, authenticated_client, db_session, test_organization, test_organization_2, test_user
+    ):
+        _listing(db_session, test_organization_2, pid="elig_dup")
+        _fork(
+            db_session, test_organization, test_user, listing_id="elig_dup", fork_id="fork_elig_3"
+        )
+        _completed_execution(
+            db_session, test_organization, test_user, fork_id="fork_elig_3", exe_id="exe_elig_3"
+        )
+        db_session.add(
+            ModelReview(
+                id="existing_elig_rev",
+                model_project_id="elig_dup",
+                user_id=test_user.id,
+                organization_id=test_organization.id,
+                rating=4,
+            )
+        )
+        db_session.commit()
+
+        res = authenticated_client.get(self._URL.format("elig_dup"))
+
+        assert res.json() == {"can_review": False, "code": "review.already_reviewed"}
+
+    def test_the_publishing_organization_is_told_up_front(
+        self, authenticated_client, db_session, test_organization, test_user
+    ):
+        _listing(db_session, test_organization, pid="elig_own")
+        _fork(
+            db_session, test_organization, test_user, listing_id="elig_own", fork_id="fork_elig_4"
+        )
+        _completed_execution(
+            db_session, test_organization, test_user, fork_id="fork_elig_4", exe_id="exe_elig_4"
+        )
+        db_session.commit()
+
+        res = authenticated_client.get(self._URL.format("elig_own"))
+
+        assert res.json() == {"can_review": False, "code": "review.own_model"}
+
+    # CONTRACT-TEST: the page's up-front answer and the submit agree on the code
+    def test_the_answer_matches_what_a_submit_is_refused_with(
+        self, authenticated_client, db_session, test_organization, test_organization_2, test_user
+    ):
+        _listing(db_session, test_organization_2, pid="elig_agree")
+        _fork(
+            db_session, test_organization, test_user, listing_id="elig_agree", fork_id="fork_elig_5"
+        )
+        db_session.commit()
+
+        asked = authenticated_client.get(self._URL.format("elig_agree")).json()
+        submitted = authenticated_client.post(
+            "/api/v2/models/catalog/elig_agree/reviews", json=_REVIEW
+        )
+
+        assert submitted.status_code == 403, submitted.text
+        assert asked["code"] == submitted.json()["code"] == "review.requires_run"

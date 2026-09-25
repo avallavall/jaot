@@ -9,6 +9,7 @@ seeded a fork ModelProject from the listing (``source_ref``) and completed an ex
 
 import logging
 import uuid
+from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import and_, func, or_
@@ -29,6 +30,7 @@ from app.schemas.common import StatusResponse
 from app.schemas.profile import (
     CreateReviewRequest,
     ReportRequest,
+    ReviewEligibilityResponse,
     ReviewListResponse,
     ReviewResponse,
 )
@@ -137,6 +139,109 @@ def get_model_reviews(
     )
 
 
+@dataclass(frozen=True)
+class _ReviewBlocker:
+    """Why a user may not review a listing, in the shape the create route raises."""
+
+    status_code: int
+    detail: str
+    code: str
+
+
+def _review_blocker(db: Session, listing: ModelProjectListing, user: User) -> _ReviewBlocker | None:
+    """The first rule that stops ``user`` from reviewing ``listing``, or None.
+
+    One place for the rules, so the create route and the eligibility read can
+    never disagree. The order is the order the create route has always checked.
+    """
+    if listing.author_organization_id == user.organization_id:
+        return _ReviewBlocker(
+            status.HTTP_403_FORBIDDEN,
+            "You cannot review a model your own organization published.",
+            "review.own_model",
+        )
+
+    existing = (
+        db.query(ModelReview.id)
+        .filter(
+            ModelReview.model_project_id == listing.model_project_id,
+            ModelReview.user_id == user.id,
+        )
+        .first()
+    )
+    if existing:
+        return _ReviewBlocker(
+            status.HTTP_400_BAD_REQUEST,
+            "You have already reviewed this model",
+            "review.already_reviewed",
+        )
+
+    # "Used it" = the org seeded a fork ModelProject from this listing and ran it.
+    fork_ids = [
+        pid
+        for (pid,) in db.query(ModelProject.id)
+        .filter(
+            ModelProject.organization_id == user.organization_id,
+            ModelProject.source_ref == listing.model_project_id,
+        )
+        .all()
+    ]
+    if not fork_ids:
+        # Coded, so the page can say it in the reader's language; the detail is
+        # English by contract and reached every locale as it was.
+        return _ReviewBlocker(
+            status.HTTP_403_FORBIDDEN,
+            "You must use this model in the studio before reviewing",
+            "review.requires_use",
+        )
+
+    executed = (
+        db.query(ModelExecution.id)
+        .filter(
+            ModelExecution.organization_id == user.organization_id,
+            ModelExecution.status == "completed",
+            or_(
+                ModelExecution.model_project_id.in_(fork_ids),
+                and_(
+                    ModelExecution.source_kind == "model_project",
+                    ModelExecution.source_id.in_(fork_ids),
+                ),
+            ),
+        )
+        .first()
+    )
+    if not executed:
+        return _ReviewBlocker(
+            status.HTTP_403_FORBIDDEN,
+            "You must successfully run this model before reviewing",
+            "review.requires_run",
+        )
+    return None
+
+
+@router.get(
+    "/models/catalog/{catalog_id}/reviews/eligibility",
+    response_model=ReviewEligibilityResponse,
+)
+def review_eligibility(
+    catalog_id: str,
+    db: DBSession,
+    current_user: User = Depends(get_current_user),
+) -> ReviewEligibilityResponse:
+    """Whether the signed-in user may review this model, and if not, why.
+
+    The model page asks this before it offers the review form. People filled
+    in the whole form and only learned on submit that they had to use the
+    model first (full-site browser test, 2026-09-25). ``code`` is the same code
+    the create route would answer with.
+    """
+    listing = _listing_or_404(db, catalog_id)
+    blocker = _review_blocker(db, listing, current_user)
+    if blocker is None:
+        return ReviewEligibilityResponse(can_review=True, code=None)
+    return ReviewEligibilityResponse(can_review=False, code=blocker.code)
+
+
 @router.post("/models/catalog/{catalog_id}/reviews", response_model=ReviewResponse)
 def create_review(
     catalog_id: str,
@@ -154,69 +259,10 @@ def create_review(
     """
     listing = _listing_or_404(db, catalog_id)
 
-    if listing.author_organization_id == current_user.organization_id:
+    blocker = _review_blocker(db, listing, current_user)
+    if blocker is not None:
         raise CodedHTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You cannot review a model your own organization published.",
-            code="review.own_model",
-        )
-
-    existing = (
-        db.query(ModelReview)
-        .filter(
-            ModelReview.model_project_id == catalog_id,
-            ModelReview.user_id == current_user.id,
-        )
-        .first()
-    )
-
-    if existing:
-        raise CodedHTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="You have already reviewed this model",
-            code="review.already_reviewed",
-        )
-
-    # "Used it" = the org seeded a fork ModelProject from this listing and ran it.
-    fork_ids = [
-        pid
-        for (pid,) in db.query(ModelProject.id)
-        .filter(
-            ModelProject.organization_id == current_user.organization_id,
-            ModelProject.source_ref == catalog_id,
-        )
-        .all()
-    ]
-    if not fork_ids:
-        # Coded, so the page can say it in the reader's language; the detail is
-        # English by contract and reached every locale as it was.
-        raise CodedHTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You must use this model in the studio before reviewing",
-            code="review.requires_use",
-        )
-
-    executed = (
-        db.query(ModelExecution)
-        .filter(
-            ModelExecution.organization_id == current_user.organization_id,
-            ModelExecution.status == "completed",
-            or_(
-                ModelExecution.model_project_id.in_(fork_ids),
-                and_(
-                    ModelExecution.source_kind == "model_project",
-                    ModelExecution.source_id.in_(fork_ids),
-                ),
-            ),
-        )
-        .first()
-    )
-
-    if not executed:
-        raise CodedHTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You must successfully run this model before reviewing",
-            code="review.requires_run",
+            status_code=blocker.status_code, detail=blocker.detail, code=blocker.code
         )
 
     review = ModelReview(

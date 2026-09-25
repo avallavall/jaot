@@ -83,6 +83,15 @@ class ReviewListResponse(BaseModel):
     rating_distribution: dict[int, int]  # {1: count, 2: count, ...}
 
 
+class ReviewEligibilityResponse(BaseModel):
+    """Whether the current user may review a model, and the reason when not."""
+
+    can_review: bool
+    # One of the codes the create route refuses with: review.own_model,
+    # review.already_reviewed, review.requires_use, review.requires_run.
+    code: str | None = None
+
+
 class CreateReviewRequest(BaseModel):
     """Request to create a review."""
 

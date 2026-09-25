@@ -78,3 +78,60 @@ describe("the review control over a model's reviews", () => {
     expect(onWrite).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * A signed-in reader who had not used the model filled in the whole form and
+ * learned only on submit that they had to use it first (full-site browser
+ * test, 2026-09-25). The page now asks the server first and says why here.
+ */
+describe("the review control when the reader cannot review yet", () => {
+  it("says why instead of offering the form", () => {
+    const onWrite = vi.fn();
+    render(
+      <ReviewsHeader
+        total={1}
+        isAuthenticated
+        isOwnModel={false}
+        blockedReason="Use this model in the studio before you review it."
+        onWrite={onWrite}
+        onSignIn={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId(WRITE_REVIEW)).not.toBeInTheDocument();
+    expect(screen.getByTestId("marketplace-review-blocked").textContent).toBe(
+      "Use this model in the studio before you review it.",
+    );
+  });
+
+  it("still offers sign-in to a visitor, whatever the reason says", () => {
+    render(
+      <ReviewsHeader
+        total={1}
+        isAuthenticated={false}
+        isOwnModel={false}
+        blockedReason="stale reason"
+        onWrite={vi.fn()}
+        onSignIn={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId(WRITE_REVIEW).textContent).toContain("signInToReview");
+    expect(screen.queryByTestId("marketplace-review-blocked")).not.toBeInTheDocument();
+  });
+
+  it("offers the form when nothing blocks it", () => {
+    render(
+      <ReviewsHeader
+        total={1}
+        isAuthenticated
+        isOwnModel={false}
+        blockedReason={null}
+        onWrite={vi.fn()}
+        onSignIn={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId(WRITE_REVIEW).textContent).toContain("writeReview");
+  });
+});

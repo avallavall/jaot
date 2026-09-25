@@ -34,6 +34,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ### Changed
 - **Sign-up links follow the registration setting.** When an instance takes no new accounts, the home page, the footer and the sign-in page offer "Sign in". Before, six buttons led to a form that said "Registration is currently closed".
+- **"Write a Review" says up front when you cannot review yet.** A model page now says "Use this model in the studio before you review it" (or that you reviewed it already) in place of the button. Before, people filled in the whole form and learned it only on submit.
 
 ### Fixed
 - **On a phone, the public header had no menu.** At 390 px wide it hid Marketplace and Docs and showed no button, so a visitor reached them only through the footer. A menu button now holds both links.

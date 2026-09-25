@@ -2206,6 +2206,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/models/catalog/{catalog_id}/reviews/eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review Eligibility
+         * @description Whether the signed-in user may review this model, and if not, why.
+         *
+         *     The model page asks this before it offers the review form. People filled
+         *     in the whole form and only learned on submit that they had to use the
+         *     model first (full-site browser test, 2026-09-25). ``code`` is the same code
+         *     the create route would answer with.
+         */
+        get: operations["review_eligibility_api_v2_models_catalog__catalog_id__reviews_eligibility_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/models/catalog/{model_id}": {
         parameters: {
             query?: never;
@@ -9959,6 +9984,16 @@ export interface components {
             };
         };
         /**
+         * ReviewEligibilityResponse
+         * @description Whether the current user may review a model, and the reason when not.
+         */
+        ReviewEligibilityResponse: {
+            /** Can Review */
+            can_review: boolean;
+            /** Code */
+            code?: string | null;
+        };
+        /**
          * ReviewListResponse
          * @description Paginated list of reviews.
          */
@@ -12042,6 +12077,7 @@ export type ReportRequest = components['schemas']['ReportRequest'];
 export type ResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
 export type RestoreRequest = components['schemas']['RestoreRequest'];
 export type RestoreResponse = components['schemas']['RestoreResponse'];
+export type ReviewEligibilityResponse = components['schemas']['ReviewEligibilityResponse'];
 export type ReviewListResponse = components['schemas']['ReviewListResponse'];
 export type ReviewReportResponse = components['schemas']['ReviewReportResponse'];
 export type ReviewResponse = components['schemas']['ReviewResponse'];
@@ -15720,6 +15756,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_eligibility_api_v2_models_catalog__catalog_id__reviews_eligibility_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                catalog_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewEligibilityResponse"];
                 };
             };
             /** @description Validation Error */
