@@ -8,7 +8,33 @@ import { describe, it, expect } from "vitest";
  * `input_data.variables` the whole time.
  */
 
-import { boundStatus, readVariableBounds } from "../variable-bounds";
+import { boundStatus, hasIntegerVariables, readVariableBounds } from "../variable-bounds";
+
+// The Sensitivity tab explains an empty integer run differently from an empty
+// linear one, so it has to tell the two apart from the stored problem.
+describe("hasIntegerVariables", () => {
+  it("finds an integer or a binary variable", () => {
+    expect(
+      hasIntegerVariables({ variables: [{ name: "x" }, { name: "y", type: "integer" }] }),
+    ).toBe(true);
+    expect(hasIntegerVariables({ variables: [{ name: "b", type: "binary" }] })).toBe(true);
+  });
+
+  it("reads a model of continuous variables as linear", () => {
+    expect(
+      hasIntegerVariables({
+        variables: [{ name: "x", type: "continuous" }, { name: "y" }],
+      }),
+    ).toBe(false);
+  });
+
+  it("claims nothing for a payload it cannot read", () => {
+    expect(hasIntegerVariables(undefined)).toBe(false);
+    expect(hasIntegerVariables(null)).toBe(false);
+    expect(hasIntegerVariables({ variables: "not a list" })).toBe(false);
+    expect(hasIntegerVariables({ variables: [null, 3] })).toBe(false);
+  });
+});
 
 describe("readVariableBounds", () => {
   it("reads the range each variable was declared with", () => {

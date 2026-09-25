@@ -20,7 +20,7 @@ import { InfeasibilityPanel } from "@/components/solve/InfeasibilityPanel";
 import { OriginBadge } from "@/components/solve/OriginBadge";
 import { noModelMessageKey } from "@/lib/execution-origin";
 import { solverErrorText, type CodedSolverError } from "@/lib/solver-error";
-import { readVariableBounds } from "@/lib/variable-bounds";
+import { hasIntegerVariables, readVariableBounds } from "@/lib/variable-bounds";
 import { SolveFactCard } from "@/components/solve/SolveFactCard";
 import { MultiObjectiveRunView } from "@/components/solve/MultiObjectiveRunView";
 import { MULTI_OBJECTIVE_STATUS, readMultiObjective } from "@/lib/multi-objective-run";
@@ -62,7 +62,11 @@ export default function ExecutionDetailPage() {
   // stored, which this page already holds — four columns of the Solution
   // Explorer were placeholders for want of passing it down.
   const variableBounds = readVariableBounds(execution?.input_data);
+  const isIntegerModel = hasIntegerVariables(execution?.input_data);
   const isInfeasible = execution?.solver_status === "infeasible";
+  // The what-if by re-solves heads the Sensitivity tab. The tab's empty message
+  // points to it only when it is actually there.
+  const showsWhatIf = Boolean(resultData) && !isInfeasible && variables.length > 0;
   // infeasibility_analysis is an additive result_data field (P2); read it loosely so
   // a revisit shows the cached conflict immediately without depending on regen drift.
   const infeasibilityAnalysis =
@@ -394,7 +398,7 @@ export default function ExecutionDetailPage() {
                   the question the LP-relaxation duals below only approximate, and
                   it belongs in the tab that carries the name. It used to sit at
                   the bottom of Results, where nobody looking for sensitivity went. */}
-              {resultData && !isInfeasible && variables.length > 0 && (
+              {showsWhatIf && (
                 <div className="mb-8">
                   <ScenarioAnalysisSection executionId={executionId} />
                 </div>
@@ -404,6 +408,8 @@ export default function ExecutionDetailPage() {
                 solverName={effectiveSolver}
                 capabilities={solverCapabilities}
                 solverStatus={execution.solver_status}
+                isIntegerModel={isIntegerModel}
+                whatIfAbove={showsWhatIf}
               />
             </TabsContent>
           </Tabs>

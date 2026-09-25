@@ -3463,7 +3463,9 @@
       "rangingUnavailable": "Bereichsanalyse für Zielfunktion und rechte Seite ist für diesen Solver nicht verfügbar.",
       "nonZeroRcOnly": "Nur reduzierte Kosten ungleich null ({shown}/{total})",
       "allRcZero": "Alle Variablen haben reduzierte Kosten von null. Filter abwählen, um alle aufzulisten.",
-      "allZeroShadowPrices": "Alle Schattenpreise sind 0. In diesem Optimum ist keine Constraint am Rand bindend. Das ist bei ganzzahligen Modellen üblich, deren LP-Relaxations-Duale wenig Aussagekraft haben."
+      "allZeroShadowPrices": "Alle Schattenpreise sind 0. In diesem Optimum ist keine Constraint am Rand bindend. Das ist bei ganzzahligen Modellen üblich, deren LP-Relaxations-Duale wenig Aussagekraft haben.",
+      "integerNoDuals": "Schattenpreise und reduzierte Kosten gibt es nur für lineare Modelle. Dieses Modell hat ganzzahlige oder binäre Variablen, daher hat diese Ausführung keine.",
+      "integerNoDualsWhatIf": "Schattenpreise und reduzierte Kosten gibt es nur für lineare Modelle. Dieses Modell hat ganzzahlige oder binäre Variablen, daher hat diese Ausführung keine. Die Analyse „Was wäre, wenn sich etwas ändert?“ oben funktioniert mit ganzzahligen Modellen. Sie löst das Modell erneut, um zu messen, was eine Einheit mehr einer Grenze wert ist."
     },
     "explainer": {
       "title": "Diese Lösung erklären",

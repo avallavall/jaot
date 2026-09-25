@@ -3463,7 +3463,9 @@
       "rangingUnavailable": "L'analyse de plages d'objectif et de second membre n'est pas disponible pour ce solveur.",
       "nonZeroRcOnly": "Coût réduit non nul uniquement ({shown}/{total})",
       "allRcZero": "Toutes les variables ont un coût réduit nul. Décochez le filtre pour les lister.",
-      "allZeroShadowPrices": "Tous les prix duaux valent 0. À cet optimum, aucune contrainte n'est limitante à la marge. C'est courant dans les modèles entiers, où les duaux de la relaxation LP portent peu d'information."
+      "allZeroShadowPrices": "Tous les prix duaux valent 0. À cet optimum, aucune contrainte n'est limitante à la marge. C'est courant dans les modèles entiers, où les duaux de la relaxation LP portent peu d'information.",
+      "integerNoDuals": "Les prix duaux et les coûts réduits n'existent que pour les modèles linéaires. Ce modèle a des variables entières ou binaires, donc cette exécution n'en a pas.",
+      "integerNoDualsWhatIf": "Les prix duaux et les coûts réduits n'existent que pour les modèles linéaires. Ce modèle a des variables entières ou binaires, donc cette exécution n'en a pas. L'analyse « Et si les choses changeaient ? » ci-dessus fonctionne avec les modèles en nombres entiers. Elle résout de nouveau le modèle pour mesurer ce que vaut une unité de plus d'une limite."
     },
     "explainer": {
       "title": "Expliquer cette solution",

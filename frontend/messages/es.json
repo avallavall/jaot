@@ -3463,7 +3463,9 @@
       "rangingUnavailable": "El análisis de rangos de objetivo y de lado derecho no está disponible para este solver.",
       "nonZeroRcOnly": "Solo coste reducido distinto de cero ({shown}/{total})",
       "allRcZero": "Todas las variables tienen coste reducido cero. Desmarca el filtro para listarlas.",
-      "allZeroShadowPrices": "Todos los precios sombra son 0. En este óptimo ninguna restricción limita en el margen. Es habitual en modelos enteros, donde los duales de la relajación LP aportan poca información."
+      "allZeroShadowPrices": "Todos los precios sombra son 0. En este óptimo ninguna restricción limita en el margen. Es habitual en modelos enteros, donde los duales de la relajación LP aportan poca información.",
+      "integerNoDuals": "Los precios sombra y los costes reducidos solo existen en los modelos lineales. Este modelo tiene variables enteras o binarias, así que esta ejecución no los tiene.",
+      "integerNoDualsWhatIf": "Los precios sombra y los costes reducidos solo existen en los modelos lineales. Este modelo tiene variables enteras o binarias, así que esta ejecución no los tiene. El análisis «¿Y si algo cambiara?» de arriba sí funciona con modelos enteros. Vuelve a resolver el modelo para medir cuánto vale una unidad más de un límite."
     },
     "explainer": {
       "title": "Explicar esta solución",

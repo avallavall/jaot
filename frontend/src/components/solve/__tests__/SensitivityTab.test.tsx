@@ -99,6 +99,62 @@ describe("SensitivityTab empty state", () => {
     expect(screen.getByTestId("sensitivity-empty")).toHaveTextContent("solve.sensitivity.noData");
   });
 
+  // An integer run said "No sensitivity data available" and nothing else. It
+  // now says why (duals exist for linear models only) and points to the what-if
+  // analysis above the tab, which works on integer models.
+  it("says an integer model has no duals and points to the what-if above", () => {
+    render(
+      <SensitivityTab
+        sensitivity={null}
+        solverName="highs"
+        capabilities={COMPUTES_DUALS}
+        solverStatus="optimal"
+        isIntegerModel
+        whatIfAbove
+      />
+    );
+    expect(screen.getByTestId("sensitivity-empty")).toHaveTextContent(
+      "solve.sensitivity.integerNoDualsWhatIf"
+    );
+  });
+
+  it("does not point to a what-if analysis that is not on the page", () => {
+    render(
+      <SensitivityTab
+        sensitivity={null}
+        solverName="highs"
+        capabilities={COMPUTES_DUALS}
+        solverStatus="optimal"
+        isIntegerModel
+      />
+    );
+    const empty = screen.getByTestId("sensitivity-empty");
+    expect(empty).toHaveTextContent("solve.sensitivity.integerNoDuals");
+    expect(empty).not.toHaveTextContent("integerNoDualsWhatIf");
+  });
+
+  it("keeps the infeasible and solver explanations ahead of the integer one", () => {
+    const { unmount } = render(
+      <SensitivityTab sensitivity={null} solverStatus="infeasible" isIntegerModel whatIfAbove />
+    );
+    expect(screen.getByTestId("sensitivity-empty")).toHaveTextContent(
+      "solve.sensitivity.infeasibleNoDuals"
+    );
+    unmount();
+    render(
+      <SensitivityTab
+        sensitivity={null}
+        solverName="hexaly"
+        capabilities={NO_DUALS}
+        isIntegerModel
+        whatIfAbove
+      />
+    );
+    expect(screen.getByTestId("sensitivity-empty")).toHaveTextContent(
+      "solve.sensitivity.solverNoDuals"
+    );
+  });
+
   // The explanation is for an EMPTY tab only — a solver flagged as dual-less
   // that somehow carries data must still render the data.
   it("renders the data rather than an excuse when sensitivity is present", () => {

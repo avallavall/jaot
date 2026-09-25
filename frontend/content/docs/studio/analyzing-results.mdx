@@ -48,6 +48,8 @@ The classic **LP-relaxation shadow prices** are still available, demoted into a 
 
 The exact analysis tells you what is tight. It cannot tell you what loosening it is _worth_ — in a MIP that question has no reliable closed form, which is why the shadow prices above are demoted. **What if things changed?** answers it the honest way: it perturbs the model and solves it again.
 
+It sits at the top of the execution page's **Sensitivity** tab. Most solvers return no shadow prices at all for a model with integer or binary variables. In that case the tab says so and points to this analysis, which works on integer models.
+
 Two kinds of scenario, both measured on the real model:
 
 - **Price of one unit** — each top binding constraint is loosened and tightened by δ (one whole unit on integral data, 1% otherwise) and re-solved. The tornado chart shows the objective change **per unit** of right-hand side, so rows with different δ compare directly: "one more hour on machine 3 is worth −420 €, one more truck −80 €". Green improves the objective, red worsens it.

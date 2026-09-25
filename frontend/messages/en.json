@@ -3500,7 +3500,9 @@
       "rangingUnavailable": "Objective and right-hand-side ranging are not available for this solver build.",
       "nonZeroRcOnly": "Non-zero reduced cost only ({shown}/{total})",
       "allRcZero": "Every variable has a zero reduced cost. Untick the filter to list them all.",
-      "allZeroShadowPrices": "All shadow prices are 0. At this optimum no constraint is limiting at the margin. This is common in integer models, where the LP-relaxation duals carry little information."
+      "allZeroShadowPrices": "All shadow prices are 0. At this optimum no constraint is limiting at the margin. This is common in integer models, where the LP-relaxation duals carry little information.",
+      "integerNoDuals": "Shadow prices and reduced costs exist for linear models only. This model has integer or binary variables, so this run has none.",
+      "integerNoDualsWhatIf": "Shadow prices and reduced costs exist for linear models only. This model has integer or binary variables, so this run has none. The \"What if things changed?\" analysis above works on integer models. It re-solves the model to measure what one more unit of a limit is worth."
     },
     "explainer": {
       "title": "Explain this solution",

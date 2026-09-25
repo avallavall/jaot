@@ -23,6 +23,10 @@ interface SensitivityTabProps {
   capabilities?: SolverCapabilities;
   /** Solver status of the run — also only used to explain an empty tab. */
   solverStatus?: string | null;
+  /** The model has integer or binary variables. Only used to explain an empty tab. */
+  isIntegerModel?: boolean;
+  /** The what-if analysis is shown above this tab, so an empty tab can point to it. */
+  whatIfAbove?: boolean;
 }
 
 interface ChartEntry {
@@ -41,6 +45,8 @@ export function SensitivityTab({
   solverName,
   capabilities,
   solverStatus,
+  isIntegerModel = false,
+  whatIfAbove = false,
 }: SensitivityTabProps) {
   const t = useTranslations("solve.sensitivity");
   // Default ON (owner ask 2026-07-16): in large models most BASIC variables
@@ -57,13 +63,21 @@ export function SensitivityTab({
     // (Hexaly is a metaheuristic) never had any, so point at the exact analysis
     // instead — it is solver-agnostic. Unknown capabilities keep the old wording
     // rather than guessing a cause.
+    // An integer model has no shadow prices at all, whatever the solver. The
+    // what-if analysis re-solves the model, so it works on integer models, and
+    // on the execution page it sits right above this tab. Nobody found it while
+    // this tab only said "no data".
     const cannotComputeDuals = !!solverName && capabilities?.sensitivity === false;
     const emptyMessage =
       solverStatus === "infeasible"
         ? t("infeasibleNoDuals")
         : cannotComputeDuals
           ? t("solverNoDuals", { solver: solverDisplayName(solverName ?? "") })
-          : t("noData");
+          : isIntegerModel
+            ? whatIfAbove
+              ? t("integerNoDualsWhatIf")
+              : t("integerNoDuals")
+            : t("noData");
     return (
       <div
         className="flex items-center justify-center py-16 px-6 text-center text-muted-foreground text-sm"

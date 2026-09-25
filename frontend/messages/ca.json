@@ -3463,7 +3463,9 @@
       "rangingUnavailable": "L'anàlisi de rangs d'objectiu i de terme independent no està disponible per a aquest solver.",
       "nonZeroRcOnly": "Només cost reduït diferent de zero ({shown}/{total})",
       "allRcZero": "Totes les variables tenen cost reduït zero. Desmarca el filtre per llistar-les.",
-      "allZeroShadowPrices": "Tots els preus ombra són 0. En aquest òptim cap restricció limita al marge. És habitual en models enters, on els duals de la relaxació LP aporten poca informació."
+      "allZeroShadowPrices": "Tots els preus ombra són 0. En aquest òptim cap restricció limita al marge. És habitual en models enters, on els duals de la relaxació LP aporten poca informació.",
+      "integerNoDuals": "Els preus ombra i els costos reduïts només existeixen en els models lineals. Aquest model té variables enteres o binàries, així que aquesta execució no en té.",
+      "integerNoDualsWhatIf": "Els preus ombra i els costos reduïts només existeixen en els models lineals. Aquest model té variables enteres o binàries, així que aquesta execució no en té. L'anàlisi «I si alguna cosa canviés?» de dalt sí que funciona amb models enters. Torna a resoldre el model per mesurar quant val una unitat més d'un límit."
     },
     "explainer": {
       "title": "Explica aquesta solució",

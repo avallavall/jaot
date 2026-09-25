@@ -49,6 +49,24 @@ export function readVariableBounds(inputData: unknown): Record<string, VariableB
   return bounds;
 }
 
+/**
+ * Whether a stored problem declares an integer or binary variable.
+ *
+ * Shadow prices and reduced costs exist for linear models only. The Sensitivity
+ * tab of an integer run said "No sensitivity data available" and nothing more,
+ * so it needs to know which kind of model it is explaining. Reads the same
+ * `input_data.variables` as `readVariableBounds`. Anything that is not a stored
+ * problem counts as "not known to be integer".
+ */
+export function hasIntegerVariables(inputData: unknown): boolean {
+  const variables = (inputData as { variables?: unknown } | null | undefined)?.variables;
+  if (!Array.isArray(variables)) return false;
+  return variables.some((entry) => {
+    const type = (entry as { type?: unknown } | null)?.type;
+    return type === "integer" || type === "binary";
+  });
+}
+
 /** Which bound a value is sitting on, and how far it is from the nearest one. */
 export interface BoundStatus {
   /** The bound the value has reached, or null when it is between them. */
