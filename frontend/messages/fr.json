@@ -1012,6 +1012,7 @@
     "cta": {
       "title": "Commencez à optimiser",
       "subtitle": "Gratuit et open source. Créez un compte et résolvez un premier modèle aujourd'hui, ou installez toute la plateforme sur votre propre serveur.",
+      "subtitleClosed": "Gratuit et open source. Connectez-vous pour résoudre un modèle, ou installez toute la plateforme sur votre propre serveur.",
       "button": "Créer un compte"
     },
     "footer": {

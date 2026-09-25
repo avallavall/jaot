@@ -20,6 +20,7 @@ import { buildPageMetadata } from "@/lib/seo/metadata";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildOrganizationSchema, buildWebSiteSchema } from "@/lib/seo/schemas";
 import { BASE_URL } from "@/lib/seo/urls";
+import { fetchSignupOpen } from "@/lib/signup-status";
 import {
   AlertTriangle,
   ArrowRight,
@@ -198,6 +199,9 @@ const MCP_TOOL_GROUPS = [
 
 export default async function HomePage() {
   const t = await getTranslations("public");
+  // With registration closed, every "create an account" link becomes "Sign in".
+  const signupOpen = await fetchSignupOpen();
+  const accountHref = signupOpen ? "/signup" : "/login";
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -240,9 +244,9 @@ export default async function HomePage() {
               {t("hero.tagline")}
             </p>
             <div className="flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
-              <Link href="/signup">
+              <Link href={accountHref}>
                 <Button size="lg" className="w-full gap-2 px-8 shadow-warm-sm sm:w-auto">
-                  {t("hero.getStartedFree")}
+                  {signupOpen ? t("hero.getStartedFree") : t("nav.signIn")}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
@@ -321,10 +325,12 @@ export default async function HomePage() {
 
                 <div className="mt-auto">
                   <Link
-                    href={pillar.cta.href}
+                    href={pillar.cta.href === "/signup" ? accountHref : pillar.cta.href}
                     className="font-mono text-xs uppercase tracking-widest text-primary underline-offset-4 hover:underline"
                   >
-                    {t(pillar.cta.key)}
+                    {pillar.cta.href === "/signup" && !signupOpen
+                      ? t("nav.signIn")
+                      : t(pillar.cta.key)}
                   </Link>
                 </div>
               </div>
@@ -638,10 +644,12 @@ export default async function HomePage() {
                   </ul>
                   <div className="mt-auto">
                     <Link
-                      href={aud.href}
+                      href={aud.href === "/signup" ? accountHref : aud.href}
                       className="font-mono text-xs uppercase tracking-widest text-primary underline-offset-4 hover:underline"
                     >
-                      {t(`audience.${aud.key}.cta`)}
+                      {aud.href === "/signup" && !signupOpen
+                        ? t("nav.signIn")
+                        : t(`audience.${aud.key}.cta`)}
                     </Link>
                   </div>
                 </div>
@@ -740,11 +748,11 @@ export default async function HomePage() {
             {t("cta.title")}
           </h2>
           <p className="mx-auto mb-8 max-w-md text-muted-foreground">
-            {t("cta.subtitle")}
+            {signupOpen ? t("cta.subtitle") : t("cta.subtitleClosed")}
           </p>
-          <Link href="/signup">
+          <Link href={accountHref}>
             <Button size="lg" className="gap-2 px-10 shadow-warm-md">
-              {t("cta.button")}
+              {signupOpen ? t("cta.button") : t("nav.signIn")}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>

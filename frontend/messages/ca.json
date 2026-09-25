@@ -1012,6 +1012,7 @@
     "cta": {
       "title": "Comença a optimitzar",
       "subtitle": "Gratuït i de codi obert. Crea un compte i resol un primer model avui, o instal·la tota la plataforma al teu propi servidor.",
+      "subtitleClosed": "Gratuït i de codi obert. Inicia sessió per resoldre un model, o instal·la tota la plataforma al teu propi servidor.",
       "button": "Crear compte"
     },
     "footer": {

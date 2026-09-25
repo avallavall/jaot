@@ -5,9 +5,6 @@ import { useTranslations } from "next-intl";
 // next-intl's router/Link preserve the active locale on client-side navigation;
 // next/navigation does NOT (push("/solve") would drop the locale chosen on the
 // public home and fall back to the default). See bugfix B2.
-// next-intl's router/Link preserve the active locale on client-side navigation;
-// next/navigation does NOT (push("/solve") would drop the locale chosen on the
-// public home and fall back to the default). See bugfix B2.
 import { useRouter, Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
+import { api } from "@/lib/api";
 import { translateApiError } from "@/lib/errors";
 import {
   EXPIRED_PARAM,
@@ -69,6 +67,22 @@ export default function LoginPage() {
   useEffect(() => {
     const next = new URLSearchParams(window.location.search).get(RETURN_PARAM);
     setSignupHref(next ? `/signup?${RETURN_PARAM}=${encodeURIComponent(next)}` : "/signup");
+  }, []);
+
+  // With registration closed the "Sign up" link led to a closed form. It is
+  // hidden then. A failed read keeps the link: the signup page checks again.
+  const [signupOpen, setSignupOpen] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .signupStatus()
+      .then((status) => {
+        if (!cancelled && !status.enabled) setSignupOpen(false);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleEmailLogin = async (e: React.FormEvent) => {
@@ -169,15 +183,17 @@ export default function LoginPage() {
                 {t("login.forgotPassword")}
               </Link>
             </p>
-            <p>
-              {t.rich("login.noAccount", {
-                link: (chunks) => (
-                  <Link href={signupHref} className="text-primary underline">
-                    {chunks}
-                  </Link>
-                ),
-              })}
-            </p>
+            {signupOpen && (
+              <p>
+                {t.rich("login.noAccount", {
+                  link: (chunks) => (
+                    <Link href={signupHref} className="text-primary underline">
+                      {chunks}
+                    </Link>
+                  ),
+                })}
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>

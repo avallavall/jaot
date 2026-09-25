@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { fetchSignupOpen } from "@/lib/signup-status";
 
 // Footer link columns — heading + links live together so adding or reordering a
 // link is a data edit, not structural JSX surgery across four near-identical blocks.
@@ -57,6 +58,8 @@ export const SOLVER_CREDITS = [
 
 export default async function Footer() {
   const t = await getTranslations("public.footer");
+  // A closed instance sends the "AI builder" link to sign-in, not to a closed form.
+  const signupOpen = await fetchSignupOpen();
 
   return (
     <footer className="border-t border-border py-10">
@@ -69,7 +72,7 @@ export default async function Footer() {
                 {column.links.map((link) => (
                   <Link
                     key={link.href}
-                    href={link.href}
+                    href={link.href === "/signup" && !signupOpen ? "/login" : link.href}
                     className="hover:text-foreground transition-colors"
                   >
                     {t(link.key)}

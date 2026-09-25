@@ -1048,6 +1048,7 @@
     "cta": {
       "title": "Start optimizing",
       "subtitle": "Free and open source. Create an account and solve a first model today, or install the whole platform on your own server.",
+      "subtitleClosed": "Free and open source. Sign in to solve a model, or install the whole platform on your own server.",
       "button": "Create account"
     },
     "footer": {

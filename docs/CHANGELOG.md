@@ -32,6 +32,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+- **Sign-up links follow the registration setting.** When an instance takes no new accounts, the home page, the footer and the sign-in page offer "Sign in". Before, six buttons led to a form that said "Registration is currently closed".
+
 ## [3.11.1] - 2026-09-25
 
 ### Fixed

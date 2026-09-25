@@ -1012,6 +1012,7 @@
     "cta": {
       "title": "Jetzt optimieren",
       "subtitle": "Kostenlos und Open Source. Erstellen Sie ein Konto und lösen Sie noch heute ein erstes Modell, oder installieren Sie die ganze Plattform auf Ihrem eigenen Server.",
+      "subtitleClosed": "Kostenlos und Open Source. Melden Sie sich an, um ein Modell zu lösen, oder installieren Sie die ganze Plattform auf Ihrem eigenen Server.",
       "button": "Konto erstellen"
     },
     "footer": {
