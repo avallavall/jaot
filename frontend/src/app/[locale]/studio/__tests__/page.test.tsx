@@ -37,6 +37,20 @@ describe("StudioHomePage — My Models list", () => {
     expect(hrefs).toContain("/studio/mp_2/build");
   });
 
+  // A trash can read as "delete forever" on an action the toast can undo
+  // (full-site browser test, 2026-09-25).
+  it("archives with an archive icon, not a trash can", async () => {
+    mockListProjects.mockResolvedValue([
+      { id: "mp_1", name: "Crew Scheduler", status: "active", committed_count: 3, updated_at: "2026-06-29T10:00:00Z" },
+    ]);
+    render(<StudioHomePage />);
+
+    const button = await screen.findByTestId("studio-project-archive");
+    expect(button.querySelector("svg.lucide-archive")).not.toBeNull();
+    expect(button.querySelector("svg.lucide-trash-2")).toBeNull();
+    expect(button.className).not.toMatch(/destructive/);
+  });
+
   it("shows the empty state only when the fetch returns zero projects", async () => {
     mockListProjects.mockResolvedValue([]);
     render(<StudioHomePage />);

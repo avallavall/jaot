@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Trash2, ArchiveRestore } from "lucide-react";
+import { Archive, Trash2, ArchiveRestore } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -454,15 +454,18 @@ export default function StudioHomePage() {
                   </button>
                 </div>
               ) : (
+                // An archive icon, not a trash can: archiving is undone from the
+                // toast and from the Archived view, and a trash can read as
+                // "delete forever" (full-site browser test, 2026-09-25).
                 <button
                   type="button"
                   onClick={() => archive(p)}
                   data-testid="studio-project-archive"
                   aria-label={t("archiveModel")}
                   title={t("archiveModel")}
-                  className="shrink-0 rounded-md p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                  className="shrink-0 rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Archive className="h-4 w-4" />
                 </button>
               )}
             </li>

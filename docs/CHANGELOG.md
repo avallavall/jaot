@@ -39,6 +39,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 ### Fixed
 - **On a phone, the public header had no menu.** At 390 px wide it hid Marketplace and Docs and showed no button, so a visitor reached them only through the footer. A menu button now holds both links.
 - **Confirm buttons say what they do.** Removing a member, deleting an API key, a trigger, a schedule, an organization or a review asked "Are you sure?" over a button that said "Accept". The button now says "Remove" or "Delete".
+- **Archiving a model shows an archive icon.** The row's button showed a trash can, which reads as "delete forever". Archiving can be undone from the toast and from the Archived view.
 
 ## [3.11.1] - 2026-09-25
 
