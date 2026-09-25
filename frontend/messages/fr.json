@@ -733,7 +733,8 @@
       "marketplace": "Marketplace",
       "docs": "Documentation",
       "signIn": "Se Connecter",
-      "goToDashboard": "Tableau de Bord"
+      "goToDashboard": "Tableau de Bord",
+      "menu": "Menu"
     },
     "exactAnalysis": {
       "eyebrow": "Après la résolution",

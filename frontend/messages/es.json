@@ -733,7 +733,8 @@
       "marketplace": "Marketplace",
       "docs": "Docs",
       "signIn": "Iniciar sesión",
-      "goToDashboard": "Panel"
+      "goToDashboard": "Panel",
+      "menu": "Menú"
     },
     "exactAnalysis": {
       "eyebrow": "Después de resolver",

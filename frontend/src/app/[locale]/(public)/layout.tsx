@@ -4,6 +4,7 @@ import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { getTranslations, getLocale } from "next-intl/server";
 import Footer from "@/components/layout/Footer";
 import { PublicHeaderAuth } from "@/components/layout/PublicHeaderAuth";
+import { PublicMobileNav } from "@/components/layout/PublicMobileNav";
 import { HomeAnnouncementBanner } from "@/components/layout/HomeAnnouncementBanner";
 import { PlausibleScript } from "@/components/analytics/PlausibleScript";
 import { CwvReporter } from "@/components/analytics/CwvReporter";
@@ -35,6 +36,7 @@ export default async function PublicLayout({ children }: { children: React.React
                 {t("docs")}
               </Link>
             </nav>
+            <PublicMobileNav />
             <LanguageSwitcher />
             <ThemeToggle />
             <PublicHeaderAuth />
