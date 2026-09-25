@@ -41,6 +41,7 @@ from app.api.deps import (
     workspace_ids_open_to,
 )
 from app.api.v2._access import ARCHIVED_DETAIL
+from app.api.v2._channel import origin_or_channel
 from app.api.v2._render import render_or_422
 from app.api.v2.deps.solve_maintenance_gate import solve_maintenance_gate
 from app.api.v2.solve_pipeline import (
@@ -1214,8 +1215,11 @@ def solve_model_project(  # def: blocks on the queued result in the threadpool (
     wait budget returns 202 + the task envelope (poll or subscribe).
 
     ``origin`` lets a programmatic caller (API/MCP/ERP) label the run honestly;
-    it is sanitized server-side and falls back to ``visual_builder`` (the studio),
-    which is the historical default for this endpoint.
+    it is sanitized server-side. With no origin, a call through the MCP server is
+    an ``mcp`` run and any other API-key call an ``api`` run. Only the studio,
+    signed in with a session, falls back to ``visual_builder``, the historical
+    default for this endpoint. Every MCP and API solve of a project used to be
+    stored as a studio run.
     """
     org = getattr(request.state, "organization", None)
     if not org:
@@ -1264,7 +1268,7 @@ def solve_model_project(  # def: blocks on the queued result in the threadpool (
         problem=problem,
         workspace_id=workspace_member.workspace_id if workspace_member else None,
         solver_name_param=solver_name,
-        origin=origin or ORIGIN_VISUAL_BUILDER,
+        origin=origin_or_channel(request, origin) or ORIGIN_VISUAL_BUILDER,
         source_kind="model_project",
         source_id=project.id,
         dataset_id=None,

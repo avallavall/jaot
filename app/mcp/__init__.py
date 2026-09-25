@@ -20,10 +20,12 @@ for a compact solution that fits an MCP client's token budget.
 import logging
 from typing import Any
 
+import httpx
 from fastapi import FastAPI
 from fastapi_mcp import FastApiMCP
 
 from app.shared.constants.event_types import MCP_TOOL_CALL
+from app.shared.constants.execution_provenance import MCP_CHANNEL_HEADER, ORIGIN_MCP
 from app.shared.utils.request_helpers import CLIENT_IP_HEADER_NAMES, get_client_ip_from_headers
 
 logger = logging.getLogger(__name__)
@@ -33,6 +35,7 @@ def setup_mcp(app: FastAPI) -> FastApiMCP:
     """Initialize and mount MCP server exposing curated optimization tools."""
     mcp = FastApiMCP(
         app,
+        http_client=_tool_call_client(app),
         name="JAOT Optimization Platform",
         description=(
             "Solve linear (LP) and mixed-integer (MIP) optimization problems with "
@@ -119,7 +122,30 @@ def setup_mcp(app: FastAPI) -> FastApiMCP:
     _fix_server_identity(mcp, app)
     mcp.mount_http(mount_path="/mcp")
     _force_stateless_http(mcp)
+    app.state.mcp = mcp
     return mcp
+
+
+def _tool_call_client(app: FastAPI) -> httpx.AsyncClient:
+    """The client fastapi-mcp sends each tool call through, marked as MCP.
+
+    Built the way fastapi-mcp 0.4.0 builds its default (in-process ASGI
+    transport, the same base URL and timeout), plus one header. A tool call
+    reaches the API as an ordinary request carrying the caller's API key, so
+    without the header an MCP solve was stored with origin "api" and the
+    history's MCP filter never matched. The solve endpoints read it through
+    ``app.api.v2._channel.origin_or_channel``.
+
+    fastapi-mcp forwards only the incoming headers in its allowlist, so a
+    client cannot send this header through the MCP server itself. It is a label
+    that grants nothing, so a caller setting it on a direct API call is harmless.
+    """
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://apiserver",
+        timeout=10.0,
+        headers={MCP_CHANNEL_HEADER: ORIGIN_MCP},
+    )
 
 
 def _force_stateless_http(mcp: FastApiMCP) -> None:

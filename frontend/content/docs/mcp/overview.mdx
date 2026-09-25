@@ -202,6 +202,8 @@ Using a marketplace model is fork-first: `create_model_project_from_marketplace`
 | `get_execution` | Yes | Retrieve execution results and status |
 | `get_execution_insights` | Yes | Get auto-generated insights (gap, solve time, quality flags) for a completed execution |
 
+Runs from `solve_problem`, `solve_multi_objective` and `solve_model_project` appear in the executions history with the origin **MCP**. Pick MCP in the origin filter to list them. Template, import, marketplace and comparison runs keep those origins, whichever way they were started.
+
 ### Analysis Tools
 
 Everything the analysis page computes is available to an agent — as facts, not prose. There is no "explain it in words" tool on purpose: an MCP client is already a language model, so it reads the numbers and writes its own explanation.

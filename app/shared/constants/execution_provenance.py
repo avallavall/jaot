@@ -27,6 +27,12 @@ ORIGIN_MARKETPLACE = "marketplace"
 ORIGIN_TRIGGER = "triggered"
 ORIGIN_API = "api"
 ORIGIN_MCP = "mcp"
+#: The header the MCP server puts on every tool call it forwards to the API.
+#: An MCP call reaches the API as an ordinary request carrying the caller's API
+#: key, so without it every MCP solve was stored as "api" and the history's MCP
+#: filter matched nothing. It is a label and grants nothing: any caller could
+#: already name ``origin=mcp`` on the solve itself.
+MCP_CHANNEL_HEADER = "X-Jaot-Channel"
 # One column of a solver comparison. Its own origin because a comparison writes
 # one execution per solver: four rows land in the org's history for a single
 # thing the user did, and without a label there is no way to tell them apart from
