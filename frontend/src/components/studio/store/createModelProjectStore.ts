@@ -142,6 +142,14 @@ export interface ModelProjectState {
   projectLoaded: boolean;
   setProjectLoaded: (projectLoaded: boolean) => void;
 
+  /** The draft as loaded was exactly the HEAD version (the server says so).
+   *
+   * `headDirty` starts false on every load, so on its own it cannot tell a
+   * draft that equals the last version from one holding work autosaved in an
+   * earlier session. "Commit…" is offered when either says there is work. */
+  draftMatchesHead: boolean;
+  setDraftMatchesHead: (draftMatchesHead: boolean) => void;
+
   /** True while this tab holds an edit the server has not been given yet.
    *
    * Autosave raises it the moment it schedules a write and drops it when one
@@ -294,7 +302,7 @@ export function createModelProjectStore(init: ModelProjectInit) {
         setName: (name) => set({ name }),
         setSaveState: (saveState) => set({ saveState }),
         setLockVersion: (lockVersion) => set({ lockVersion }),
-        markCommitted: () => set({ headDirty: false }),
+        markCommitted: () => set({ headDirty: false, draftMatchesHead: true }),
 
         solveSession: IDLE_SOLVE_SESSION,
         startSolveSession: (taskId, solverName, startedAt = null, executionId = null) =>
@@ -339,6 +347,9 @@ export function createModelProjectStore(init: ModelProjectInit) {
 
         projectLoaded: false,
         setProjectLoaded: (projectLoaded) => set({ projectLoaded }),
+
+        draftMatchesHead: false,
+        setDraftMatchesHead: (draftMatchesHead) => set({ draftMatchesHead }),
 
         unsavedDraft: false,
         setUnsavedDraft: (unsavedDraft) => set({ unsavedDraft }),

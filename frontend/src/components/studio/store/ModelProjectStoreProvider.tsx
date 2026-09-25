@@ -139,6 +139,7 @@ export function ModelProjectStoreProvider({
           st.hydrate(modelJson, project.name);
           st.setDraftDslSource(project.draft_dsl_source ?? "");
           st.setLockVersion(project.draft_lock_version);
+          st.setDraftMatchesHead(project.draft_matches_head ?? false);
           st.setProjectLoaded(true);
           return;
         }
@@ -171,6 +172,7 @@ export function ModelProjectStoreProvider({
         );
         st.setDraftDslSource(project.draft_dsl_source ?? "");
         st.setLockVersion(project.draft_lock_version);
+        st.setDraftMatchesHead(project.draft_matches_head ?? false);
         st.setProjectLoaded(true);
       })
       .catch((err: unknown) => {

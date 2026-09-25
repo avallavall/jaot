@@ -94,6 +94,8 @@
     "canvasNotRepresentableTitle": "Dieses Modell passt nicht auf die visuelle Leinwand",
     "canvasNotRepresentable": "Einige seiner Ausdrücke lassen sich nicht exakt als Knoten und Koeffizienten-Kanten zeichnen, und eine unvollständige Zeichnung könnte das echte Modell überschreiben. Bearbeite es über die Tabs Assistent, Editor oder JModel. Analysieren und Lösen funktionieren wie gewohnt.",
     "headerCommit": "Festschreiben…",
+    "commitNothingChanged": "Nichts zu committen: Das Modell entspricht Version {sequence}.",
+    "commitNothingChangedNoVersion": "Nichts zu committen: Das Modell entspricht seiner letzten Version.",
     "headerExplain": "Modell erklären",
     "headerSolve": "Lösen",
     "backToModels": "Modelle",

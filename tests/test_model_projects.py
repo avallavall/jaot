@@ -903,3 +903,83 @@ def test_a_commit_that_loaded_the_project_before_another_commit_sees_the_new_hea
     finally:
         tab_a.close()
         tab_b.close()
+
+
+class TestTheStudioKnowsWhenThereIsNothingToCommit:
+    """``draft_matches_head`` on ``GET /projects/{id}``.
+
+    "Commit…" opened its dialog for a draft identical to the last version, and
+    the commit came back as a no-op (full-site browser test, 2026-09-25). The
+    studio cannot tell on load: its own dirty flag starts false and does not
+    know about work autosaved in an earlier session. The server can.
+    """
+
+    def test_a_model_never_committed_has_something_to_commit(
+        self, authenticated_client: TestClient
+    ):
+        pid = _create_project(authenticated_client)["id"]
+        authenticated_client.put(
+            f"/api/v2/projects/{pid}/draft", json={"model_json": _VALID_PROBLEM}
+        )
+
+        data = authenticated_client.get(f"/api/v2/projects/{pid}").json()
+
+        assert data["draft_matches_head"] is False
+
+    def test_a_draft_equal_to_its_last_version_has_nothing_to_commit(
+        self, authenticated_client: TestClient
+    ):
+        pid = _create_project(authenticated_client)["id"]
+        authenticated_client.put(
+            f"/api/v2/projects/{pid}/draft", json={"model_json": _VALID_PROBLEM}
+        )
+        assert (
+            authenticated_client.post(f"/api/v2/projects/{pid}/commit", json={"summary": "v1"})
+        ).status_code in (200, 201)
+
+        data = authenticated_client.get(f"/api/v2/projects/{pid}").json()
+
+        assert data["draft_matches_head"] is True
+
+    def test_an_edit_autosaved_after_the_commit_is_something_to_commit(
+        self, authenticated_client: TestClient
+    ):
+        pid = _create_project(authenticated_client)["id"]
+        authenticated_client.put(
+            f"/api/v2/projects/{pid}/draft", json={"model_json": _VALID_PROBLEM}
+        )
+        authenticated_client.post(f"/api/v2/projects/{pid}/commit", json={"summary": "v1"})
+        changed = {**_VALID_PROBLEM, "constraints": [{"name": "c1", "expression": "x <= 4"}]}
+        authenticated_client.put(f"/api/v2/projects/{pid}/draft", json={"model_json": changed})
+
+        data = authenticated_client.get(f"/api/v2/projects/{pid}").json()
+
+        assert data["draft_matches_head"] is False
+
+    def test_a_jmodel_text_edit_alone_is_something_to_commit(
+        self, authenticated_client: TestClient
+    ):
+        # Text that does not change the compiled model is still the user's work.
+        pid = _create_project(authenticated_client)["id"]
+        authenticated_client.put(
+            f"/api/v2/projects/{pid}/draft", json={"model_json": _VALID_PROBLEM}
+        )
+        authenticated_client.post(f"/api/v2/projects/{pid}/commit", json={"summary": "v1"})
+        authenticated_client.put(
+            f"/api/v2/projects/{pid}/draft", json={"dsl_source": "// a comment the model ignores"}
+        )
+
+        data = authenticated_client.get(f"/api/v2/projects/{pid}").json()
+
+        assert data["draft_matches_head"] is False
+
+    def test_another_organizations_project_is_404(
+        self,
+        authenticated_client: TestClient,
+        db_session: Session,
+        test_organization_2: Organization,
+        test_user_2: User,
+    ):
+        other = _insert_project(db_session, test_organization_2, test_user_2)
+
+        assert authenticated_client.get(f"/api/v2/projects/{other.id}").status_code == 404

@@ -572,6 +572,40 @@ def get_version_or_404(
     )
 
 
+def draft_differs_from_head(db: Session, project: ModelProject) -> bool:
+    """Does the draft hold work the current HEAD version does not?
+
+    The JModel source is part of what the draft holds. Autosave stores text
+    edits that do not change the compiled model (broken text, comments), and a
+    check on the model alone let a restore overwrite them without asking. With
+    no HEAD, any non-empty draft is work.
+    """
+    current_hash = None
+    current_source = None
+    if project.current_version_id:
+        current = (
+            db.query(ModelProjectVersion)
+            .filter(ModelProjectVersion.id == project.current_version_id)
+            .first()
+        )
+        current_hash = current.content_hash if current else None
+        current_source = current.dsl_source if current else None
+
+    return (
+        project.draft_content_hash is not None
+        and project.draft_content_hash != (current_hash or content_hash(None))
+    ) or not _same_source(project.draft_dsl_source, current_source)
+
+
+def draft_matches_head(db: Session, project: ModelProject) -> bool:
+    """Is there a HEAD version, and is the draft exactly it?
+
+    The studio disables "Commit…" on this. A commit of an unchanged draft is a
+    no-op that returns HEAD, and the dialog used to open for it anyway.
+    """
+    return project.current_version_id is not None and not draft_differs_from_head(db, project)
+
+
 def checkout_into_draft(
     db: Session,
     project: ModelProject,
@@ -585,25 +619,7 @@ def checkout_into_draft(
     differs from the current HEAD version) and ``discard_draft`` is False, a
     :class:`ProjectConflictError` is raised (→ 409) so the caller can confirm.
     """
-    current_hash = None
-    current_source = None
-    if project.current_version_id:
-        current = (
-            db.query(ModelProjectVersion)
-            .filter(ModelProjectVersion.id == project.current_version_id)
-            .first()
-        )
-        current_hash = current.content_hash if current else None
-        current_source = current.dsl_source if current else None
-
-    # The JModel source is part of what the draft holds. Autosave stores text
-    # edits that do not change the compiled model (broken text, comments), and a
-    # check on the model alone let a restore overwrite them without asking.
-    draft_dirty = (
-        project.draft_content_hash is not None
-        and project.draft_content_hash != (current_hash or content_hash(None))
-    ) or not _same_source(project.draft_dsl_source, current_source)
-    if draft_dirty and not discard_draft:
+    if draft_differs_from_head(db, project) and not discard_draft:
         raise ProjectConflictError(
             "draft has uncommitted changes; pass discard_draft=true to overwrite"
         )

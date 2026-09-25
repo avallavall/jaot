@@ -50,7 +50,11 @@ export function VersionControls() {
   const headDirty = useModelProjectStore((s) => s.headDirty);
   const scratchParseError = useModelProjectStore((s) => s.parseErrors.scratch ?? false);
   const dslParseError = useModelProjectStore((s) => s.parseErrors.dsl ?? false);
+  const draftMatchesHead = useModelProjectStore((s) => s.draftMatchesHead);
   const blockCommit = scratchParseError || dslParseError;
+  // Nothing changed since the last version: the commit would be a no-op, and
+  // the dialog used to open for it anyway (full-site browser test, 2026-09-25).
+  const nothingToCommit = !headDirty && draftMatchesHead;
   const storeApi = useModelProjectStoreApi();
 
   const [commitOpen, setCommitOpen] = useState(false);
@@ -89,7 +93,10 @@ export function VersionControls() {
       if (tag === "input" || tag === "textarea" || el?.isContentEditable) return;
       e.preventDefault();
       // Don't open the commit dialog over a model whose Editor/JModel text doesn't parse.
-      if (isPersisted && !selectHasParseError(storeApi.getState())) setCommitOpen(true);
+      const st = storeApi.getState();
+      if (!isPersisted || selectHasParseError(st)) return;
+      if (!st.headDirty && st.draftMatchesHead) return;
+      setCommitOpen(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -142,6 +149,8 @@ export function VersionControls() {
         // reverting the DSL half of the restore.
         storeApi.getState().setDraftDslSource(project.draft_dsl_source ?? "");
         storeApi.getState().setLockVersion(project.draft_lock_version);
+        // Restoring HEAD itself leaves nothing to commit; any older version does.
+        storeApi.getState().setDraftMatchesHead(project.current_version_id === versionId);
         setCounter((c) => c + 1);
         setHistoryOpen(false);
         setConfirmDiscard(null);
@@ -197,13 +206,18 @@ export function VersionControls() {
         variant="outline"
         size="sm"
         onClick={() => setCommitOpen(true)}
-        disabled={blockCommit}
+        disabled={blockCommit || nothingToCommit}
+        data-testid="studio-commit"
         title={
           blockCommit
             ? scratchParseError
               ? t("editorBlockCommit")
               : t("jmodelBlockCommit")
-            : undefined
+            : nothingToCommit
+              ? latest
+                ? t("commitNothingChanged", { sequence: latest.sequence })
+                : t("commitNothingChangedNoVersion")
+              : undefined
         }
       >
         <Save className="h-4 w-4 mr-1" />

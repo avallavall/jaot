@@ -180,6 +180,10 @@ class ProjectRead(BaseModel):
     draft_content_hash: str | None = None
     draft_lock_version: int
     draft_updated_at: datetime | None = None
+    # True when a HEAD version exists and the draft is exactly it (model and
+    # JModel source): the studio then has nothing to commit. Filled by the GET
+    # of one project; other routes leave the default.
+    draft_matches_head: bool = False
     created_at: datetime
     updated_at: datetime
 

@@ -94,6 +94,8 @@
     "canvasNotRepresentableTitle": "Aquest model no cap al llenç visual",
     "canvasNotRepresentable": "Algunes de les seves expressions no es poden dibuixar exactament com a nodes i arestes de coeficients, i un dibuix parcial podria sobreescriure el model real. Edita'l des de les pestanyes Assistent, Editor o JModel. Analitzar i resoldre funcionen com sempre.",
     "headerCommit": "Confirma…",
+    "commitNothingChanged": "No hi ha res a confirmar: el model és igual que la versió {sequence}.",
+    "commitNothingChangedNoVersion": "No hi ha res a confirmar: el model és igual que la seva última versió.",
     "headerExplain": "Explica el model",
     "headerSolve": "Resol",
     "backToModels": "Models",

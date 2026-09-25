@@ -94,6 +94,8 @@
     "canvasNotRepresentableTitle": "This model doesn't fit the visual canvas",
     "canvasNotRepresentable": "Some of its expressions can't be drawn exactly as nodes and coefficient edges, and a partial drawing could overwrite the real model. Edit it from the Assistant, Editor or JModel tabs. Analyzing and solving work as usual.",
     "headerCommit": "Commit…",
+    "commitNothingChanged": "Nothing to commit: the model is the same as version {sequence}.",
+    "commitNothingChangedNoVersion": "Nothing to commit: the model is the same as its last version.",
     "headerExplain": "Explain model",
     "headerSolve": "Solve",
     "backToModels": "Models",

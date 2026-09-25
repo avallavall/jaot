@@ -643,9 +643,12 @@ def list_model_projects(
 @router.get("/{project_id}", response_model=ProjectRead, operation_id="get_model_project")
 def get_model_project(
     project_id: str, db: DBSession, user: CurrentUser, org: CurrentOrg, _ws: OptionalRequireViewer
-) -> ModelProject:
+) -> ProjectRead:
     """Get a single ModelProject (metadata + draft + committed HEAD)."""
-    return _project_or_404(db, project_id, org, user)
+    project = _project_or_404(db, project_id, org, user)
+    read = ProjectRead.model_validate(project)
+    read.draft_matches_head = svc.draft_matches_head(db, project)
+    return read
 
 
 @router.get("/{project_id}/stats", response_model=ModelStats, operation_id="get_model_stats")

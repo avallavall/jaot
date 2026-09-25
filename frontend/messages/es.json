@@ -94,6 +94,8 @@
     "canvasNotRepresentableTitle": "Este modelo no cabe en el lienzo visual",
     "canvasNotRepresentable": "Algunas de sus expresiones no pueden dibujarse exactamente como nodos y aristas de coeficientes, y un dibujo parcial podría sobrescribir el modelo real. Edítalo desde las pestañas Asistente, Editor o JModel. Analizar y resolver funcionan como siempre.",
     "headerCommit": "Confirmar…",
+    "commitNothingChanged": "No hay nada que confirmar: el modelo es igual que la versión {sequence}.",
+    "commitNothingChangedNoVersion": "No hay nada que confirmar: el modelo es igual que su última versión.",
     "headerExplain": "Explicar modelo",
     "headerSolve": "Resolver",
     "backToModels": "Modelos",

@@ -47,6 +47,8 @@ const storeState = {
   setDraftDslSource: vi.fn(),
   setLockVersion: vi.fn(),
   markCommitted: vi.fn(),
+  draftMatchesHead: false,
+  setDraftMatchesHead: vi.fn(),
 };
 
 vi.mock("../../store/useModelProjectStore", () => ({

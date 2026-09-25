@@ -701,6 +701,8 @@ export interface ProjectRead {
   draft_content_hash?: string | null;
   draft_lock_version: number;
   draft_updated_at?: string | null;
+  /** A HEAD version exists and the draft is exactly it: nothing to commit. */
+  draft_matches_head?: boolean;
   created_at: string;
   updated_at: string;
 }

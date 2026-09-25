@@ -9644,6 +9644,11 @@ export interface components {
             draft_dsl_source?: string | null;
             /** Draft Lock Version */
             draft_lock_version: number;
+            /**
+             * Draft Matches Head
+             * @default false
+             */
+            draft_matches_head: boolean;
             /** Draft Model Json */
             draft_model_json?: {
                 [key: string]: unknown;

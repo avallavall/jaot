@@ -94,6 +94,8 @@
     "canvasNotRepresentableTitle": "Ce modèle ne tient pas sur la toile visuelle",
     "canvasNotRepresentable": "Certaines de ses expressions ne peuvent pas être dessinées exactement sous forme de nœuds et d'arêtes de coefficients, et un dessin partiel pourrait écraser le vrai modèle. Modifiez-le depuis les onglets Assistant, Éditeur ou JModel. L'analyse et la résolution fonctionnent comme d'habitude.",
     "headerCommit": "Valider…",
+    "commitNothingChanged": "Rien à valider : le modèle est identique à la version {sequence}.",
+    "commitNothingChangedNoVersion": "Rien à valider : le modèle est identique à sa dernière version.",
     "headerExplain": "Expliquer le modèle",
     "headerSolve": "Résoudre",
     "backToModels": "Modèles",
