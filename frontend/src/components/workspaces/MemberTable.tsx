@@ -58,6 +58,7 @@ export function MemberTable({ workspaceId, members, onMembersChange }: MemberTab
   const { user } = useAuth();
   const t = useTranslations("workspace.memberTable");
   const tError = useTranslations("errors.codes");
+  const tc = useTranslations("common");
   const roleLabel = useRoleLabel();
   const { day } = useDateFormat();
   const [updatingRole, setUpdatingRole] = useState<Record<string, boolean>>({});
@@ -96,7 +97,8 @@ export function MemberTable({ workspaceId, members, onMembersChange }: MemberTab
           toast.error(translateApiError(err, tError, t("removeError")));
         }
       },
-      t("removeTitle")
+      t("removeTitle"),
+      tc("remove"),
     );
   };
 

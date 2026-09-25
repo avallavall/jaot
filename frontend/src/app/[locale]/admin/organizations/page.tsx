@@ -117,7 +117,8 @@ export default function OrganizationsPage() {
   const handleDeleteOrg = async (orgId: string, orgName: string) => {
     const confirmed = await dialog.confirm(
       t("deleteConfirm", { name: orgName }),
-      t("deleteTitle")
+      t("deleteTitle"),
+      tc("delete"),
     );
     if (!confirmed) return;
     try {

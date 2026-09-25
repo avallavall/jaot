@@ -21,6 +21,7 @@ interface ScheduleTabProps {
 
 export function ScheduleTab({ triggerId }: ScheduleTabProps) {
   const t = useTranslations("triggers.schedule");
+  const tc = useTranslations("common");
   const locale = useLocale();
   const canEdit = useWorkspacePermission("editor");
   const dialog = useDialog();
@@ -147,7 +148,8 @@ export function ScheduleTab({ triggerId }: ScheduleTabProps) {
           setDeleting(false);
         }
       },
-      t("deleteSchedule")
+      t("deleteSchedule"),
+      tc("delete"),
     );
   };
 

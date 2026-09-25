@@ -81,6 +81,7 @@ function TriggerDetailPageInner() {
   const t = useTranslations("triggers.detail");
   const tError = useTranslations("errors.codes");
   const tAuto = useTranslations("solvers.auto");
+  const tc = useTranslations("common");
 
   const { activeWorkspaceId } = useAuth();
   const { dayTime } = useDateFormat();
@@ -165,7 +166,8 @@ function TriggerDetailPageInner() {
           toast.error(err instanceof Error ? err.message : t("deleteError"));
         }
       },
-      t("deleteTitle")
+      t("deleteTitle"),
+      tc("delete"),
     );
   };
 

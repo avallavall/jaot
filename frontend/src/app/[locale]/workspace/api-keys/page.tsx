@@ -97,7 +97,8 @@ export default function ClientAPIKeysPage() {
   const handleDelete = async (keyId: string) => {
     const confirmed = await dialog.confirm(
       t("deleteConfirm"),
-      t("deleteTitle")
+      t("deleteTitle"),
+      tc("delete"),
     );
     if (!confirmed) return;
 

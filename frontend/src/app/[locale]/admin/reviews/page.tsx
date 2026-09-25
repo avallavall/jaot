@@ -85,7 +85,8 @@ export default function ReportedReviewsPage() {
   const handleDelete = async (reviewId: string) => {
     const confirmed = await dialog.confirm(
       t("deleteConfirm"),
-      t("deleteTitle")
+      t("deleteTitle"),
+      tc("delete"),
     );
     if (!confirmed) return;
 

@@ -55,6 +55,7 @@ export default function TriggersPage() {
   const canEdit = useWorkspacePermission("editor");
   const roleName = useRoleDisplayName();
   const t = useTranslations("triggers.list");
+  const tc = useTranslations("common");
   const { day } = useDateFormat();
   const [triggers, setTriggers] = useState<SolveTrigger[]>([]);
   const [loading, setLoading] = useState(true);
@@ -119,7 +120,8 @@ export default function TriggersPage() {
           toast.error(err instanceof Error ? err.message : t("deleteError"));
         }
       },
-      t("deleteTitle")
+      t("deleteTitle"),
+      tc("delete"),
     );
   };
 

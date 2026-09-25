@@ -154,9 +154,14 @@ export function useDialog() {
     });
   };
 
-  // Callback-based confirm (legacy)
-  const confirmCallback = (message: string, onConfirm: () => void, title?: string) => {
-    showDialog({ message, title, type: "warning", onConfirm, showCancel: true });
+  // Callback-based confirm (legacy). `confirmLabel` names the action, as in `confirm`.
+  const confirmCallback = (
+    message: string,
+    onConfirm: () => void,
+    title?: string,
+    confirmLabel?: string,
+  ) => {
+    showDialog({ message, title, type: "warning", onConfirm, showCancel: true, confirmLabel });
   };
 
   return {

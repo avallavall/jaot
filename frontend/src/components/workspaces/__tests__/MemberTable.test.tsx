@@ -170,4 +170,21 @@ describe("MemberTable", () => {
 
     expect(toast.error).toHaveBeenCalledWith("errors.codes.workspace.owner_not_removable");
   });
+
+  // "Accept" on a removal is easy to press by mistake (full-site browser test,
+  // 2026-09-25). The button says what it does.
+  it("asks with a button that says Remove", async () => {
+    const user = userEvent.setup();
+    renderTable();
+
+    await user.click(
+      within(row("Max Member")).getByRole("button", {
+        name: /workspace\.memberTable\.removeMemberNamed/,
+      }),
+    );
+
+    const [, , title, confirmLabel] = confirmCallback.mock.calls[0];
+    expect(title).toBe("workspace.memberTable.removeTitle");
+    expect(confirmLabel).toBe("common.remove");
+  });
 });
