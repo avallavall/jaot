@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { solverDisplayName } from "@/lib/solver-display";
+import { solverErrorText } from "@/lib/solver-error";
 import { cn } from "@/lib/utils";
 import type { ComparisonDetail, ComparisonSolverResult } from "@/lib/types";
 import { ComparisonCharts } from "./ComparisonCharts";
@@ -211,15 +212,18 @@ function ResultRow({
  */
 function StatusCell({ row }: { row: ComparisonSolverResult }) {
   const t = useTranslations("solverCompare");
+  const tError = useTranslations("errors.codes");
+  // A refusal the backend can name comes with a code. It is said here in the
+  // reader's language, as the execution page says it. Any other error keeps its
+  // English message. The table used to print that English message in every locale.
+  const errorText = row.error_message ? solverErrorText(row, row.error_message, tError) : null;
 
   if (row.solver_status === "unsupported") {
     return (
       <div>
         <Badge variant="outline">{t("status.unsupported")}</Badge>
         <p className="mt-1 text-xs">
-          {row.unsupported_reason
-            ? t(`unsupportedReason.${row.unsupported_reason}`)
-            : row.error_message}
+          {row.unsupported_reason ? t(`unsupportedReason.${row.unsupported_reason}`) : errorText}
         </p>
       </div>
     );
@@ -242,7 +246,7 @@ function StatusCell({ row }: { row: ComparisonSolverResult }) {
       <Badge variant="destructive">
         {row.solver_status ? t(`status.${row.solver_status}`) : t("status.failed")}
       </Badge>
-      {row.error_message ? <p className="mt-1 text-xs">{row.error_message}</p> : null}
+      {errorText ? <p className="mt-1 text-xs">{errorText}</p> : null}
     </div>
   );
 }

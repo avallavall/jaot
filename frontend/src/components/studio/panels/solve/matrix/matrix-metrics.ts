@@ -1,4 +1,5 @@
 import { LIVE_STATUSES } from "@/components/solve/compare/polling";
+import type { CodedSolverError } from "@/lib/solver-error";
 import type { ComparisonMatrixRow, ComparisonSolverResult } from "@/lib/types";
 
 /** What a cell of the matrix shows. The grid never changes shape; only this. */
@@ -54,6 +55,9 @@ export interface MatrixCell {
   reason: string | null;
   /** Set when kind is "failed". */
   error: string | null;
+  /** Set when kind is "failed": the code and values of a refusal the backend
+   * could name, so the cell says it in the reader's language, not `error`'s. */
+  refusal?: CodedSolverError;
 }
 
 /**
@@ -87,7 +91,13 @@ export function cellOf(
   // falls through to "no value" and renders a dot, which says nothing about a
   // run that broke — and its message is right there on the row.
   if (result.status === "failed" || result.solver_status === "error") {
-    return { kind: "failed", value: null, reason: null, error: result.error_message };
+    return {
+      kind: "failed",
+      value: null,
+      reason: null,
+      error: result.error_message,
+      refusal: { error_code: result.error_code, error_params: result.error_params },
+    };
   }
 
   const value = valueOf(result, metric);

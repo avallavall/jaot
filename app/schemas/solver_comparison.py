@@ -147,6 +147,13 @@ class ComparisonSolverResult(BaseModel):
     solver_time_seconds: float | None = None
 
     error_message: str | None = None
+    #: A stable name for a known refusal, e.g. "solver.quadratic_in_objective",
+    #: and the values its sentence needs. The table says the refusal in the
+    #: reader's language from these, as the execution page does, and falls back to
+    #: ``error_message``, which stays English for API clients. None for any other
+    #: error.
+    error_code: str | None = None
+    error_params: dict[str, str] | None = None
 
 
 class ComparisonAgreement(BaseModel):

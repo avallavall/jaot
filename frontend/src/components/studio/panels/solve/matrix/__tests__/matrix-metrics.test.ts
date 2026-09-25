@@ -82,6 +82,28 @@ describe("cellOf", () => {
     expect(cell.error).toBe("cbc refused the model");
   });
 
+  // The refusal's code travels with the cell, so the cell's tooltip can say it
+  // in the reader's language instead of printing the English message.
+  it("keeps the code and values of a refusal on a failed cell", () => {
+    const cell = cellOf(
+      result({
+        status: "completed",
+        solver_status: "error",
+        objective_value: null,
+        error_message: "CBC takes linear models only",
+        error_code: "solver.linear_only",
+        error_params: { solver: "CBC" },
+      }),
+      "time",
+    );
+
+    expect(cell.kind).toBe("failed");
+    expect(cell.refusal).toEqual({
+      error_code: "solver.linear_only",
+      error_params: { solver: "CBC" },
+    });
+  });
+
   it("distinguishes waiting, failed and stopped from having no number", () => {
     expect(cellOf(result({ status: "running" }), "time").kind).toBe("waiting");
     expect(cellOf(result({ status: "cancelled" }), "time").kind).toBe("cancelled");

@@ -378,4 +378,52 @@ describe("ComparisonTable", () => {
     expect(rows[1]).toContain("solverCompare.status.error");
     expect(rows[1]).toContain("HiGHS ran out of memory");
   });
+
+  // The table printed a refusal's English message in every locale, while the
+  // execution page already said it from its code (QA, 2026-09-25).
+  it("says a coded refusal in the reader's language, not the English message", async () => {
+    const { rows } = await renderTable(
+      comparison({
+        results: [
+          row({}),
+          row({
+            solver_name: "jaos",
+            solver_status: "error",
+            objective_value: null,
+            error_message: "JAOS in JAOT takes linear models only",
+            error_code: "solver.quadratic_in_objective",
+            error_params: { solver: "JAOS", term: "x*x" },
+          }),
+        ],
+        agreement: null,
+      }),
+    );
+
+    expect(rows[1]).toContain("errors.codes.solver.quadratic_in_objective");
+    expect(rows[1]).not.toContain("JAOS in JAOT takes linear models only");
+  });
+
+  it("says a coded refusal of an unsupported row with no reason code", async () => {
+    const { rows } = await renderTable(
+      comparison({
+        results: [
+          row({}),
+          row({
+            solver_name: "cbc",
+            status: "completed",
+            solver_status: "unsupported",
+            unsupported_reason: null,
+            objective_value: null,
+            error_message: "CBC takes linear models only",
+            error_code: "solver.linear_only",
+            error_params: { solver: "CBC" },
+          }),
+        ],
+        agreement: null,
+      }),
+    );
+
+    expect(rows[1]).toContain("errors.codes.solver.linear_only");
+    expect(rows[1]).not.toContain("CBC takes linear models only");
+  });
 });

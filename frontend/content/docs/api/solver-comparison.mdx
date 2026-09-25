@@ -164,7 +164,9 @@ Every entry of `results` is one solver's row.
 | `iterations` | number | Simplex iterations |
 | `wall_time_ms` | number | Wall time around the whole call, building the solver's model included. This is the wait. |
 | `solver_time_seconds` | number | The adapter's own measure of the search alone |
-| `error_message` | string | Why this row has no numbers |
+| `error_message` | string | Why this row has no numbers, in English |
+| `error_code` | string | Set when the error is a known refusal, e.g. `solver.quadratic_in_objective`. Null for any other error. |
+| `error_params` | object | The values the refusal's sentence needs, e.g. `{"solver": "JAOS", "term": "x*x"}` |
 
 **Nodes and iterations do not compare across solvers.** Each solver counts its own way — a SCIP node and a CBC node are not the same unit of work. Use them to explain one solver's own behaviour, never to rank two.
 

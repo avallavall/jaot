@@ -14,6 +14,7 @@ import {
 } from "./matrix-metrics";
 import { pageLocale } from "@/lib/page-locale";
 import { solverDisplayName } from "@/lib/solver-display";
+import { solverErrorText } from "@/lib/solver-error";
 
 /** How far behind the best of its row, as colour. Four steps, one ramp. */
 const HEAT_CLASS: Record<Heat, string> = {
@@ -153,6 +154,7 @@ function Cell({
   // The four "why this solver sat it out" sentences are the comparer's, and one
   // wording of them is enough for both surfaces.
   const tCompare = useTranslations("solverCompare");
+  const tError = useTranslations("errors.codes");
 
   if (cell === null) {
     return <td className="px-3 py-2 text-right text-muted-foreground">·</td>;
@@ -192,7 +194,7 @@ function Cell({
       return (
         <td
           className={cn(className, "text-destructive")}
-          title={cell.error ?? undefined}
+          title={cell.error ? solverErrorText(cell.refusal, cell.error, tError) : undefined}
           data-testid="studio-matrix-cell"
         >
           {t("matrix.cellFailed")}

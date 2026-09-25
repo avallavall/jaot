@@ -244,4 +244,6 @@ def solver_row(
         wall_time_ms=execution.execution_time_ms,
         solver_time_seconds=result_data.get("solve_time_seconds"),
         error_message=execution.error_message,
+        error_code=result_data.get("error_code"),
+        error_params=result_data.get("error_params"),
     )

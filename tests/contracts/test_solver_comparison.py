@@ -747,3 +747,57 @@ def test_the_reaper_closes_a_comparison_whose_task_died(
     db_session.refresh(comparison)
     assert comparison.status == ComparisonStatus.FAILED.value
     assert comparison.completed_at is not None
+
+
+# CONTRACT-TEST: a solver's refusal reaches the comparison row as a code with its
+# values, next to the English message. The table printed the English message in
+# every locale (QA, 2026-09-25) while the execution page already translated it.
+def test_a_refusal_row_carries_its_code_and_values(
+    authenticated_client: TestClient,
+    db_session: Session,
+    captured_dispatch: list[dict],
+) -> None:
+    from app.domains.solver import execution_writer
+    from app.domains.solver.adapters.highs import HiGHSAdapter
+    from app.schemas.optimization import (
+        Constraint,
+        Objective,
+        ObjectiveSense,
+        OptimizationProblem,
+        Variable,
+    )
+
+    created = _create(authenticated_client, solver_names=["scip", "highs"])
+    highs_row = (
+        db_session.query(ModelExecution)
+        .filter(
+            ModelExecution.comparison_id == created["id"],
+            ModelExecution.solver_name == "highs",
+        )
+        .one()
+    )
+    # The real refusal HiGHS returns for a quadratic objective, written the way
+    # the comparison task writes a solver's result.
+    refusal = HiGHSAdapter().solve(
+        OptimizationProblem(
+            variables=[Variable(name="x", lower_bound=0, upper_bound=3)],
+            objective=Objective(sense=ObjectiveSense.MAXIMIZE, expression="x*x"),
+            constraints=[Constraint(name="cap", expression="x <= 2")],
+        )
+    )
+    execution_writer.apply_completed(
+        highs_row, result=refusal, execution_time_seconds=0.01, solver_name="highs"
+    )
+    highs_row.error_message = refusal.error_message
+    db_session.commit()
+
+    rows = _rows_by_solver(authenticated_client.get(f"{_URL}/{created['id']}").json())
+
+    assert rows["highs"]["solver_status"] == "error"
+    assert rows["highs"]["error_code"] == "solver.quadratic_in_objective"
+    assert rows["highs"]["error_params"] == {"solver": "HiGHS", "term": "x*x"}
+    # The English sentence stays for API clients and as the page's fallback.
+    assert "linear" in rows["highs"]["error_message"]
+    # A row with no refusal carries no code.
+    assert rows["scip"]["error_code"] is None
+    assert rows["scip"]["error_params"] is None

@@ -1332,6 +1332,10 @@ export interface ComparisonSolverResult {
   /** The adapter's own measure of the search alone. */
   solver_time_seconds: number | null;
   error_message: string | null;
+  /** A known refusal as a code and the values its sentence needs. The table
+   * says it in the reader's language and falls back to `error_message`. */
+  error_code?: string | null;
+  error_params?: Record<string, string> | null;
 }
 
 /** Whether the solvers that finished actually agree. */
