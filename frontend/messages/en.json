@@ -572,7 +572,8 @@
       "import": "Import",
       "platform": "Platform",
       "publish": "Publish",
-      "studio": "Studio"
+      "studio": "Studio",
+      "solveAnalytics": "Solve Analytics"
     },
     "help": {
       "title": "Help & Resources",
@@ -727,7 +728,8 @@
     "onThisPage": "On this page",
     "accept": "Accept",
     "warning": "Warning",
-    "notice": "Notice"
+    "notice": "Notice",
+    "solverNotRecorded": "Not recorded"
   },
   "public": {
     "nav": {
@@ -3432,7 +3434,11 @@
       "failedToLoad": "Failed to load analytics data.",
       "cancelled": "Cancelled",
       "running": "Running",
-      "pending": "Pending"
+      "pending": "Pending",
+      "bySolver": "By solver",
+      "bySolverDescription": "How each solver did in this period. Each column of a solver comparison counts as one run of its solver.",
+      "solver": "Solver",
+      "runs": "Runs"
     },
     "multiObjectiveConfig": {
       "solvingMode": "Solving Mode",

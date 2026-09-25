@@ -572,7 +572,8 @@
       "import": "Importar",
       "platform": "Plataforma",
       "publish": "Publicar",
-      "studio": "Estudi"
+      "studio": "Estudi",
+      "solveAnalytics": "Analítiques de resolució"
     },
     "help": {
       "title": "Ajuda i recursos",
@@ -727,7 +728,8 @@
     "onThisPage": "En aquesta pàgina",
     "accept": "Accepta",
     "warning": "Avís",
-    "notice": "Avís"
+    "notice": "Avís",
+    "solverNotRecorded": "Sense registrar"
   },
   "public": {
     "nav": {
@@ -3395,7 +3397,11 @@
       "failedToLoad": "Error en carregar les analítiques.",
       "cancelled": "Cancel·lades",
       "running": "En curs",
-      "pending": "En espera"
+      "pending": "En espera",
+      "bySolver": "Per solver",
+      "bySolverDescription": "Com li ha anat a cada solver en aquest període. Cada columna d'una comparació de solvers compta com una execució del seu solver.",
+      "solver": "Solver",
+      "runs": "Execucions"
     },
     "multiObjectiveConfig": {
       "solvingMode": "Mode de Resolució",

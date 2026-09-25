@@ -572,7 +572,8 @@
       "import": "Importar",
       "platform": "Plataforma",
       "publish": "Publicar",
-      "studio": "Estudio"
+      "studio": "Estudio",
+      "solveAnalytics": "Analíticas de resolución"
     },
     "help": {
       "title": "Ayuda y recursos",
@@ -727,7 +728,8 @@
     "onThisPage": "En esta página",
     "accept": "Aceptar",
     "warning": "Aviso",
-    "notice": "Aviso"
+    "notice": "Aviso",
+    "solverNotRecorded": "Sin registrar"
   },
   "public": {
     "nav": {
@@ -3395,7 +3397,11 @@
       "failedToLoad": "Error al cargar las analíticas.",
       "cancelled": "Canceladas",
       "running": "En curso",
-      "pending": "En espera"
+      "pending": "En espera",
+      "bySolver": "Por solver",
+      "bySolverDescription": "Cómo le fue a cada solver en este periodo. Cada columna de una comparación de solvers cuenta como una ejecución de su solver.",
+      "solver": "Solver",
+      "runs": "Ejecuciones"
     },
     "multiObjectiveConfig": {
       "solvingMode": "Modo de resolución",

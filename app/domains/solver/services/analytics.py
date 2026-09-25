@@ -24,6 +24,24 @@ _MAX_LOOKBACK_DAYS = 365
 
 
 @dataclass(frozen=True)
+class SolverBreakdown:
+    """The same figures as the summary, for the runs of one solver.
+
+    ``solver`` is the stored ``solver_name``: the solver that ran, since every
+    enqueue path resolves ``auto`` before it writes the row. None for a run that
+    recorded no solver at all.
+    """
+
+    solver: str | None
+    executions: int
+    completed: int
+    failed: int
+    success_rate: float
+    avg_solve_time_ms: float | None
+    median_solve_time_ms: float | None
+
+
+@dataclass(frozen=True)
 class AnalyticsSummary:
     """Aggregated stats for an org's executions within a time window."""
 
@@ -38,6 +56,9 @@ class AnalyticsSummary:
     executions_by_status: Mapping[str, int]
     executions_by_origin: Mapping[str, int]
     solver_status_distribution: Mapping[str, int]
+    # One entry per solver, most runs first. With five solvers the totals above
+    # could not say which one failed or which one was slow.
+    by_solver: tuple[SolverBreakdown, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -65,6 +86,7 @@ class ComparedExecution:
     num_variables: int | None
     num_constraints: int | None
     gap: float | None
+    solver_name: str | None = None
 
 
 def _base_query(db: Session, org_id: str, days: int):
@@ -74,7 +96,7 @@ def _base_query(db: Session, org_id: str, days: int):
     7-16 seconds over a 650-row window: the table carries each run's problem and
     solution JSON — 96 MB across 870 rows on the reference install — so counting
     statuses dragged every model and every solution over the wire and built a
-    Python object for each. The aggregates read six columns; this selects six.
+    Python object for each. The aggregates read seven columns; this selects seven.
     """
     effective_days = min(days, _MAX_LOOKBACK_DAYS) if days > 0 else _MAX_LOOKBACK_DAYS
     cutoff = utcnow() - timedelta(days=effective_days)
@@ -83,6 +105,7 @@ def _base_query(db: Session, org_id: str, days: int):
         ModelExecution.status,
         ModelExecution.origin,
         ModelExecution.solver_status,
+        ModelExecution.solver_name,
         ModelExecution.execution_time_ms,
         ModelExecution.objective_value,
     ).filter(
@@ -124,6 +147,7 @@ def compute_summary(db: Session, org_id: str, days: int) -> AnalyticsSummary:
     solver_status_counts: dict[str, int] = {}
     solve_times: list[int] = []
     objectives: list[float] = []
+    runs_by_solver: dict[str | None, list[Any]] = {}
 
     for exe in executions:
         status_counts[exe.status] = status_counts.get(exe.status, 0) + 1
@@ -136,20 +160,11 @@ def compute_summary(db: Session, org_id: str, days: int) -> AnalyticsSummary:
             solve_times.append(exe.execution_time_ms)
         if exe.objective_value is not None:
             objectives.append(exe.objective_value)
+        runs_by_solver.setdefault(exe.solver_name, []).append(exe)
 
     completed = status_counts.get("completed", 0)
     failed = status_counts.get("failed", 0)
     timed_out = status_counts.get("timeout", 0)
-
-    median_time: float | None = None
-    if solve_times:
-        sorted_times = sorted(solve_times)
-        mid = len(sorted_times) // 2
-        median_time = (
-            float(sorted_times[mid])
-            if len(sorted_times) % 2
-            else (sorted_times[mid - 1] + sorted_times[mid]) / 2.0
-        )
 
     return AnalyticsSummary(
         total_executions=total,
@@ -158,12 +173,45 @@ def compute_summary(db: Session, org_id: str, days: int) -> AnalyticsSummary:
         timed_out=timed_out,
         success_rate=completed / total if total else 0.0,
         avg_solve_time_ms=sum(solve_times) / len(solve_times) if solve_times else None,
-        median_solve_time_ms=median_time,
+        median_solve_time_ms=_median(solve_times),
         avg_objective_value=sum(objectives) / len(objectives) if objectives else None,
         executions_by_status=MappingProxyType(status_counts),
         executions_by_origin=MappingProxyType(origin_counts),
         solver_status_distribution=MappingProxyType(solver_status_counts),
+        by_solver=_solver_breakdowns(runs_by_solver),
     )
+
+
+def _median(values: list[int]) -> float | None:
+    """The median of ``values``, or None when there are none."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    if len(ordered) % 2:
+        return float(ordered[mid])
+    return (ordered[mid - 1] + ordered[mid]) / 2.0
+
+
+def _solver_breakdowns(runs_by_solver: dict[str | None, list[Any]]) -> tuple[SolverBreakdown, ...]:
+    """One ``SolverBreakdown`` per solver, most runs first, then by name."""
+    breakdowns = []
+    for solver, runs in runs_by_solver.items():
+        times = [run.execution_time_ms for run in runs if run.execution_time_ms is not None]
+        completed = sum(1 for run in runs if run.status == "completed")
+        breakdowns.append(
+            SolverBreakdown(
+                solver=solver,
+                executions=len(runs),
+                completed=completed,
+                failed=sum(1 for run in runs if run.status == "failed"),
+                success_rate=completed / len(runs),
+                avg_solve_time_ms=sum(times) / len(times) if times else None,
+                median_solve_time_ms=_median(times),
+            )
+        )
+    breakdowns.sort(key=lambda entry: (-entry.executions, entry.solver or ""))
+    return tuple(breakdowns)
 
 
 def compute_trends(
@@ -286,6 +334,7 @@ def compare_executions(
                 num_variables=num_vars,
                 num_constraints=num_cons,
                 gap=gap,
+                solver_name=exe.solver_name,
             )
         )
 

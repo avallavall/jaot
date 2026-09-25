@@ -53,6 +53,16 @@ const SEGMENT_KEYS: Record<string, string> = {
 };
 
 /**
+ * Labels for a whole path, where one segment names different pages. The admin
+ * page under `analytics` is "Feature Analytics", and the solve page under the
+ * same word is "Solve Analytics". The breadcrumb called both "Feature Analytics",
+ * so the solve page carried two different titles.
+ */
+const PATH_KEYS: Record<string, string> = {
+  "solve/analytics": "breadcrumbs.solveAnalytics",
+};
+
+/**
  * An id or a code, not a word: it has a digit or an underscore in it.
  * `exe_1848fe…`, `trg_e91c…`, `mpr_…` and every uuid match.
  */
@@ -105,9 +115,13 @@ export function Breadcrumbs() {
     return null;
   }
 
-  const getLabel = (segment: string): string => {
+  const getLabel = (segment: string, index: number): string => {
     if (activeWorkspaceName && segment === activeWorkspaceId) {
       return activeWorkspaceName;
+    }
+    const pathKey = PATH_KEYS[segments.slice(0, index + 1).join("/")];
+    if (pathKey) {
+      return t(pathKey);
     }
     const key = SEGMENT_KEYS[segment];
     if (key) {
@@ -133,7 +147,7 @@ export function Breadcrumbs() {
           const pathPrefix = locale === routing.defaultLocale ? "" : `/${locale}`;
           const href = pathPrefix + "/" + segments.slice(0, index + 1).join("/");
           const isLast = index === segments.length - 1;
-          const label = getLabel(segment);
+          const label = getLabel(segment, index);
 
           return (
             <li key={href} className="flex items-center gap-1.5">

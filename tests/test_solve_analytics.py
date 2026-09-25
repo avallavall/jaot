@@ -59,6 +59,7 @@ def _create_execution(db_session, org_id, **kwargs) -> ModelExecution:
         objective_value=kwargs.get("objective_value", 5.0),
         execution_time_ms=kwargs.get("execution_time_ms", 50),
         origin=kwargs.get("origin", "manual"),
+        solver_name=kwargs.get("solver_name"),
         created_at=kwargs.get("created_at", utcnow()),
     )
     db_session.add(exe)
@@ -161,6 +162,90 @@ class TestComputeSummaryWithData:
 
         summary = compute_summary(db_session, test_organization.id, days=30)
         assert summary.total_executions == 1
+
+
+class TestComputeSummaryBySolver:
+    """The summary broken down per solver.
+
+    With five solvers the totals could not say which one failed or which one was
+    slow, and JAOS was named nowhere on the page (QA, 2026-09-25).
+    """
+
+    def test_one_entry_per_solver_most_runs_first(self, db_session, test_organization):
+        org = test_organization.id
+        for ms in (10, 30, 20):
+            _create_execution(db_session, org, solver_name="scip", execution_time_ms=ms)
+        _create_execution(db_session, org, solver_name="jaos", execution_time_ms=100)
+        _create_execution(
+            db_session,
+            org,
+            solver_name="jaos",
+            status="failed",
+            solver_status="error",
+            execution_time_ms=300,
+        )
+        _create_execution(db_session, org, solver_name="highs", execution_time_ms=5)
+        db_session.commit()
+
+        by_solver = compute_summary(db_session, org, days=30).by_solver
+
+        assert [entry.solver for entry in by_solver] == ["scip", "jaos", "highs"]
+        scip, jaos, highs = by_solver
+        assert (scip.executions, scip.completed, scip.failed) == (3, 3, 0)
+        assert scip.success_rate == 1.0
+        assert scip.avg_solve_time_ms == 20.0
+        assert scip.median_solve_time_ms == 20.0
+        assert (jaos.executions, jaos.completed, jaos.failed) == (2, 1, 1)
+        assert jaos.success_rate == 0.5
+        assert jaos.avg_solve_time_ms == 200.0
+        assert jaos.median_solve_time_ms == 200.0
+        assert highs.executions == 1
+
+    def test_a_run_with_no_solver_recorded_is_its_own_entry(self, db_session, test_organization):
+        _create_execution(db_session, test_organization.id, solver_name=None)
+        _create_execution(db_session, test_organization.id, solver_name="glpk")
+        db_session.commit()
+
+        by_solver = compute_summary(db_session, test_organization.id, days=30).by_solver
+
+        # Equal counts sort by name, and "no solver" sorts first.
+        assert [entry.solver for entry in by_solver] == [None, "glpk"]
+
+    def test_a_run_with_no_time_has_no_average(self, db_session, test_organization):
+        _create_execution(
+            db_session,
+            test_organization.id,
+            solver_name="cbc",
+            status="failed",
+            execution_time_ms=None,
+        )
+        db_session.commit()
+
+        (cbc,) = compute_summary(db_session, test_organization.id, days=30).by_solver
+
+        assert cbc.success_rate == 0.0
+        assert cbc.avg_solve_time_ms is None
+        assert cbc.median_solve_time_ms is None
+
+    def test_the_period_and_the_organization_bound_the_breakdown(
+        self, db_session, test_organization, test_organization_2
+    ):
+        _create_execution(db_session, test_organization.id, solver_name="scip")
+        _create_execution(
+            db_session,
+            test_organization.id,
+            solver_name="jaos",
+            created_at=utcnow() - timedelta(days=60),
+        )
+        _create_execution(db_session, test_organization_2.id, solver_name="highs")
+        db_session.commit()
+
+        by_solver = compute_summary(db_session, test_organization.id, days=30).by_solver
+
+        assert [entry.solver for entry in by_solver] == ["scip"]
+
+    def test_no_runs_no_breakdown(self, db_session, test_organization):
+        assert compute_summary(db_session, test_organization.id, days=30).by_solver == ()
 
 
 # UNIT TESTS — compute_trends()
@@ -371,6 +456,38 @@ class TestAnalyticsSummaryEndpoint:
         resp = client.get("/api/v2/solve/analytics/summary")
         assert resp.status_code == 401
 
+    def test_summary_breaks_down_by_solver(
+        self, authenticated_client, db_session, test_organization, test_organization_2
+    ):
+        _create_execution(db_session, test_organization.id, solver_name="jaos")
+        _create_execution(db_session, test_organization.id, solver_name="jaos", status="failed")
+        _create_execution(db_session, test_organization.id, solver_name="highs")
+        _create_execution(db_session, test_organization_2.id, solver_name="scip")
+        db_session.commit()
+
+        resp = authenticated_client.get("/api/v2/solve/analytics/summary?days=30")
+
+        assert resp.status_code == 200
+        by_solver = resp.json()["by_solver"]
+        assert [entry["solver"] for entry in by_solver] == ["jaos", "highs"]
+        assert by_solver[0] == {
+            "solver": "jaos",
+            "executions": 2,
+            "completed": 1,
+            "failed": 1,
+            "success_rate": 0.5,
+            "avg_solve_time_ms": 50.0,
+            "median_solve_time_ms": 50.0,
+        }
+
+    def test_summary_rejects_a_period_out_of_range(self, authenticated_client):
+        assert (
+            authenticated_client.get("/api/v2/solve/analytics/summary?days=400").status_code == 422
+        )
+        assert (
+            authenticated_client.get("/api/v2/solve/analytics/summary?days=-1").status_code == 422
+        )
+
 
 class TestAnalyticsTrendsEndpoint:
     """Integration tests for GET /api/v2/solve/analytics/trends."""
@@ -451,8 +568,17 @@ class TestAnalyticsCompareEndpoint:
             "num_variables",
             "num_constraints",
             "gap",
+            "solver_name",
         }
         assert required_keys.issubset(item.keys())
+
+    def test_compare_names_the_solver(self, authenticated_client, db_session, test_organization):
+        exe = _create_execution(db_session, test_organization.id, solver_name="jaos")
+        db_session.commit()
+
+        resp = authenticated_client.get(f"/api/v2/solve/analytics/compare?ids={exe.id}")
+
+        assert resp.json()["executions"][0]["solver_name"] == "jaos"
 
     def test_compare_no_auth(self, client):
         resp = client.get("/api/v2/solve/analytics/compare?ids=exe_1")

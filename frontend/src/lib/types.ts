@@ -1189,6 +1189,20 @@ export interface SolveAnalyticsSummary {
   executions_by_status: Record<string, number>;
   executions_by_origin: Record<string, number>;
   solver_status_distribution: Record<string, number>;
+  /** One entry per solver, most runs first. */
+  by_solver: SolverBreakdown[];
+}
+
+/** The summary's figures for the runs of one solver. */
+export interface SolverBreakdown {
+  /** The solver key ("jaos"), or null for a run that recorded no solver. */
+  solver: string | null;
+  executions: number;
+  completed: number;
+  failed: number;
+  success_rate: number;
+  avg_solve_time_ms: number | null;
+  median_solve_time_ms: number | null;
 }
 
 export interface TrendBucket {
@@ -1216,6 +1230,7 @@ export interface ComparedExecution {
   num_variables: number | null;
   num_constraints: number | null;
   gap: number | null;
+  solver_name?: string | null;
 }
 
 export interface SolveAnalyticsCompare {

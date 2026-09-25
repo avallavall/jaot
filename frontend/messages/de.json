@@ -572,7 +572,8 @@
       "import": "Importieren",
       "platform": "Plattform",
       "publish": "Veröffentlichen",
-      "studio": "Studio"
+      "studio": "Studio",
+      "solveAnalytics": "Lösungsanalytik"
     },
     "help": {
       "title": "Hilfe & Ressourcen",
@@ -727,7 +728,8 @@
     "onThisPage": "Auf dieser Seite",
     "accept": "OK",
     "warning": "Warnung",
-    "notice": "Hinweis"
+    "notice": "Hinweis",
+    "solverNotRecorded": "Nicht erfasst"
   },
   "public": {
     "nav": {
@@ -3395,7 +3397,11 @@
       "failedToLoad": "Fehler beim Laden der Analytik.",
       "cancelled": "Abgebrochen",
       "running": "Läuft",
-      "pending": "Wartet"
+      "pending": "Wartet",
+      "bySolver": "Nach Solver",
+      "bySolverDescription": "Wie jeder Solver in diesem Zeitraum abgeschnitten hat. Jede Spalte eines Solver-Vergleichs zählt als eine Ausführung ihres Solvers.",
+      "solver": "Solver",
+      "runs": "Ausführungen"
     },
     "multiObjectiveConfig": {
       "solvingMode": "Lösungsmodus",

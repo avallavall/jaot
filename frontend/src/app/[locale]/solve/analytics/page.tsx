@@ -14,6 +14,12 @@ import { buildOriginSlices } from "@/lib/execution-origin";
 import { useCommonLabels } from "@/hooks/useCommonLabels";
 import { Button } from "@/components/ui/button";
 import { AnalyticsStatusTiles } from "@/components/solve/AnalyticsStatusTiles";
+import {
+  RATIO_BELOW_RUNS,
+  SolverBreakdownTable,
+  formatMs,
+  formatPct,
+} from "@/components/solve/SolverBreakdownTable";
 import { OriginBadge } from "@/components/solve/OriginBadge";
 import {
   DistributionPieCard,
@@ -56,22 +62,12 @@ const STATUS_COLORS: Record<string, string> = {
   pending: "#9ca3af",
 };
 
-function formatMs(ms: number | null): string {
-  if (ms == null) return "-";
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  return `${(ms / 1000).toFixed(2)}s`;
-}
-
-function formatPct(rate: number): string {
-  return `${(rate * 100).toFixed(1)}%`;
-}
-
 export default function SolveAnalyticsPage() {
   const locale = useLocale();
   const t = useTranslations("solve.analytics");
   // Origin labels live in one namespace shared with the badge — see execution-origin.
   const tOrigin = useTranslations("solve.origin");
-  const { statusLabel } = useCommonLabels();
+  const { statusLabel, verdictLabel, solverLabel } = useCommonLabels();
   const router = useRouter();
 
   const [period, setPeriod] = useState<Period>(30);
@@ -170,15 +166,17 @@ export default function SolveAnalyticsPage() {
     [summary, tOrigin],
   );
 
+  // The solver's verdicts in words. The chart printed the raw codes
+  // ("time_limit", "pareto_front").
   const solverStatusData = useMemo(
     () =>
       summary
-        ? Object.entries(summary.solver_status_distribution).map(([name, value]) => ({
-            name,
+        ? Object.entries(summary.solver_status_distribution).map(([code, value]) => ({
+            name: verdictLabel(code),
             value,
           }))
         : [],
-    [summary],
+    [summary, verdictLabel],
   );
 
   if (loading && !summary) {
@@ -258,7 +256,7 @@ export default function SolveAnalyticsPage() {
                 {/* A one-decimal percentage over a handful of runs reads as
                     statistics it is not: below 20 runs the honest figure is
                     the plain ratio. */}
-                {summary.total_executions < 20
+                {summary.total_executions < RATIO_BELOW_RUNS
                   ? `${summary.completed}/${summary.total_executions}`
                   : formatPct(summary.success_rate)}
               </div>
@@ -284,6 +282,9 @@ export default function SolveAnalyticsPage() {
           <Tabs defaultValue="trends">
             <TabsList className="mb-4">
               <TabsTrigger value="trends">{t("trends")}</TabsTrigger>
+              <TabsTrigger value="solvers" data-testid="analytics-tab-solvers">
+                {t("bySolver")}
+              </TabsTrigger>
               <TabsTrigger value="distribution">{t("statusDistribution")}</TabsTrigger>
               <TabsTrigger value="compare">{t("compare")}</TabsTrigger>
             </TabsList>
@@ -352,6 +353,14 @@ export default function SolveAnalyticsPage() {
                   <p className="text-muted-foreground text-sm py-8 text-center">{t("noData")}</p>
                 )}
               </div>
+            </TabsContent>
+
+            <TabsContent value="solvers">
+              <SolverBreakdownTable
+                entries={summary.by_solver ?? []}
+                solverLabel={solverLabel}
+                noDataLabel={t("noData")}
+              />
             </TabsContent>
 
             <TabsContent value="distribution">
@@ -447,6 +456,7 @@ export default function SolveAnalyticsPage() {
                         <tr className="border-b border-border">
                           <th className="text-left p-2 text-muted-foreground font-medium">ID</th>
                           <th className="text-left p-2 text-muted-foreground font-medium">{t("status")}</th>
+                          <th className="text-left p-2 text-muted-foreground font-medium">{t("solver")}</th>
                           <th className="text-left p-2 text-muted-foreground font-medium">{t("solverStatus")}</th>
                           <th className="text-right p-2 text-muted-foreground font-medium">{t("objectiveValue")}</th>
                           <th className="text-right p-2 text-muted-foreground font-medium">{t("solveTime")}</th>
@@ -474,10 +484,13 @@ export default function SolveAnalyticsPage() {
                                       : "bg-gray-100 text-gray-800"
                                 }`}
                               >
-                                {exe.status}
+                                {statusLabel(exe.status)}
                               </span>
                             </td>
-                            <td className="p-2">{exe.solver_status || "-"}</td>
+                            <td className="p-2">{solverLabel(exe.solver_name)}</td>
+                            <td className="p-2">
+                              {exe.solver_status ? verdictLabel(exe.solver_status) : "-"}
+                            </td>
                             <td className="p-2 text-right font-mono">
                               {exe.objective_value?.toLocaleString(locale, { maximumFractionDigits: 4 }) ?? "-"}
                             </td>

@@ -26,6 +26,19 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/analytics")
 
 
+class SolverBreakdownResponse(BaseModel):
+    """The summary's figures for the runs of one solver."""
+
+    #: The solver key, e.g. "jaos". None for a run that recorded no solver.
+    solver: str | None
+    executions: int
+    completed: int
+    failed: int
+    success_rate: float
+    avg_solve_time_ms: float | None
+    median_solve_time_ms: float | None
+
+
 class SummaryResponse(BaseModel):
     """Aggregated execution statistics."""
 
@@ -40,6 +53,8 @@ class SummaryResponse(BaseModel):
     executions_by_status: dict[str, int]
     executions_by_origin: dict[str, int]
     solver_status_distribution: dict[str, int]
+    #: One entry per solver, most runs first.
+    by_solver: list[SolverBreakdownResponse]
 
 
 class TrendBucketResponse(BaseModel):
@@ -73,6 +88,7 @@ class ComparedExecutionResponse(BaseModel):
     num_variables: int | None
     num_constraints: int | None
     gap: float | None
+    solver_name: str | None = None
 
 
 class CompareResponse(BaseModel):
@@ -106,6 +122,18 @@ def get_analytics_summary(
         executions_by_status=summary.executions_by_status,
         executions_by_origin=summary.executions_by_origin,
         solver_status_distribution=summary.solver_status_distribution,
+        by_solver=[
+            SolverBreakdownResponse(
+                solver=entry.solver,
+                executions=entry.executions,
+                completed=entry.completed,
+                failed=entry.failed,
+                success_rate=entry.success_rate,
+                avg_solve_time_ms=entry.avg_solve_time_ms,
+                median_solve_time_ms=entry.median_solve_time_ms,
+            )
+            for entry in summary.by_solver
+        ],
     )
 
 
@@ -171,6 +199,7 @@ def compare_executions_endpoint(
                 num_variables=c.num_variables,
                 num_constraints=c.num_constraints,
                 gap=c.gap,
+                solver_name=c.solver_name,
             )
             for c in compared
         ],
