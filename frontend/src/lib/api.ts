@@ -290,7 +290,6 @@ export interface AuthTokenResponse {
 export interface EmailSignupResponse {
   user_id: string;
   organization_id: string;
-  api_key: string;
   plan: string;
   message: string;
   email_verified: boolean;
@@ -1321,8 +1320,11 @@ export const api = {
     });
   },
 
+  /** The user's live keys. A revoked key is dead and has nothing to act on, so it is not listed. */
   async getKeys(): Promise<APIKey[]> {
-    const res = await request<PaginatedResponse<APIKey>>("/api/v2/keys/");
+    const res = await request<PaginatedResponse<APIKey>>("/api/v2/keys/", {
+      params: { is_active: true },
+    });
     return res.items;
   },
 

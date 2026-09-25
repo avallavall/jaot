@@ -19,6 +19,10 @@ class APIKey(Base):
     # Hashed key (never store plaintext)
     key_hash: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
     key_prefix: Mapped[str] = mapped_column(String, nullable=False)  # e.g., "ok_live_"
+    # The last four characters, so the keys page can tell keys apart. Four of a
+    # 40+ character random key say nothing useful to a guesser. NULL on keys
+    # created before 2026-09-25.
+    key_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
 
     # Relationships. A key is a credential of its principal: it must not survive
     # the user or the organization it authenticates (QA 2026-08-02: this FK

@@ -40,6 +40,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 - **On a phone, the public header had no menu.** At 390 px wide it hid Marketplace and Docs and showed no button, so a visitor reached them only through the footer. A menu button now holds both links.
 - **Confirm buttons say what they do.** Removing a member, deleting an API key, a trigger, a schedule, an organization or a review asked "Are you sure?" over a button that said "Accept". The button now says "Remove" or "Delete".
 - **Archiving a model shows an archive icon.** The row's button showed a trash can, which reads as "delete forever". Archiving can be undone from the toast and from the Archived view.
+- **The API keys page tells keys apart and lists only live ones.** A new key shows its last four characters (`ok_live_…a1b2`). Keys made earlier show the prefix alone. Revoked keys leave the list.
+
+### Security
+- **An email signup no longer makes a hidden API key.** Every new account got a live "Default API Key" that was never shown anywhere. Keys are now made on the API keys page, where the value is shown once. Keys that exist already are kept.
 
 ## [3.11.1] - 2026-09-25
 

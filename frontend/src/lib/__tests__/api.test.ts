@@ -44,6 +44,18 @@ describe("ApiClient", () => {
     });
   });
 
+  // A revoked key is dead and has nothing to act on (full-site browser test,
+  // 2026-09-25): the keys page asks for live keys only.
+  describe("getKeys", () => {
+    it("asks for live keys only", async () => {
+      const spy = mockFetch({ items: [], total: 0, page: 1, page_size: 20 });
+
+      await api.getKeys();
+
+      expect(String(spy.mock.calls[0][0])).toContain("/api/v2/keys/?is_active=true");
+    });
+  });
+
   describe("request - error handling", () => {
     it("throws ApiError with backend detail message on non-200", async () => {
       mockFetch({ detail: "API key not found" }, 401);

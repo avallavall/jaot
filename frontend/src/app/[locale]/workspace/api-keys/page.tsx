@@ -176,7 +176,7 @@ export default function ClientAPIKeysPage() {
                   <TableRow key={key.id} className="border-border">
                     <TableCell className="font-medium">{key.name}</TableCell>
                     <TableCell className="font-mono text-sm text-muted-foreground">
-                      {key.key_prefix}...
+                      {key.key_prefix}…{key.key_last4 ?? ""}
                     </TableCell>
                     <TableCell>
                       <Badge

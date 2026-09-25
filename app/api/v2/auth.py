@@ -498,13 +498,10 @@ def signup_email(
         # ONLY ownership signal (OrgOwnerUser dep). It does NOT grant platform-admin.
         organization.owner_user_id = user_id
 
-    api_key_model, plaintext_key = APIKeyService.create_api_key(
-        db=db,
-        user_id=user_id,
-        organization_id=org_id,
-        name=PSS.get_str(db, "API_KEY_DEFAULT_NAME"),
-        prefix=PSS.get_str(db, "API_KEY_DEFAULT_PREFIX"),
-    )
+    # No API key is made here. The account signs in with a session cookie, and
+    # a key made at signup was never shown anywhere: a live credential nobody
+    # knew they had (full-site browser test, 2026-09-25). Keys are created on
+    # the API keys page, where the value is shown once.
 
     access_token = JWTService.create_access_token(
         user_id=user.id,
@@ -577,7 +574,6 @@ def signup_email(
     response_data = {
         "user_id": user_id,
         "organization_id": org_id,
-        "api_key": plaintext_key,
         "message": (
             "Welcome to JAOT! Your account has been created. "
             "Please check your email to verify your address."

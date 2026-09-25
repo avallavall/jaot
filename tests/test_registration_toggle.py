@@ -77,7 +77,9 @@ class TestRegistrationEnabled:
         assert resp.status_code == 201
         body = resp.json()
         assert "user_id" in body
-        assert "api_key" in body
+        # An email signup makes no API key: one made here was never shown
+        # anywhere (tests/test_api_key_visibility.py).
+        assert "api_key" not in body
 
     def test_signup_api_succeeds_when_enabled(self, client, db_session):
         """POST /api/v2/auth/signup returns 200 when enabled."""

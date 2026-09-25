@@ -4945,6 +4945,8 @@ export interface components {
             id: string;
             /** Is Active */
             is_active: boolean;
+            /** Key Last4 */
+            key_last4?: string | null;
             /** Key Prefix */
             key_prefix: string;
             /** Last Used At */

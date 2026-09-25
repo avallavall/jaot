@@ -245,6 +245,8 @@ export interface APIKey {
   id: string;
   name: string;
   key_prefix: string;
+  /** Last four characters of the key; null for keys made before they were kept. */
+  key_last4?: string | null;
   description?: string;
   is_active: boolean;
   created_at: string;

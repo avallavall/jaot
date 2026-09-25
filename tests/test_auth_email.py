@@ -188,7 +188,9 @@ class TestSignupEmail:
         data = response.json()
         assert data["user_id"].startswith("usr_")
         assert data["organization_id"].startswith("org_")
-        assert "api_key" in data
+        # No hidden API key: the account signs in with its session cookie
+        # (tests/test_api_key_visibility.py).
+        assert "api_key" not in data
         assert data["email_verified"] is False
 
         # Verify JWT cookies are set

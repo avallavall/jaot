@@ -150,6 +150,7 @@ def list_api_keys(
             id=key.id,
             name=key.name or "Unnamed Key",
             key_prefix=key.key_prefix,
+            key_last4=key.key_last4,
             description=key.description,
             is_active=key.is_active,
             created_at=key.created_at.isoformat() if key.created_at else "",

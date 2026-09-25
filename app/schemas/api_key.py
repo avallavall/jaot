@@ -17,6 +17,8 @@ class APIKeyInfo(BaseModel):
     id: str
     name: str
     key_prefix: str
+    # Last four characters of the key; None for keys created before they were kept.
+    key_last4: str | None = None
     description: str | None = None
     is_active: bool
     created_at: str

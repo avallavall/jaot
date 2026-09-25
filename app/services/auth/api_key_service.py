@@ -75,6 +75,7 @@ class APIKeyService:
             id=key_id,
             key_hash=key_hash,
             key_prefix=prefix,
+            key_last4=full_key[-4:],
             user_id=user_id,
             organization_id=organization_id,
             name=name or "API Key",

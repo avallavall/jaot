@@ -39,6 +39,19 @@ describe("API keys page", () => {
     expect(screen.getByRole("button", { name: "common.retry" })).toBeInTheDocument();
   });
 
+  // Every key read "ok_live_…", so two keys could not be told apart
+  // (full-site browser test, 2026-09-25).
+  it("shows the last four characters of each key that has them", async () => {
+    getKeys.mockResolvedValue([
+      { id: "key_1", name: "CI", key_prefix: "ok_live_", key_last4: "a1b2", is_active: true, created_at: "" },
+      { id: "key_2", name: "Old", key_prefix: "ok_live_", key_last4: null, is_active: true, created_at: "" },
+    ]);
+    render(<ClientAPIKeysPage />);
+
+    expect(await screen.findByText("ok_live_…a1b2")).toBeInTheDocument();
+    expect(screen.getByText("ok_live_…")).toBeInTheDocument();
+  });
+
   it("still shows the empty state when there really are no keys", async () => {
     getKeys.mockResolvedValue([]);
     render(<ClientAPIKeysPage />);
