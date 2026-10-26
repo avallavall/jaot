@@ -9,7 +9,6 @@ seeded a fork ModelProject from the listing (``source_ref``) and completed an ex
 
 import logging
 import uuid
-from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import and_, func, or_
@@ -139,26 +138,21 @@ def get_model_reviews(
     )
 
 
-@dataclass(frozen=True)
-class _ReviewBlocker:
-    """Why a user may not review a listing, in the shape the create route raises."""
-
-    status_code: int
-    detail: str
-    code: str
-
-
-def _review_blocker(db: Session, listing: ModelProjectListing, user: User) -> _ReviewBlocker | None:
-    """The first rule that stops ``user`` from reviewing ``listing``, or None.
+def _review_blocker(
+    db: Session, listing: ModelProjectListing, user: User
+) -> CodedHTTPException | None:
+    """The error for the first rule that stops ``user`` from reviewing ``listing``, or None.
 
     One place for the rules, so the create route and the eligibility read can
     never disagree. The order is the order the create route has always checked.
+    Each code is written inside its ``CodedHTTPException`` call, where
+    ``tests/test_error_codes_have_translations.py`` looks for it.
     """
     if listing.author_organization_id == user.organization_id:
-        return _ReviewBlocker(
-            status.HTTP_403_FORBIDDEN,
-            "You cannot review a model your own organization published.",
-            "review.own_model",
+        return CodedHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot review a model your own organization published.",
+            code="review.own_model",
         )
 
     existing = (
@@ -170,10 +164,10 @@ def _review_blocker(db: Session, listing: ModelProjectListing, user: User) -> _R
         .first()
     )
     if existing:
-        return _ReviewBlocker(
-            status.HTTP_400_BAD_REQUEST,
-            "You have already reviewed this model",
-            "review.already_reviewed",
+        return CodedHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You have already reviewed this model",
+            code="review.already_reviewed",
         )
 
     # "Used it" = the org seeded a fork ModelProject from this listing and ran it.
@@ -189,10 +183,10 @@ def _review_blocker(db: Session, listing: ModelProjectListing, user: User) -> _R
     if not fork_ids:
         # Coded, so the page can say it in the reader's language; the detail is
         # English by contract and reached every locale as it was.
-        return _ReviewBlocker(
-            status.HTTP_403_FORBIDDEN,
-            "You must use this model in the studio before reviewing",
-            "review.requires_use",
+        return CodedHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You must use this model in the studio before reviewing",
+            code="review.requires_use",
         )
 
     executed = (
@@ -211,10 +205,10 @@ def _review_blocker(db: Session, listing: ModelProjectListing, user: User) -> _R
         .first()
     )
     if not executed:
-        return _ReviewBlocker(
-            status.HTTP_403_FORBIDDEN,
-            "You must successfully run this model before reviewing",
-            "review.requires_run",
+        return CodedHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You must successfully run this model before reviewing",
+            code="review.requires_run",
         )
     return None
 
@@ -261,9 +255,7 @@ def create_review(
 
     blocker = _review_blocker(db, listing, current_user)
     if blocker is not None:
-        raise CodedHTTPException(
-            status_code=blocker.status_code, detail=blocker.detail, code=blocker.code
-        )
+        raise blocker
 
     review = ModelReview(
         id=str(uuid.uuid4()),
