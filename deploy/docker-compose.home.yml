@@ -28,7 +28,9 @@ services:
   # de Docker (caddy:80); no expone puertos al host ni al router.
   # TUNNEL_TOKEN se inyecta vía --env-file .env.production (VM, gitignored — NUNCA al repo).
   cloudflared:
-    image: cloudflare/cloudflared:latest@sha256:6d91c121b803126f7a5344005d17a9324788fc09d305b6e2560ec6040a7ae283
+    # >= 2026.10.2: las versiones anteriores confían en 8 intermedias de eMudhra con claves
+    # débiles (aviso de Cloudflare del 2026-10-20).
+    image: cloudflare/cloudflared:2026.10.3@sha256:faa8e0a1475f137c910be6025f43c8e4092fdd35461b31e19fd1390657a1ff39
     container_name: jaot_home_cloudflared
     # ENTRYPOINT de la imagen ya es ["cloudflared","--no-autoupdate"].
     command: tunnel run --token ${TUNNEL_TOKEN}

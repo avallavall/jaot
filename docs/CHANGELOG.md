@@ -45,6 +45,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ### Security
 - **An email signup no longer makes a hidden API key.** Every new account got a live "Default API Key" that was never shown anywhere. Keys are now made on the API keys page, where the value is shown once. Keys that exist already are kept.
+- **The home deploy runs cloudflared 2026.10.3.** Older versions trust eight eMudhra intermediate certificates whose private keys are weak, so someone with those keys could pose as any site.
 
 ## [3.11.1] - 2026-09-25
 
