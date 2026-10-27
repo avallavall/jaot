@@ -188,14 +188,20 @@ test.describe("Cron Scheduling E2E", () => {
     await triggers.openScheduleTab();
 
     // The trigger may or may not have a schedule from a prior test run.
-    // Ensure a schedule exists before testing the toggle.
-    const hasSetupButton = await triggers.setupScheduleButton
-      .isVisible({ timeout: 3_000 })
-      .catch(() => false);
+    // Ensure a schedule exists before testing the toggle. isVisible() does not
+    // wait, so first wait for the tab to show one state or the other.
+    const scheduleEnabled = page.getByText(/schedule enabled/i).first();
+    await expect(triggers.setupScheduleButton.or(scheduleEnabled).first()).toBeVisible({
+      timeout: 10_000,
+    });
+    const hasSetupButton = await triggers.setupScheduleButton.isVisible();
 
+    // In a parallel run this test gets its own trigger, with no schedule yet.
+    // The form needs at least one day before it saves.
     if (hasSetupButton) {
       await triggers.setupScheduleButton.click();
       await expect(triggers.saveButton).toBeVisible({ timeout: 10_000 });
+      await page.locator("button[aria-pressed]").filter({ hasText: /Mon/i }).click();
       await triggers.saveButton.click();
       await expect(page.getByText(/schedule enabled/i).first()).toBeVisible({ timeout: 10_000 });
     }

@@ -1,12 +1,5 @@
 import { test, expect } from "@playwright/test";
-
-/**
- * Locate the LanguageSwitcher button (dropdown trigger with Globe icon).
- * Uses data-slot attribute to distinguish from Next.js dev tools button.
- */
-function langSwitcher(page: import("@playwright/test").Page) {
-  return page.locator('[data-slot="dropdown-menu-trigger"]').filter({ has: page.locator("svg") });
-}
+import { languageSwitcher as langSwitcher } from "./helpers/locale";
 
 test.describe("Phase 52: i18n Infrastructure", () => {
   test.describe("Locale Routing", () => {

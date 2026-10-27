@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import fs from "fs";
 import path from "path";
+import { languageSwitcher } from "./helpers/locale";
 
 /**
  * Multi-Language Translation Verification
@@ -45,9 +46,12 @@ test.describe("Multi-Language Translations", () => {
         const heroText = HERO_LINE1[locale];
         await expect(page.getByText(heroText).first()).toBeVisible({ timeout: 10_000 });
 
-        // "Sign In" nav link should be translated
+        // "Sign In" nav link should be translated. With registration closed the
+        // page's sign-up links say "Sign in" too, so look in the header only.
         const signInText = SIGN_IN[locale];
-        await expect(page.getByRole("link", { name: signInText })).toBeVisible();
+        await expect(
+          page.locator("header").getByRole("link", { name: signInText }),
+        ).toBeVisible();
 
         // English fallback hero should NOT appear
         await expect(page.getByText(HERO_LINE1_EN, { exact: true })).not.toBeVisible();
@@ -76,7 +80,7 @@ test.describe("Multi-Language Translations", () => {
       await expect(page).toHaveURL(/\/es/);
 
       // Open language switcher
-      const switcher = page.locator('[data-slot="dropdown-menu-trigger"]').filter({ has: page.locator("svg") });
+      const switcher = languageSwitcher(page);
       await switcher.click();
 
       // Select French
@@ -91,7 +95,7 @@ test.describe("Multi-Language Translations", () => {
       await page.goto("/de");
       await expect(page).toHaveURL(/\/de/);
 
-      const switcher = page.locator('[data-slot="dropdown-menu-trigger"]').filter({ has: page.locator("svg") });
+      const switcher = languageSwitcher(page);
       await switcher.click();
       await page.getByRole("menuitem", { name: "English" }).click();
 

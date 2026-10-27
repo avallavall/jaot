@@ -25,8 +25,9 @@ test.describe("Demo Flow — Hexaly Executive Demo", () => {
     // Key sections should exist
     await expect(page.getByText(/optimization/i).first()).toBeVisible();
 
-    // CTA buttons should be visible
-    const ctaButton = page.getByRole("link", { name: /get started|sign up|try/i });
+    // CTA buttons should be visible. When the instance takes no new accounts,
+    // the sign-up CTAs say "Sign in" (REGISTRATION_ENABLED, off locally).
+    const ctaButton = page.getByRole("link", { name: /get started|sign up|sign in|try/i });
     await expect(ctaButton.first()).toBeVisible();
 
     await context.close();
