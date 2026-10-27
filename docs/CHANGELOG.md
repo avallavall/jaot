@@ -32,6 +32,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ## [Unreleased]
 
+## [3.11.2] - 2026-10-27
+
 ### Changed
 - **Sign-up links follow the registration setting.** When an instance takes no new accounts, the home page, the footer and the sign-in page offer "Sign in". Before, six buttons led to a form that said "Registration is currently closed".
 - **"Write a Review" says up front when you cannot review yet.** A model page now says "Use this model in the studio before you review it" (or that you reviewed it already) in place of the button. Before, people filled in the whole form and learned it only on submit.
@@ -1083,7 +1085,8 @@ Full rewrite of the platform. The plugin-based system was replaced by a universa
 - Only 3.0.0 onwards is tagged in this repository — it is the first release published
   here — so the comparison links below start there.
 
-[Unreleased]: https://github.com/avallavall/jaot/compare/v3.11.1...HEAD
+[Unreleased]: https://github.com/avallavall/jaot/compare/v3.11.2...HEAD
+[3.11.2]: https://github.com/avallavall/jaot/compare/v3.11.1...v3.11.2
 [3.11.1]: https://github.com/avallavall/jaot/compare/v3.11.0...v3.11.1
 [3.11.0]: https://github.com/avallavall/jaot/compare/v3.10.0...v3.11.0
 [3.10.0]: https://github.com/avallavall/jaot/compare/v3.9.0...v3.10.0
