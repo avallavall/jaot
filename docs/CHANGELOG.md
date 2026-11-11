@@ -32,6 +32,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+- **The AI assistant runs on Claude Sonnet 5.5 / Opus 5.5.** Sonnet 5.5 costs the same per token as Sonnet 5 and Opus 5.5 costs 20% less than Opus 5. A data-only migration moves existing installs and leaves a model you pinned on purpose alone.
+- **The cost of Sonnet 5 is counted at its real price.** JAOT counted it at $3/$15 per million tokens; Anthropic kept the $2/$10 launch price. The monthly budget fills more slowly for installs that stay on Sonnet 5.
+
+### Removed
+- **Plausible analytics.** The three Plausible containers, the tracking script on the public pages and the `PLAUSIBLE_*` settings are gone, and the privacy policy no longer names it. A production host now runs 24 containers instead of 27. An existing server keeps the old containers and volumes until you remove them by hand.
+
+### Fixed
+- **A request the AI model declines is reported once.** The assistant now says the message was rejected. Before, a declined request looked like a cut-off answer and was sent again up to three more times, each one billed.
+
 ## [3.11.2] - 2026-10-27
 
 ### Changed
