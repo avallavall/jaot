@@ -311,14 +311,14 @@ SETTINGS_REGISTRY.extend(
             key="LLM_DEFAULT_MODEL",
             label="Default Model",
             description=(
-                "Default LLM model for standard requests. Runs with thinking "
-                "explicitly disabled — models from Sonnet 5 onwards think by "
+                "Default LLM model for standard requests. Runs with the least "
+                "thinking the model allows — models from Sonnet 5 onwards think by "
                 "default when the parameter is omitted, which would spend the "
                 "output budget on reasoning instead of the answer."
             ),
             category=SettingCategory.LLM,
             setting_type=SettingType.STRING,
-            default_value="claude-sonnet-5",
+            default_value="claude-sonnet-5-5",
         ),
         SettingDefinition(
             key="LLM_ADVANCED_MODEL",
@@ -329,7 +329,7 @@ SETTINGS_REGISTRY.extend(
             ),
             category=SettingCategory.LLM,
             setting_type=SettingType.STRING,
-            default_value="claude-opus-5",
+            default_value="claude-opus-5-5",
         ),
         SettingDefinition(
             key="LLM_MAX_TOKENS",
@@ -421,19 +421,18 @@ SETTINGS_REGISTRY.extend(
                 'from the real token usage returned by the API. The "default" '
                 "entry prices unknown/future models at Opus rates, so surprises "
                 "over-estimate rather than under-estimate. Values are Anthropic USD "
-                "list prices at ~1.08 USD/EUR; Sonnet 5 is priced at its list rate, "
-                "not the lower introductory one."
+                "list prices at ~1.08 USD/EUR. Opus 4.6 to 4.8 have no entry: "
+                'their rate is the "default" one.'
             ),
             category=SettingCategory.LLM,
             setting_type=SettingType.JSON,
             default_value=(
-                '{"claude-sonnet-5": {"input": 2.78, "output": 13.89}, '
+                '{"claude-sonnet-5-5": {"input": 1.85, "output": 9.26}, '
+                '"claude-opus-5-5": {"input": 3.70, "output": 18.52}, '
+                '"claude-sonnet-5": {"input": 1.85, "output": 9.26}, '
                 '"claude-opus-5": {"input": 4.63, "output": 23.15}, '
                 '"claude-fable-5": {"input": 9.26, "output": 46.30}, '
                 '"claude-sonnet-4-6": {"input": 2.78, "output": 13.89}, '
-                '"claude-opus-4-6": {"input": 4.63, "output": 23.15}, '
-                '"claude-opus-4-7": {"input": 4.63, "output": 23.15}, '
-                '"claude-opus-4-8": {"input": 4.63, "output": 23.15}, '
                 '"claude-haiku-4-5": {"input": 0.93, "output": 4.63}, '
                 '"default": {"input": 4.63, "output": 23.15}}'
             ),

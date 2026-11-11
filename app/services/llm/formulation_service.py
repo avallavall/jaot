@@ -103,7 +103,7 @@ async def generate_formulation(
 
     Args:
         messages: Anthropic API messages list (from build_messages).
-        model: Model ID to use (e.g. "claude-sonnet-5").
+        model: Model ID to use (e.g. "claude-sonnet-5-5").
         thinking: Whether to enable adaptive thinking (advanced model).
         max_tokens: Override max output tokens (default: LLM_MAX_TOKENS).
         db: Optional DB session for runtime settings.
@@ -175,7 +175,16 @@ async def generate_formulation(
         # Belt-and-suspenders truncation detection
         truncated = stop_reason == "max_tokens" or is_json_incomplete(accumulated_text)
 
-        if truncated:
+        if stop_reason == "refusal":
+            # The model declined. The text is empty or partial, which reads as a
+            # truncation, and the resilient wrapper would then pay for the same
+            # refusal again at 2x and 4x max_tokens.
+            logger.warning(
+                "Model declined the request (formulation stream)",
+                extra={"event_code": "llm.refusal"},
+            )
+            yield {"type": "error", "code": LLMErrorCode.CONTENT_MODERATION}
+        elif truncated:
             logger.warning(
                 "Response truncated (stop_reason=%s, json_incomplete=%s, max_tokens=%d)",
                 stop_reason,
@@ -400,6 +409,7 @@ async def generate_text_response(
 
     usage_input_tokens = 0
     usage_output_tokens = 0
+    stop_reason = None
 
     try:
         async with client.messages.stream(**kwargs) as stream:
@@ -412,6 +422,7 @@ async def generate_text_response(
                         usage_input_tokens = _in
                     continue
                 if event.type == "message_delta":
+                    stop_reason = getattr(event.delta, "stop_reason", None) or stop_reason
                     _out = getattr(getattr(event, "usage", None), "output_tokens", None)
                     if isinstance(_out, int):
                         usage_output_tokens = _out
@@ -421,6 +432,14 @@ async def generate_text_response(
                         continue
                     if hasattr(event.delta, "text"):
                         yield {"type": "delta", "text": event.delta.text}
+
+        if stop_reason == "refusal":
+            # Without this the reply is an empty or half-written message and no error.
+            logger.warning(
+                "Model declined the request (text response stream)",
+                extra={"event_code": "llm.refusal"},
+            )
+            yield {"type": "error", "code": LLMErrorCode.CONTENT_MODERATION}
 
     except Exception as e:
         yield handle_anthropic_failure(e, logger=logger, context="text response stream")

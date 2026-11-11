@@ -45,6 +45,9 @@ logger = logging.getLogger(__name__)
 # retry once it sees the exact compiler error and position.
 MAX_ATTEMPTS = 3
 
+# Shown where a compile error would be when the model declines the request.
+REFUSAL_MESSAGE = "The AI assistant declined this request. Rephrase the description and try again."
+
 # A fenced block with ANY language label (```jmodel, but a model may slip ```text or
 # even ```python) or bare ```; the label only counts when it sits alone on the fence
 # line, so an inline `` ```var x;``` `` still captures from the first character.
@@ -211,6 +214,23 @@ async def generate_jmodel(
         usage = getattr(response, "usage", None)
         total_in += int(getattr(usage, "input_tokens", 0) or 0)
         total_out += int(getattr(usage, "output_tokens", 0) or 0)
+
+        if getattr(response, "stop_reason", None) == "refusal":
+            # A declined request has no source to compile. Retrying sends the same
+            # description again and pays for the same refusal.
+            logger.warning(
+                "Model declined the request (JModel generation)",
+                extra={"event_code": "llm.refusal"},
+            )
+            return GenerateOutcome(
+                ok=False,
+                source=last_source,
+                error_message=REFUSAL_MESSAGE,
+                error_position=None,
+                attempts=attempt,
+                input_tokens=total_in,
+                output_tokens=total_out,
+            )
 
         raw_text = collect_text(response)
         source = extract_jmodel_source(raw_text)

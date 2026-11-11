@@ -9,10 +9,13 @@ and fatal at runtime:
 - Omitting ``thinking`` no longer means "do not think" from Sonnet 5 onwards.
   Since ``max_tokens`` caps reasoning and answer together, an unset parameter
   quietly eats the output budget and truncates the JSON.
+- Thinking-off is spelled per model: Sonnet 5.5 rejects ``disabled`` and takes
+  ``between_tools``, which every other model rejects; Opus 5.5 cannot turn
+  thinking off. The wrong spelling is a 400 on every request of the default path.
 
 Every call site is therefore covered end-to-end: whatever the service layer
-does, the dict that reaches the Anthropic client must carry an explicit,
-valid thinking configuration.
+does, the dict that reaches the Anthropic client must carry an explicit
+thinking configuration that is valid for the model it names.
 """
 
 import json
@@ -176,6 +179,39 @@ def test_apply_thinking_disabled_is_explicit():
     assert kwargs["thinking"] == {"type": "disabled"}
 
 
+# CONTRACT-TEST: thinking-off uses the form the named model accepts. Sonnet 5.5
+# takes between_tools with no other field; Opus 5.5 and Fable always think, so
+# they get adaptive at the lowest effort; the older models keep disabled.
+@pytest.mark.parametrize(
+    ("model", "expected_thinking", "expected_effort"),
+    [
+        ("claude-sonnet-5-5", {"type": "between_tools"}, None),
+        ("claude-opus-5-5", {"type": "adaptive"}, "low"),
+        ("claude-fable-5-2", {"type": "adaptive"}, "low"),
+        ("claude-sonnet-5", {"type": "disabled"}, None),
+        ("claude-opus-5", {"type": "disabled"}, None),
+        ("claude-haiku-4-5", {"type": "disabled"}, None),
+    ],
+)
+def test_apply_thinking_off_matches_the_model(model, expected_thinking, expected_effort):
+    kwargs: dict = {"model": model}
+    apply_thinking(kwargs, thinking=False)
+
+    assert kwargs["thinking"] == expected_thinking
+    assert kwargs.get("output_config", {}).get("effort") == expected_effort
+
+
+# CONTRACT-TEST: the lowest-effort hint is merged into output_config. Replacing
+# it would drop the JSON schema of a structured reply.
+def test_apply_thinking_off_on_an_always_thinking_model_keeps_the_format():
+    fmt = {"type": "json_schema", "schema": {"type": "object"}}
+    kwargs: dict = {"model": "claude-opus-5-5", "output_config": {"format": fmt}}
+
+    apply_thinking(kwargs, thinking=False)
+
+    assert kwargs["output_config"] == {"format": fmt, "effort": "low"}
+
+
 def test_apply_thinking_disabled_does_not_touch_the_db_or_output_config():
     # db=None and no session opened: disabling needs no settings lookup.
     kwargs: dict = {}
@@ -219,7 +255,7 @@ def test_apply_thinking_never_emits_manual_extended_thinking(db_session, thinkin
 
     serialized = json.dumps(kwargs)
     assert "budget_tokens" not in serialized
-    assert kwargs["thinking"]["type"] in ("adaptive", "disabled")
+    assert kwargs["thinking"]["type"] in ("adaptive", "disabled", "between_tools")
 
 
 # --------------------------------------------------------------------------- #
@@ -236,7 +272,7 @@ async def test_generate_formulation_advanced_sends_adaptive(db_session):
     client = _CapturingClient(json.dumps(MINIMAL_FORMULATION))
     async for _ in generate_formulation(
         [{"role": "user", "content": "maximise output"}],
-        "claude-opus-5",
+        "claude-opus-5-5",
         thinking=True,
         db=db_session,
         client=client,
@@ -249,24 +285,33 @@ async def test_generate_formulation_advanced_sends_adaptive(db_session):
     assert "format" in client.messages.calls[0]["output_config"]
 
 
-# CONTRACT-TEST: the default path disables thinking explicitly, so the output
-# budget is spent on the formulation rather than on reasoning.
+# CONTRACT-TEST: the default path turns thinking off in the form its model
+# accepts, so the output budget is spent on the formulation rather than on
+# reasoning, and the JSON schema of the reply is still sent.
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_generate_formulation_default_disables_thinking(db_session):
+async def test_generate_formulation_default_turns_thinking_off(db_session):
     from app.services.llm.formulation_service import generate_formulation
 
     client = _CapturingClient(json.dumps(MINIMAL_FORMULATION))
     async for _ in generate_formulation(
         [{"role": "user", "content": "maximise output"}],
-        "claude-sonnet-5",
+        "claude-sonnet-5-5",
         thinking=False,
         db=db_session,
         client=client,
     ):
         pass
 
-    assert _thinking_of(client) == {"type": "disabled"}
+    assert _thinking_of(client) == {"type": "between_tools"}
+    assert "format" in client.messages.calls[0]["output_config"]
+
+
+# The model each path ships with: advanced -> Opus 5.5, default -> Sonnet 5.5.
+_SHIPPED_PATHS = (
+    (True, "claude-opus-5-5", "adaptive"),
+    (False, "claude-sonnet-5-5", "between_tools"),
+)
 
 
 @pytest.mark.integration
@@ -274,11 +319,11 @@ async def test_generate_formulation_default_disables_thinking(db_session):
 async def test_generate_text_response_sends_explicit_thinking(db_session):
     from app.services.llm.formulation_service import generate_text_response
 
-    for thinking, expected in ((True, "adaptive"), (False, "disabled")):
+    for thinking, model, expected in _SHIPPED_PATHS:
         client = _CapturingClient("a plain text explanation")
         async for _ in generate_text_response(
             [{"role": "user", "content": "why is this infeasible?"}],
-            "claude-opus-5",
+            model,
             thinking=thinking,
             db=db_session,
             client=client,
@@ -295,11 +340,11 @@ async def test_chunked_generation_sends_explicit_thinking(db_session):
     from app.schemas.llm import VARIABLES_CHUNK_SCHEMA
     from app.services.llm.chunked_generation import _generate_chunk
 
-    for thinking, expected in ((True, "adaptive"), (False, "disabled")):
+    for thinking, model, expected in _SHIPPED_PATHS:
         client = _CapturingClient(json.dumps(MINIMAL_FORMULATION))
         await _generate_chunk(
             [{"role": "user", "content": "maximise output"}],
-            "claude-opus-5",
+            model,
             VARIABLES_CHUNK_SCHEMA,
             "system prompt",
             thinking=thinking,
@@ -314,17 +359,17 @@ async def test_chunked_generation_sends_explicit_thinking(db_session):
 # reasoning, and its output budget is deliberately small — thinking stays off.
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_jmodel_generate_disables_thinking():
+async def test_jmodel_generate_turns_thinking_off():
     from app.services.jmodel_generate import generate_jmodel
 
     client = _CapturingClient(GEN_GOOD_JMODEL)
     outcome = await generate_jmodel(
         client=client,
-        model="claude-sonnet-5",
+        model="claude-sonnet-5-5",
         max_tokens=4096,
         description="pick an item",
         attachments=[],
     )
 
     assert outcome.ok is True
-    assert _thinking_of(client) == {"type": "disabled"}
+    assert _thinking_of(client) == {"type": "between_tools"}
