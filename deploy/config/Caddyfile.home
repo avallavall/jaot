@@ -23,21 +23,6 @@
     }
 }
 
-# Plausible self-hosted analytics. Solo /js/script.js + /api/event públicos
-# (igual que el Caddyfile de prod). El dashboard se ve por túnel SSH, no aquí.
-# http:// explícito → HTTP plano en :80 (TLS lo pone Cloudflare en el edge).
-http://plausible.jaot.io {
-    handle /js/script.js {
-        reverse_proxy plausible:8000
-    }
-    handle /api/event {
-        reverse_proxy plausible:8000
-    }
-    handle {
-        respond 404
-    }
-}
-
 # Redirect www -> dominio desnudo (canónico, paridad con prod).
 http://www.jaot.io {
     redir https://jaot.io{uri} permanent

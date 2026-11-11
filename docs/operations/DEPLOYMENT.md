@@ -8,7 +8,7 @@
 
 ## Services
 
-`deploy/docker-compose.prod.yml` defines **29 services** across four Docker networks (`frontend`, `backend`, `monitoring`, `plausible_backend`). Two are profile-gated and do not start with a plain `up -d`: the one-shot `migrate` runner and the Hexaly worker (`celery_worker_hexaly`, only on deployments holding a Hexaly platform licence). So a normal production host runs **27 long-running containers**.
+`deploy/docker-compose.prod.yml` defines **26 services** across three Docker networks (`frontend`, `backend`, `monitoring`). Two are profile-gated and do not start with a plain `up -d`: the one-shot `migrate` runner and the Hexaly worker (`celery_worker_hexaly`, only on deployments holding a Hexaly platform licence). So a normal production host runs **24 long-running containers**.
 
 ### Application
 
@@ -31,14 +31,6 @@
 | `frontend` | jaot_prod_frontend | 3000 (internal) | Next.js 16 (production build) |
 | `caddy` | jaot_prod_caddy | 80, 443 | Reverse proxy with automatic TLS |
 | `migrate` | jaot_prod_migrate | -- | One-shot Alembic migration runner (profile: migrate) |
-
-### Plausible Analytics
-
-| Service | Container | Port | Description |
-|---------|-----------|------|-------------|
-| `plausible_db` | jaot_prod_plausible_db | internal | Plausible postgres 16 (plausible_backend network) |
-| `plausible_events_db` | jaot_prod_plausible_clickhouse | internal | ClickHouse 24.12 (plausible_backend network) |
-| `plausible` | jaot_prod_plausible | 8800→8000 (localhost) | Plausible CE v3.2.0; dashboard via SSH tunnel |
 
 ### Monitoring
 

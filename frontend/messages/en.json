@@ -1085,7 +1085,7 @@
         "intro": "This Privacy Policy describes how the JAOT instance hosted at jaot.io handles your data. We collect the following when you use it:",
         "accountInfo": "<strong>Account information:</strong> the email address, name, and organization name you provide when you register.",
         "usageData": "<strong>Usage data:</strong> the optimization models you create, your solver executions, and feature usage patterns.",
-        "cookies": "<strong>Cookies:</strong> essential cookies for session management and authentication. Our analytics are privacy-friendly and cookieless (see the Cookie Policy below).",
+        "cookies": "<strong>Cookies:</strong> essential cookies for session management and authentication. We do not use cookies for analytics or tracking (see the Cookie Policy below).",
         "technicalData": "<strong>Technical data:</strong> browser type, device information, and IP address, used for security and to operate the Service."
       },
       "section2": {
@@ -1096,7 +1096,6 @@
         "title": "3. Third-Party Services",
         "intro": "We rely on a small number of third-party services to operate the hosted instance:",
         "anthropic": "<strong>Anthropic (Claude API):</strong> powers the optional AI assistant. Your prompts and model descriptions are sent to Anthropic only when you use the assistant, and are processed under Anthropic’s terms. You can use your own Anthropic key instead.",
-        "analytics": "<strong>Plausible Analytics:</strong> a privacy-friendly, self-hosted analytics tool used to understand aggregate usage. It is cookieless, does not track you across sites, and does not collect personal data.",
         "payments": "<strong>Payments:</strong> JAOT processes no payments. The platform is free and collects no payment or billing data.",
         "note": "Retrieval, embeddings, and all solver computations run locally on the Service and are not sent to any third party."
       },
@@ -1111,7 +1110,7 @@
         "erasure": "<strong>Erasure:</strong> delete your account and its associated data using the account deletion option in settings, or contact us.",
         "portability": "<strong>Portability:</strong> export your data in a machine-readable JSON format from your settings page.",
         "rectification": "<strong>Rectification:</strong> update your personal information from your account settings at any time.",
-        "objection": "<strong>Objection:</strong> object to processing of your data. Our analytics are already cookieless and anonymous, and you can manage your cookie choice from the consent banner at any time."
+        "objection": "<strong>Objection:</strong> object to processing of your data. We do not use cookies for analytics or tracking, and you can manage your cookie choice from the consent banner at any time."
       },
       "section6": {
         "title": "6. How to Exercise Your Rights",
@@ -1121,7 +1120,7 @@
         "title": "7. Cookie Policy",
         "intro": "The hosted instance uses cookies sparingly:",
         "essential": "<strong>Essential cookies:</strong> required for session management and authentication. These cannot be disabled while you are signed in.",
-        "analytics": "<strong>Analytics:</strong> we use self-hosted, cookieless Plausible Analytics, which sets no tracking cookies and collects only aggregate, anonymous usage. A consent banner records your preference, stored locally in your browser.",
+        "analytics": "<strong>Analytics:</strong> we run no separate analytics tool and set no tracking cookies. A consent banner records your preference, stored locally in your browser.",
         "manage": "You can review or change your choice at any time from the cookie consent banner, reachable via the Cookie Settings link in the footer."
       },
       "section8": {

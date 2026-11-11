@@ -74,11 +74,6 @@ export default async function PrivacyPage() {
               })}
             </li>
             <li>
-              {t.rich("privacy.section3.analytics", {
-                strong: (chunks) => <strong>{chunks}</strong>,
-              })}
-            </li>
-            <li>
               {t.rich("privacy.section3.payments", {
                 strong: (chunks) => <strong>{chunks}</strong>,
               })}

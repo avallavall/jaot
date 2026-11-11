@@ -1049,7 +1049,7 @@
         "intro": "Diese Datenschutzerklärung beschreibt, wie die unter jaot.io gehostete JAOT-Instanz Ihre Daten verarbeitet. Wir erheben Folgendes, wenn Sie sie nutzen:",
         "accountInfo": "<strong>Kontoinformationen:</strong> die E-Mail-Adresse, den Namen und den Organisationsnamen, die Sie bei der Registrierung angeben.",
         "usageData": "<strong>Nutzungsdaten:</strong> die von Ihnen erstellten Optimierungsmodelle, Ihre Solver-Ausführungen und Muster der Funktionsnutzung.",
-        "cookies": "<strong>Cookies:</strong> essenzielle Cookies für die Sitzungsverwaltung und Authentifizierung. Unsere Analyse ist datenschutzfreundlich und cookielos (siehe Cookie-Richtlinie unten).",
+        "cookies": "<strong>Cookies:</strong> essenzielle Cookies für die Sitzungsverwaltung und Authentifizierung. Wir verwenden keine Cookies für Analyse oder Tracking (siehe Cookie-Richtlinie unten).",
         "technicalData": "<strong>Technische Daten:</strong> Browsertyp, Geräteinformationen und IP-Adresse, verwendet für die Sicherheit und den Betrieb des Dienstes."
       },
       "section2": {
@@ -1060,7 +1060,6 @@
         "title": "3. Dienste von Drittanbietern",
         "intro": "Wir stützen uns auf eine kleine Zahl von Drittanbieter-Diensten, um die gehostete Instanz zu betreiben:",
         "anthropic": "<strong>Anthropic (Claude-API):</strong> betreibt den optionalen KI-Assistenten. Ihre Eingabeaufforderungen und Modellbeschreibungen werden nur dann an Anthropic gesendet, wenn Sie den Assistenten nutzen, und werden gemäß den Bedingungen von Anthropic verarbeitet. Sie können stattdessen Ihren eigenen Anthropic-Schlüssel verwenden.",
-        "analytics": "<strong>Plausible Analytics:</strong> ein selbst gehostetes, datenschutzfreundliches Analysetool, das zum Verständnis der aggregierten Nutzung verwendet wird. Es ist cookielos, verfolgt Sie nicht über Websites hinweg und erhebt keine personenbezogenen Daten.",
         "payments": "<strong>Zahlungen:</strong> JAOT verarbeitet keine Zahlungen. Die Plattform ist kostenlos und erhebt keine Zahlungs- oder Abrechnungsdaten.",
         "note": "Retrieval, Embeddings und alle Solver-Berechnungen laufen lokal auf dem Dienst und werden an keinen Dritten gesendet."
       },
@@ -1075,7 +1074,7 @@
         "erasure": "<strong>Löschung:</strong> Ihr Konto und die zugehörigen Daten über die Option zur Kontolöschung in den Einstellungen zu löschen oder uns zu kontaktieren.",
         "portability": "<strong>Übertragbarkeit:</strong> Ihre Daten in einem maschinenlesbaren JSON-Format über die Einstellungsseite zu exportieren.",
         "rectification": "<strong>Berichtigung:</strong> Ihre personenbezogenen Daten jederzeit über Ihre Kontoeinstellungen zu aktualisieren.",
-        "objection": "<strong>Widerspruch:</strong> der Verarbeitung Ihrer Daten zu widersprechen. Unsere Analyse ist bereits anonym und cookielos, und Sie können Ihre Cookie-Präferenz jederzeit über das Einwilligungsbanner verwalten."
+        "objection": "<strong>Widerspruch:</strong> der Verarbeitung Ihrer Daten zu widersprechen. Wir verwenden keine Cookies für Analyse oder Tracking, und Sie können Ihre Cookie-Präferenz jederzeit über das Einwilligungsbanner verwalten."
       },
       "section6": {
         "title": "6. Wie Sie Ihre Rechte ausüben",
@@ -1085,7 +1084,7 @@
         "title": "7. Cookie-Richtlinie",
         "intro": "Die gehostete Instanz verwendet Cookies sparsam:",
         "essential": "<strong>Essenzielle Cookies:</strong> erforderlich für die Sitzungsverwaltung und Authentifizierung. Sie können nicht deaktiviert werden, solange Sie angemeldet sind.",
-        "analytics": "<strong>Analyse:</strong> Wir verwenden selbst gehostetes, cookieloses Plausible Analytics, das keine Tracking-Cookies setzt und nur aggregierte, anonyme Nutzung erfasst. Ein Einwilligungsbanner speichert Ihre Präferenz lokal in Ihrem Browser.",
+        "analytics": "<strong>Analyse:</strong> Wir betreiben kein separates Analysetool und setzen keine Tracking-Cookies. Ein Einwilligungsbanner speichert Ihre Präferenz lokal in Ihrem Browser.",
         "manage": "Sie können Ihre Wahl jederzeit über das Cookie-Einwilligungsbanner überprüfen oder ändern, erreichbar über den Link Cookie-Einstellungen in der Fußzeile."
       },
       "section8": {

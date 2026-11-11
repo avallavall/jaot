@@ -1049,7 +1049,7 @@
         "intro": "Aquesta Política de privadesa descriu com la instància de JAOT allotjada a jaot.io tracta les teves dades. Recopilem el següent quan la fas servir:",
         "accountInfo": "<strong>Informació del compte:</strong> l’adreça de correu, el nom i el nom de l’organització que facilites en registrar-te.",
         "usageData": "<strong>Dades d’ús:</strong> els models d’optimització que crees, les teves execucions de solver i els patrons d’ús de funcions.",
-        "cookies": "<strong>Cookies:</strong> cookies essencials per a la gestió de sessió i l’autenticació. La nostra analítica respecta la privadesa i no fa servir cookies (consulta la Política de cookies més avall).",
+        "cookies": "<strong>Cookies:</strong> cookies essencials per a la gestió de sessió i l’autenticació. No fem servir cookies d’analítica ni de seguiment (consulta la Política de cookies més avall).",
         "technicalData": "<strong>Dades tècniques:</strong> tipus de navegador, informació del dispositiu i adreça IP, fets servir per seguretat i per operar el Servei."
       },
       "section2": {
@@ -1060,7 +1060,6 @@
         "title": "3. Serveis de tercers",
         "intro": "Ens recolzem en un nombre reduït de serveis de tercers per operar la instància allotjada:",
         "anthropic": "<strong>Anthropic (API de Claude):</strong> dona suport a l’assistent d’IA opcional. Les teves indicacions i descripcions de model s’envien a Anthropic només quan fas servir l’assistent, i es tracten d’acord amb els termes d’Anthropic. Pots fer servir la teva pròpia clau d’Anthropic en lloc seu.",
-        "analytics": "<strong>Plausible Analytics:</strong> una eina d’analítica autoallotjada i respectuosa amb la privadesa que es fa servir per entendre l’ús agregat. No fa servir cookies, no et rastreja entre llocs i no recopila dades personals.",
         "payments": "<strong>Pagaments:</strong> JAOT no processa pagaments. La plataforma és gratuïta i no recull dades de pagament ni de facturació.",
         "note": "La recuperació, els embeddings i tots els càlculs del solver s’executen localment al Servei i no s’envien a cap tercer."
       },
@@ -1075,7 +1074,7 @@
         "erasure": "<strong>Supressió:</strong> eliminar el teu compte i les dades associades mitjançant l’opció d’eliminació de compte als ajustaments, o contactant amb nosaltres.",
         "portability": "<strong>Portabilitat:</strong> exportar les teves dades en format JSON llegible per màquina des de la pàgina d’ajustaments.",
         "rectification": "<strong>Rectificació:</strong> actualitzar la teva informació personal des dels ajustaments del teu compte en qualsevol moment.",
-        "objection": "<strong>Oposició:</strong> oposar-te al tractament de les teves dades. La nostra analítica ja és anònima i sense cookies, i pots gestionar la teva preferència de cookies des del banner de consentiment en qualsevol moment."
+        "objection": "<strong>Oposició:</strong> oposar-te al tractament de les teves dades. No fem servir cookies d’analítica ni de seguiment, i pots gestionar la teva preferència de cookies des del banner de consentiment en qualsevol moment."
       },
       "section6": {
         "title": "6. Com exercir els teus drets",
@@ -1085,7 +1084,7 @@
         "title": "7. Política de cookies",
         "intro": "La instància allotjada fa servir cookies de manera mínima:",
         "essential": "<strong>Cookies essencials:</strong> necessàries per a la gestió de sessió i l’autenticació. No es poden desactivar mentre tens la sessió iniciada.",
-        "analytics": "<strong>Analítica:</strong> fem servir Plausible Analytics autoallotjat i sense cookies, que no estableix cookies de seguiment i només recopila ús agregat i anònim. Un banner de consentiment registra la teva preferència, emmagatzemada localment al teu navegador.",
+        "analytics": "<strong>Analítica:</strong> no fem servir cap eina d’analítica a part ni establim cookies de seguiment. Un banner de consentiment registra la teva preferència, emmagatzemada localment al teu navegador.",
         "manage": "Pots revisar o canviar la teva elecció en qualsevol moment des del banner de consentiment de cookies, accessible mitjançant l’enllaç Configuració de cookies al peu de pàgina."
       },
       "section8": {

@@ -130,23 +130,5 @@ www.jaot.io {
     redir https://jaot.io{uri} permanent
 }
 
-
-# Plausible self-hosted analytics — Phase 8.
-# DNS: plausible.jaot.io CNAME jaot.io (provisioned in 08-02, deferred to operator).
-# Allow-list: ONLY /js/script.js + /api/event public. Dashboard reached
-# via `ssh -L 8000:plausible:8000 jaot@<server>` (D-08, mirrors Grafana port 3001).
-# TLS auto-provisioned by Caddy/Let's Encrypt once DNS resolves.
-plausible.jaot.io {
-    handle /js/script.js {
-        reverse_proxy plausible:8000
-    }
-    handle /api/event {
-        reverse_proxy plausible:8000
-    }
-    handle {
-        respond 404
-    }
-}
-
 # Grafana: access via SSH tunnel (ssh -L 3001:localhost:3001 <server>)
 # Not exposed publicly to avoid Grafana auth CVE attack surface

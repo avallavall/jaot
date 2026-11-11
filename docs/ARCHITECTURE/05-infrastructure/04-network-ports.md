@@ -24,9 +24,6 @@
 | redis-exporter | 9121 | monitoring | no bind | internal | scraped |
 | celery-exporter | 9808 | monitoring | no bind | internal | scraped |
 | blackbox-exporter | 9115 | monitoring | no bind | internal | TLS + HTTP probes |
-| Plausible | 8800 | frontend | `127.0.0.1:8800` | internal | analytics dashboard (SSH tunnel); maps to container port 8000 |
-| plausible_db | — | plausible_backend | no bind | internal (isolated) | Plausible postgres 16 |
-| plausible_events_db | — | plausible_backend | no bind | internal (isolated) | Plausible ClickHouse 24.12 |
 
 ## Flow diagram
 
@@ -67,7 +64,7 @@ graph LR
 | Aspect | Implementation | Residual risk |
 |---------|----------------|-----------------|
 | Internet exposure | Only 80/443 (Caddy) | TLS cert expiry (monitored by blackbox) |
-| Service isolation | 4 Docker networks | Docker socket mounted in cAdvisor |
+| Service isolation | 3 Docker networks | Docker socket mounted in cAdvisor |
 | DB access | bind `127.0.0.1`, no replica | backups require SSH tunnel |
 | Admin panels | RabbitMQ / Prometheus / Grafana on `127.0.0.1` | single SSH key is a SPOF |
 | UFW firewall | opens 22 / 80 / 443, denies the rest | manual errors in rules |

@@ -4,8 +4,8 @@
 subsystem on the JAOT production host — daily checks, alert response, GDPR delete handling,
 and retention.
 Source of truth for the alert rule definitions: `monitoring/prometheus/alert_rules.yml`
-(group `contact_form`). Precedent runbook style (terse, command-first, two human-action
-sections called out): `deploy/RUNBOOK-plausible.md`.
+(group `contact_form`). Runbook style: terse, command-first, two human-action sections
+called out.
 
 **Production target:** the server, IP `<SERVER_IP>`. SSH user: `jaot`.
 SSH key: `~/.ssh/id_ed25519_ci`. Deploy directory on the server: `/opt/jaot`. Production database:
@@ -483,7 +483,6 @@ roll back to in practice.
 ### Cross-references
 
 - `monitoring/prometheus/alert_rules.yml` — alert rule definitions (group `contact_form`).
-- `deploy/RUNBOOK-plausible.md` — precedent runbook (Phase 8).
 - `deploy/RUNBOOK-disaster-recovery.md` — DB backup and restore procedures (cold storage).
 - `app/api/v2/contact.py`, `app/tasks/contact_tasks.py`,
   `app/shared/core/prometheus_metrics.py` — source of truth for the producers of the

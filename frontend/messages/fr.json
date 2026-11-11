@@ -1049,7 +1049,7 @@
         "intro": "Cette Politique de confidentialité décrit la manière dont l’instance JAOT hébergée sur jaot.io traite vos données. Nous collectons les éléments suivants lorsque vous l’utilisez :",
         "accountInfo": "<strong>Informations de compte :</strong> l’adresse e-mail, le nom et le nom de l’organisation que vous fournissez lors de l’inscription.",
         "usageData": "<strong>Données d’utilisation :</strong> les modèles d’optimisation que vous créez, vos exécutions de solveur et vos habitudes d’utilisation des fonctionnalités.",
-        "cookies": "<strong>Cookies :</strong> cookies essentiels pour la gestion de session et l’authentification. Notre outil d’analyse respecte la vie privée et n’utilise pas de cookies (voir la Politique relative aux cookies ci-dessous).",
+        "cookies": "<strong>Cookies :</strong> cookies essentiels pour la gestion de session et l’authentification. Nous n’utilisons pas de cookies d’analyse ni de suivi (voir la Politique relative aux cookies ci-dessous).",
         "technicalData": "<strong>Données techniques :</strong> type de navigateur, informations sur l’appareil et adresse IP, utilisées pour la sécurité et le fonctionnement du Service."
       },
       "section2": {
@@ -1060,7 +1060,6 @@
         "title": "3. Services tiers",
         "intro": "Nous nous appuyons sur un petit nombre de services tiers pour exploiter l’instance hébergée :",
         "anthropic": "<strong>Anthropic (API Claude) :</strong> alimente l’assistant IA optionnel. Vos invites et descriptions de modèle ne sont envoyées à Anthropic que lorsque vous utilisez l’assistant, et sont traitées conformément aux conditions d’Anthropic. Vous pouvez utiliser votre propre clé Anthropic à la place.",
-        "analytics": "<strong>Plausible Analytics :</strong> un outil d’analyse auto-hébergé et respectueux de la vie privée, utilisé pour comprendre l’usage agrégé. Il est sans cookie, ne vous suit pas d’un site à l’autre et ne collecte pas de données personnelles.",
         "payments": "<strong>Paiements :</strong> JAOT ne traite aucun paiement. La plateforme est gratuite et ne collecte aucune donnée de paiement ou de facturation.",
         "note": "La recherche, les embeddings et tous les calculs du solveur s’exécutent localement sur le Service et ne sont envoyés à aucun tiers."
       },
@@ -1075,7 +1074,7 @@
         "erasure": "<strong>Effacement :</strong> supprimer votre compte et les données associées à l’aide de l’option de suppression de compte dans les paramètres, ou en nous contactant.",
         "portability": "<strong>Portabilité :</strong> exporter vos données dans un format JSON lisible par machine depuis la page des paramètres.",
         "rectification": "<strong>Rectification :</strong> mettre à jour vos informations personnelles depuis les paramètres de votre compte à tout moment.",
-        "objection": "<strong>Opposition :</strong> vous opposer au traitement de vos données. Notre outil d’analyse est déjà anonyme et sans cookie, et vous pouvez gérer votre choix de cookies depuis la bannière de consentement à tout moment."
+        "objection": "<strong>Opposition :</strong> vous opposer au traitement de vos données. Nous n’utilisons pas de cookies d’analyse ni de suivi, et vous pouvez gérer votre choix de cookies depuis la bannière de consentement à tout moment."
       },
       "section6": {
         "title": "6. Comment exercer vos droits",
@@ -1085,7 +1084,7 @@
         "title": "7. Politique relative aux cookies",
         "intro": "L’instance hébergée utilise les cookies avec parcimonie :",
         "essential": "<strong>Cookies essentiels :</strong> nécessaires à la gestion de session et à l’authentification. Ils ne peuvent pas être désactivés tant que vous êtes connecté.",
-        "analytics": "<strong>Analyse :</strong> nous utilisons Plausible Analytics auto-hébergé et sans cookie, qui ne définit aucun cookie de suivi et ne collecte qu’un usage agrégé et anonyme. Une bannière de consentement enregistre votre préférence, stockée localement dans votre navigateur.",
+        "analytics": "<strong>Analyse :</strong> nous n’utilisons aucun outil d’analyse distinct et ne définissons aucun cookie de suivi. Une bannière de consentement enregistre votre préférence, stockée localement dans votre navigateur.",
         "manage": "Vous pouvez consulter ou modifier votre choix à tout moment depuis la bannière de consentement aux cookies, accessible via le lien Paramètres des cookies dans le pied de page."
       },
       "section8": {

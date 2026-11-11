@@ -53,9 +53,6 @@ costs or require credentials unavailable in CI. The single source of truth is
 | `api.anthropic.com` | Claude LLM API — charges per token; not in CI budget |
 | `api.openai.com` | OpenAI API — charges per token; not in CI budget |
 
-**Plausible** (`plausible.jaot.io`) is **not** in the allowlist. Run real Plausible in CI via
-`docker-compose` — the stack already supports it (D-08).
-
 ## 4 — Naming Conventions
 
 - `frontend/e2e/*.spec.ts` — Playwright E2E against real Docker backend (`target: runner`).
