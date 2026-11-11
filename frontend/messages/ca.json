@@ -488,8 +488,7 @@
       "wizardRestarted": "Assistent reiniciat",
       "logout": "Tancar sessió",
       "terms": "Termes",
-      "privacy": "Privadesa",
-      "cookieSettings": "Configuració de galetes"
+      "privacy": "Privadesa"
     },
     "nav": {
       "modelAnalyzeSolve": "Modelar, analitzar i resoldre",
@@ -1074,7 +1073,7 @@
         "erasure": "<strong>Supressió:</strong> eliminar el teu compte i les dades associades mitjançant l’opció d’eliminació de compte als ajustaments, o contactant amb nosaltres.",
         "portability": "<strong>Portabilitat:</strong> exportar les teves dades en format JSON llegible per màquina des de la pàgina d’ajustaments.",
         "rectification": "<strong>Rectificació:</strong> actualitzar la teva informació personal des dels ajustaments del teu compte en qualsevol moment.",
-        "objection": "<strong>Oposició:</strong> oposar-te al tractament de les teves dades. No fem servir cookies d’analítica ni de seguiment, i pots gestionar la teva preferència de cookies des del banner de consentiment en qualsevol moment."
+        "objection": "<strong>Oposició:</strong> oposar-te al tractament de les teves dades. No fem servir cookies d’analítica ni de seguiment, de manera que no hi ha cap cookie opcional per rebutjar."
       },
       "section6": {
         "title": "6. Com exercir els teus drets",
@@ -1084,8 +1083,7 @@
         "title": "7. Política de cookies",
         "intro": "La instància allotjada fa servir cookies de manera mínima:",
         "essential": "<strong>Cookies essencials:</strong> necessàries per a la gestió de sessió i l’autenticació. No es poden desactivar mentre tens la sessió iniciada.",
-        "analytics": "<strong>Analítica:</strong> no fem servir cap eina d’analítica a part ni establim cookies de seguiment. Un banner de consentiment registra la teva preferència, emmagatzemada localment al teu navegador.",
-        "manage": "Pots revisar o canviar la teva elecció en qualsevol moment des del banner de consentiment de cookies, accessible mitjançant l’enllaç Configuració de cookies al peu de pàgina."
+        "analytics": "<strong>Analítica:</strong> no fem servir cap eina d’analítica a part ni establim cookies de seguiment. Un avís t’informa de les cookies essencials, i el teu navegador desa que l’has vist."
       },
       "section8": {
         "title": "8. Canvis en aquesta política",
@@ -1179,9 +1177,8 @@
       "apacheNote": "Text complet de la Llicència Apache 2.0: consulta la secció de SCIP més amunt per al text complet."
     },
     "cookie": {
-      "message": "Utilitzem galetes essencials per a la funcionalitat del lloc i galetes d'anàlisi opcionals per millorar la teva experiència. Consulta la nostra <link>Política de privadesa</link>.",
-      "rejectNonEssential": "Rebutjar no essencials",
-      "acceptAll": "Acceptar totes"
+      "message": "Només fem servir galetes essencials, per a l'inici de sessió i el funcionament del lloc. Consulta la nostra <link>Política de privadesa</link>.",
+      "acknowledge": "Entesos"
     },
     "solverDisclaimer": "Els resultats depenen de com s'ha escrit el model. Una execució aturada pel seu límit de temps no té l'òptim demostrat. Verifica les decisions crítiques abans d'actuar-hi.",
     "mcp": {

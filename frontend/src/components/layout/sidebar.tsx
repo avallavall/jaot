@@ -290,13 +290,6 @@ export function Sidebar({ items, title, subtitle }: SidebarProps) {
           <Link href="/terms" className="hover:text-sidebar-foreground hover:underline">{t("sidebar.terms")}</Link>
           <span>·</span>
           <Link href="/privacy" className="hover:text-sidebar-foreground hover:underline">{t("sidebar.privacy")}</Link>
-          <span>·</span>
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent("jaot:show-cookie-consent"))}
-            className="hover:text-sidebar-foreground hover:underline"
-          >
-            {t("sidebar.cookieSettings")}
-          </button>
         </div>
       </div>
     </>

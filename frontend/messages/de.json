@@ -488,8 +488,7 @@
       "wizardRestarted": "Assistent neu gestartet",
       "logout": "Abmelden",
       "terms": "AGB",
-      "privacy": "Datenschutz",
-      "cookieSettings": "Cookie-Einstellungen"
+      "privacy": "Datenschutz"
     },
     "nav": {
       "modelAnalyzeSolve": "Modellieren, analysieren & lösen",
@@ -1074,7 +1073,7 @@
         "erasure": "<strong>Löschung:</strong> Ihr Konto und die zugehörigen Daten über die Option zur Kontolöschung in den Einstellungen zu löschen oder uns zu kontaktieren.",
         "portability": "<strong>Übertragbarkeit:</strong> Ihre Daten in einem maschinenlesbaren JSON-Format über die Einstellungsseite zu exportieren.",
         "rectification": "<strong>Berichtigung:</strong> Ihre personenbezogenen Daten jederzeit über Ihre Kontoeinstellungen zu aktualisieren.",
-        "objection": "<strong>Widerspruch:</strong> der Verarbeitung Ihrer Daten zu widersprechen. Wir verwenden keine Cookies für Analyse oder Tracking, und Sie können Ihre Cookie-Präferenz jederzeit über das Einwilligungsbanner verwalten."
+        "objection": "<strong>Widerspruch:</strong> der Verarbeitung Ihrer Daten zu widersprechen. Wir verwenden keine Cookies für Analyse oder Tracking, daher gibt es kein optionales Cookie, das Sie ablehnen könnten."
       },
       "section6": {
         "title": "6. Wie Sie Ihre Rechte ausüben",
@@ -1084,8 +1083,7 @@
         "title": "7. Cookie-Richtlinie",
         "intro": "Die gehostete Instanz verwendet Cookies sparsam:",
         "essential": "<strong>Essenzielle Cookies:</strong> erforderlich für die Sitzungsverwaltung und Authentifizierung. Sie können nicht deaktiviert werden, solange Sie angemeldet sind.",
-        "analytics": "<strong>Analyse:</strong> Wir betreiben kein separates Analysetool und setzen keine Tracking-Cookies. Ein Einwilligungsbanner speichert Ihre Präferenz lokal in Ihrem Browser.",
-        "manage": "Sie können Ihre Wahl jederzeit über das Cookie-Einwilligungsbanner überprüfen oder ändern, erreichbar über den Link Cookie-Einstellungen in der Fußzeile."
+        "analytics": "<strong>Analyse:</strong> Wir betreiben kein separates Analysetool und setzen keine Tracking-Cookies. Ein Hinweis informiert Sie über die notwendigen Cookies, und Ihr Browser speichert, dass Sie ihn gesehen haben."
       },
       "section8": {
         "title": "8. Änderungen dieser Erklärung",
@@ -1179,9 +1177,8 @@
       "apacheNote": "Vollständiger Text der Apache-Lizenz 2.0: Siehe den SCIP-Abschnitt oben für den vollständigen Text."
     },
     "cookie": {
-      "message": "Wir verwenden notwendige Cookies für die Website-Funktionalität und optionale Analyse-Cookies zur Verbesserung Ihres Erlebnisses. Siehe unsere <link>Datenschutzerklärung</link>.",
-      "rejectNonEssential": "Nicht-essentielle ablehnen",
-      "acceptAll": "Alle akzeptieren"
+      "message": "Wir verwenden nur notwendige Cookies, für die Anmeldung und die Website-Funktionalität. Siehe unsere <link>Datenschutzerklärung</link>.",
+      "acknowledge": "Verstanden"
     },
     "solverDisclaimer": "Die Ergebnisse hängen davon ab, wie das Modell geschrieben ist. Ein Lauf, den das Zeitlimit gestoppt hat, ist nicht als optimal bewiesen. Prüfen Sie kritische Entscheidungen, bevor Sie danach handeln.",
     "mcp": {

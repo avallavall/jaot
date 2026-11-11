@@ -488,8 +488,7 @@
       "wizardRestarted": "Assistant redémarré",
       "logout": "Déconnexion",
       "terms": "Conditions",
-      "privacy": "Confidentialité",
-      "cookieSettings": "Paramètres des Cookies"
+      "privacy": "Confidentialité"
     },
     "nav": {
       "modelAnalyzeSolve": "Modéliser, analyser et résoudre",
@@ -1074,7 +1073,7 @@
         "erasure": "<strong>Effacement :</strong> supprimer votre compte et les données associées à l’aide de l’option de suppression de compte dans les paramètres, ou en nous contactant.",
         "portability": "<strong>Portabilité :</strong> exporter vos données dans un format JSON lisible par machine depuis la page des paramètres.",
         "rectification": "<strong>Rectification :</strong> mettre à jour vos informations personnelles depuis les paramètres de votre compte à tout moment.",
-        "objection": "<strong>Opposition :</strong> vous opposer au traitement de vos données. Nous n’utilisons pas de cookies d’analyse ni de suivi, et vous pouvez gérer votre choix de cookies depuis la bannière de consentement à tout moment."
+        "objection": "<strong>Opposition :</strong> vous opposer au traitement de vos données. Nous n’utilisons pas de cookies d’analyse ni de suivi, il n’y a donc aucun cookie optionnel à refuser."
       },
       "section6": {
         "title": "6. Comment exercer vos droits",
@@ -1084,8 +1083,7 @@
         "title": "7. Politique relative aux cookies",
         "intro": "L’instance hébergée utilise les cookies avec parcimonie :",
         "essential": "<strong>Cookies essentiels :</strong> nécessaires à la gestion de session et à l’authentification. Ils ne peuvent pas être désactivés tant que vous êtes connecté.",
-        "analytics": "<strong>Analyse :</strong> nous n’utilisons aucun outil d’analyse distinct et ne définissons aucun cookie de suivi. Une bannière de consentement enregistre votre préférence, stockée localement dans votre navigateur.",
-        "manage": "Vous pouvez consulter ou modifier votre choix à tout moment depuis la bannière de consentement aux cookies, accessible via le lien Paramètres des cookies dans le pied de page."
+        "analytics": "<strong>Analyse :</strong> nous n’utilisons aucun outil d’analyse distinct et ne définissons aucun cookie de suivi. Un avis vous informe des cookies essentiels, et votre navigateur enregistre que vous l’avez vu."
       },
       "section8": {
         "title": "8. Modifications de cette politique",
@@ -1179,9 +1177,8 @@
       "apacheNote": "Texte complet de la licence Apache 2.0 : voir la section SCIP ci-dessus pour le texte complet."
     },
     "cookie": {
-      "message": "Nous utilisons des cookies essentiels pour le fonctionnement du site et des cookies d'analyse optionnels pour améliorer votre expérience. Consultez notre <link>Politique de Confidentialité</link>.",
-      "rejectNonEssential": "Refuser les Non-Essentiels",
-      "acceptAll": "Tout Accepter"
+      "message": "Nous utilisons uniquement des cookies essentiels, pour la connexion et le fonctionnement du site. Consultez notre <link>Politique de Confidentialité</link>.",
+      "acknowledge": "Compris"
     },
     "solverDisclaimer": "Les résultats dépendent de la façon dont le modèle est écrit. Une exécution arrêtée par sa limite de temps n'est pas prouvée optimale. Vérifiez les décisions critiques avant d'agir.",
     "mcp": {

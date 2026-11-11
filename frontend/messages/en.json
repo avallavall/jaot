@@ -488,8 +488,7 @@
       "wizardRestarted": "Wizard restarted",
       "logout": "Logout",
       "terms": "Terms",
-      "privacy": "Privacy",
-      "cookieSettings": "Cookie Settings"
+      "privacy": "Privacy"
     },
     "nav": {
       "modelAnalyzeSolve": "Model, Analyze & Solve",
@@ -1110,7 +1109,7 @@
         "erasure": "<strong>Erasure:</strong> delete your account and its associated data using the account deletion option in settings, or contact us.",
         "portability": "<strong>Portability:</strong> export your data in a machine-readable JSON format from your settings page.",
         "rectification": "<strong>Rectification:</strong> update your personal information from your account settings at any time.",
-        "objection": "<strong>Objection:</strong> object to processing of your data. We do not use cookies for analytics or tracking, and you can manage your cookie choice from the consent banner at any time."
+        "objection": "<strong>Objection:</strong> object to processing of your data. We do not use cookies for analytics or tracking, so there is no optional cookie to refuse."
       },
       "section6": {
         "title": "6. How to Exercise Your Rights",
@@ -1120,8 +1119,7 @@
         "title": "7. Cookie Policy",
         "intro": "The hosted instance uses cookies sparingly:",
         "essential": "<strong>Essential cookies:</strong> required for session management and authentication. These cannot be disabled while you are signed in.",
-        "analytics": "<strong>Analytics:</strong> we run no separate analytics tool and set no tracking cookies. A consent banner records your preference, stored locally in your browser.",
-        "manage": "You can review or change your choice at any time from the cookie consent banner, reachable via the Cookie Settings link in the footer."
+        "analytics": "<strong>Analytics:</strong> we run no separate analytics tool and set no tracking cookies. A notice tells you about the essential cookies, and your browser stores that you have seen it."
       },
       "section8": {
         "title": "8. Changes to This Policy",
@@ -1215,9 +1213,8 @@
       "apacheNote": "Full Apache License 2.0 text: See SCIP section above for the complete Apache License 2.0 text."
     },
     "cookie": {
-      "message": "We use essential cookies for site functionality and optional analytics cookies to improve your experience. See our <link>Privacy Policy</link>.",
-      "rejectNonEssential": "Reject Non-Essential",
-      "acceptAll": "Accept All"
+      "message": "We use only essential cookies, for sign-in and site functionality. See our <link>Privacy Policy</link>.",
+      "acknowledge": "OK"
     },
     "solverDisclaimer": "Results depend on how the model is written. A run stopped by its time limit is not proven optimal. Check critical decisions before you act on them.",
     "announcement": {

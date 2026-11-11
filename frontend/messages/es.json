@@ -488,8 +488,7 @@
       "wizardRestarted": "Asistente reiniciado",
       "logout": "Cerrar sesión",
       "terms": "Términos",
-      "privacy": "Privacidad",
-      "cookieSettings": "Configuración de cookies"
+      "privacy": "Privacidad"
     },
     "nav": {
       "modelAnalyzeSolve": "Modelar, analizar y resolver",
@@ -1074,7 +1073,7 @@
         "erasure": "<strong>Supresión:</strong> eliminar tu cuenta y los datos asociados mediante la opción de eliminación de cuenta en los ajustes, o contactándonos.",
         "portability": "<strong>Portabilidad:</strong> exportar tus datos en formato JSON legible por máquina desde la página de ajustes.",
         "rectification": "<strong>Rectificación:</strong> actualizar tu información personal desde los ajustes de tu cuenta en cualquier momento.",
-        "objection": "<strong>Oposición:</strong> oponerte al tratamiento de tus datos. No usamos cookies de analítica ni de seguimiento, y puedes gestionar tu preferencia de cookies desde el banner de consentimiento en cualquier momento."
+        "objection": "<strong>Oposición:</strong> oponerte al tratamiento de tus datos. No usamos cookies de analítica ni de seguimiento, así que no hay ninguna cookie opcional que rechazar."
       },
       "section6": {
         "title": "6. Cómo ejercer tus derechos",
@@ -1084,8 +1083,7 @@
         "title": "7. Política de cookies",
         "intro": "La instancia alojada usa cookies de forma mínima:",
         "essential": "<strong>Cookies esenciales:</strong> necesarias para la gestión de sesión y la autenticación. No se pueden desactivar mientras tienes la sesión iniciada.",
-        "analytics": "<strong>Analítica:</strong> no usamos ninguna herramienta de analítica aparte ni establecemos cookies de seguimiento. Un banner de consentimiento registra tu preferencia, almacenada localmente en tu navegador.",
-        "manage": "Puedes revisar o cambiar tu elección en cualquier momento desde el banner de consentimiento de cookies, accesible mediante el enlace Configuración de cookies en el pie de página."
+        "analytics": "<strong>Analítica:</strong> no usamos ninguna herramienta de analítica aparte ni establecemos cookies de seguimiento. Un aviso te informa de las cookies esenciales, y tu navegador guarda que lo has visto."
       },
       "section8": {
         "title": "8. Cambios en esta política",
@@ -1179,9 +1177,8 @@
       "apacheNote": "Texto completo de la Licencia Apache 2.0: consulta la sección de SCIP más arriba para el texto completo."
     },
     "cookie": {
-      "message": "Usamos cookies esenciales para la funcionalidad del sitio y cookies de análisis opcionales para mejorar tu experiencia. Consulta nuestra <link>Política de privacidad</link>.",
-      "rejectNonEssential": "Rechazar no esenciales",
-      "acceptAll": "Aceptar todas"
+      "message": "Solo usamos cookies esenciales, para el inicio de sesión y el funcionamiento del sitio. Consulta nuestra <link>Política de privacidad</link>.",
+      "acknowledge": "Entendido"
     },
     "solverDisclaimer": "Los resultados dependen de cómo esté escrito el modelo. Una ejecución parada por su límite de tiempo no tiene el óptimo demostrado. Comprueba las decisiones críticas antes de actuar.",
     "mcp": {

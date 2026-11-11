@@ -158,7 +158,6 @@ export default async function PrivacyPage() {
               })}
             </li>
           </ul>
-          <p className="mt-2">{t("privacy.section7.manage")}</p>
         </section>
 
         <section>

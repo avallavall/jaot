@@ -5,9 +5,9 @@ const AUTH_URL = "/en/docs/getting-started/authentication";
 
 test.use({ navigationTimeout: 60000 });
 
-/** Dismiss the cookie consent banner if present (it intercepts clicks on mobile). */
+/** Dismiss the cookie notice if present (it intercepts clicks on mobile). */
 async function dismissCookieBanner(page: Page) {
-  const banner = page.getByRole("button", { name: /Accept All/i });
+  const banner = page.getByRole("button", { name: "OK", exact: true });
   try {
     await banner.waitFor({ state: "visible", timeout: 3000 });
     await banner.click();

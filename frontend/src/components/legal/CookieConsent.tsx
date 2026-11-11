@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { getConsent, setConsent } from "@/lib/cookie-consent";
 
+/** One-time notice that the site sets essential cookies only. */
 export function CookieConsent() {
   const [visible, setVisible] = useState(false);
   const t = useTranslations("public");
@@ -15,23 +16,12 @@ export function CookieConsent() {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- initializing from external state (cookie storage) is intentional
       setVisible(true);
     }
-
-    const handleShow = () => setVisible(true);
-    window.addEventListener("jaot:show-cookie-consent", handleShow);
-    return () => {
-      window.removeEventListener("jaot:show-cookie-consent", handleShow);
-    };
   }, []);
 
   if (!visible) return null;
 
-  const handleAcceptAll = () => {
-    setConsent(true);
-    setVisible(false);
-  };
-
-  const handleRejectNonEssential = () => {
-    setConsent(false);
+  const handleAcknowledge = () => {
+    setConsent();
     setVisible(false);
   };
 
@@ -47,14 +37,9 @@ export function CookieConsent() {
             ),
           })}
         </p>
-        <div className="flex items-center gap-2 shrink-0">
-          <Button variant="outline" size="sm" onClick={handleRejectNonEssential}>
-            {t("cookie.rejectNonEssential")}
-          </Button>
-          <Button size="sm" onClick={handleAcceptAll}>
-            {t("cookie.acceptAll")}
-          </Button>
-        </div>
+        <Button size="sm" className="shrink-0" onClick={handleAcknowledge}>
+          {t("cookie.acknowledge")}
+        </Button>
       </div>
     </div>
   );

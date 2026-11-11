@@ -1,8 +1,11 @@
 export const CONSENT_KEY = "jaot_cookie_consent";
 
+/**
+ * That the visitor has seen the cookie notice. JAOT sets essential cookies
+ * only, so there is no choice to record: the notice informs and is dismissed.
+ */
 export interface ConsentState {
   essential: true;
-  analytics: boolean;
   timestamp: string;
 }
 
@@ -12,18 +15,15 @@ export function getConsent(): ConsentState | null {
     const raw = localStorage.getItem(CONSENT_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    // Type guard: validate shape
+    // An answer stored while the banner still asked about analytics carries an
+    // extra `analytics` field. It still counts: that visitor has seen the notice.
     if (
       typeof parsed === "object" &&
       parsed !== null &&
-      "essential" in parsed &&
       (parsed as Record<string, unknown>).essential === true &&
-      "analytics" in parsed &&
-      typeof (parsed as Record<string, unknown>).analytics === "boolean" &&
-      "timestamp" in parsed &&
       typeof (parsed as Record<string, unknown>).timestamp === "string"
     ) {
-      return parsed as ConsentState;
+      return { essential: true, timestamp: (parsed as { timestamp: string }).timestamp };
     }
     return null;
   } catch {
@@ -31,15 +31,12 @@ export function getConsent(): ConsentState | null {
   }
 }
 
-export function setConsent(analytics: boolean): void {
-  const state: ConsentState = {
-    essential: true,
-    analytics,
-    timestamp: new Date().toISOString(),
-  };
-  localStorage.setItem(CONSENT_KEY, JSON.stringify(state));
-}
-
-export function clearConsent(): void {
-  localStorage.removeItem(CONSENT_KEY);
+export function setConsent(): void {
+  const state: ConsentState = { essential: true, timestamp: new Date().toISOString() };
+  try {
+    localStorage.setItem(CONSENT_KEY, JSON.stringify(state));
+  } catch {
+    // Storage refused (private window, blocked site data): the notice shows
+    // again on the next visit.
+  }
 }
