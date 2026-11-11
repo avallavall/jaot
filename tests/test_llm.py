@@ -174,6 +174,7 @@ class TestFormulationGeneration:
         """Mock Anthropic, call generate_formulation(), collect events."""
         mock_events = _make_mock_stream_events()
         mock_client = MagicMock()
+        mock_client.beta.messages = mock_client.messages
         mock_client.messages.stream = MagicMock(return_value=MockStreamContext(mock_events))
 
         with patch(
@@ -211,6 +212,7 @@ class TestFormulationGeneration:
         all_events = [thinking_event] + text_events
 
         mock_client = MagicMock()
+        mock_client.beta.messages = mock_client.messages
         mock_client.messages.stream = MagicMock(return_value=MockStreamContext(all_events))
 
         with patch(
@@ -241,6 +243,7 @@ class TestSSEStreaming:
         """POST /conversations/{id}/messages returns text/event-stream with at least one event."""
         mock_events = _make_mock_stream_events()
         mock_client = MagicMock()
+        mock_client.beta.messages = mock_client.messages
         mock_client.messages.stream = MagicMock(return_value=MockStreamContext(mock_events))
 
         with patch(
@@ -265,6 +268,7 @@ class TestSSEStreaming:
         """Parse SSE event stream, verify delta, formulation, done events."""
         mock_events = _make_mock_stream_events()
         mock_client = MagicMock()
+        mock_client.beta.messages = mock_client.messages
         mock_client.messages.stream = MagicMock(return_value=MockStreamContext(mock_events))
 
         with patch(
@@ -396,6 +400,7 @@ class TestFormulationValidation:
             mock_events.append(event)
 
         mock_client = MagicMock()
+        mock_client.beta.messages = mock_client.messages
         mock_client.messages.stream = MagicMock(return_value=MockStreamContext(mock_events))
 
         with patch(
@@ -778,6 +783,7 @@ class TestAModelTooLargeToSend:
         }
         db_session.commit()
         client = MagicMock()
+        client.beta.messages = client.messages
 
         with patch(
             "app.services.llm.formulation_service.get_anthropic_client", return_value=client

@@ -126,6 +126,7 @@ class MockStreamContext:
 
 def _mock_anthropic_client(events=None):
     client = MagicMock()
+    client.beta.messages = client.messages
     client.messages.stream = MagicMock(
         return_value=MockStreamContext(events or _make_stream_events_with_usage())
     )
@@ -456,6 +457,7 @@ class TestSpendOfAnUnfinishedReply:
         self, authenticated_client, db_session, test_conversation
     ):
         client = MagicMock()
+        client.beta.messages = client.messages
         client.messages.stream = MagicMock(
             return_value=_FailingStream(_make_stream_events_with_usage())
         )

@@ -7,6 +7,8 @@ The flag was removed (owner, 2026-08-02) — JModel is part of the product, not 
 option — so the gate tests went with it, and the ``enable_dsl`` fixture with them.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 SMALL_SOURCE = """
@@ -373,6 +375,7 @@ class _GenMessages:
 class FakeGenClient:
     def __init__(self, replies):
         self.messages = _GenMessages(replies)
+        self.beta = SimpleNamespace(messages=self.messages)
 
 
 def _patch_client(monkeypatch, replies):
@@ -892,6 +895,7 @@ def test_generate_honours_the_advanced_model_choice(
     class _CapturingClient:
         def __init__(self) -> None:
             self.messages = _CapturingMessages()
+            self.beta = SimpleNamespace(messages=self.messages)
 
     monkeypatch.setattr("app.api.v2.dsl.get_anthropic_client", lambda db=None: _CapturingClient())
 
@@ -932,6 +936,7 @@ def test_generate_defaults_to_the_standard_model(
     class _CapturingClient:
         def __init__(self) -> None:
             self.messages = _CapturingMessages()
+            self.beta = SimpleNamespace(messages=self.messages)
 
     monkeypatch.setattr("app.api.v2.dsl.get_anthropic_client", lambda db=None: _CapturingClient())
 

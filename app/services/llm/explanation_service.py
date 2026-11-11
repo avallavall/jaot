@@ -20,6 +20,7 @@ from typing import Any
 
 from app.services.llm.anthropic_client import collect_text
 from app.services.llm.errors import LLMStatusCode
+from app.services.llm.fallback import messages_api
 from app.services.llm.formulation_service import generate_text_response
 from app.services.llm.language import language_directive
 from app.services.llm.prompt_templates import (
@@ -313,7 +314,7 @@ async def explain_scenarios(
         ],
     }
     apply_thinking(request_kwargs, thinking=False)
-    response = await client.messages.create(**request_kwargs)
+    response = await messages_api(client, request_kwargs).create(**request_kwargs)
     usage = getattr(response, "usage", None)
     return ScenarioExplanationOutcome(
         text=collect_text(response).strip(),

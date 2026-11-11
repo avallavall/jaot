@@ -19,6 +19,7 @@ thinking configuration that is valid for the model it names.
 """
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -127,8 +128,11 @@ class _Response:
 
 
 class _CapturingClient:
+    """One recorder behind both ``client.messages`` and ``client.beta.messages``."""
+
     def __init__(self, reply_text):
         self.messages = _CapturingMessages(reply_text)
+        self.beta = SimpleNamespace(messages=self.messages)
 
 
 def _thinking_of(client) -> dict:

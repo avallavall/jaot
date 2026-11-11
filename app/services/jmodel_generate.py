@@ -31,6 +31,7 @@ from app.schemas.dsl import (
     DSLGenerateAttachment,
 )
 from app.services.llm.anthropic_client import collect_text
+from app.services.llm.fallback import messages_api
 from app.services.llm.language import language_directive
 from app.services.llm.prompt_templates import (
     JMODEL_GENERATION_RETRY_TEMPLATE,
@@ -210,7 +211,7 @@ async def generate_jmodel(
         # The compile-retry loop is the oracle here, so reasoning buys nothing —
         # and left unset it would eat the (deliberately small) output budget.
         apply_thinking(request_kwargs, thinking=False)
-        response = await client.messages.create(**request_kwargs)
+        response = await messages_api(client, request_kwargs).create(**request_kwargs)
         usage = getattr(response, "usage", None)
         total_in += int(getattr(usage, "input_tokens", 0) or 0)
         total_out += int(getattr(usage, "output_tokens", 0) or 0)

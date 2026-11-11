@@ -19,6 +19,7 @@ from app.services.llm.errors import (
     LLMStatusCode,
     handle_anthropic_failure,
 )
+from app.services.llm.fallback import messages_api
 from app.services.llm.prompt_templates import FORMULATION_SYSTEM_PROMPT
 from app.services.llm.thinking import apply_thinking
 from app.services.llm.token_estimation import (
@@ -140,7 +141,7 @@ async def generate_formulation(
     usage_output_tokens = 0
 
     try:
-        async with client.messages.stream(**kwargs) as stream:
+        async with messages_api(client, kwargs).stream(**kwargs) as stream:
             async for event in stream:
                 # W17: real token usage. message_start carries input_tokens;
                 # message_delta carries the cumulative output_tokens.
@@ -412,7 +413,7 @@ async def generate_text_response(
     stop_reason = None
 
     try:
-        async with client.messages.stream(**kwargs) as stream:
+        async with messages_api(client, kwargs).stream(**kwargs) as stream:
             async for event in stream:
                 # W17: real token usage (same capture as generate_formulation).
                 if event.type == "message_start":

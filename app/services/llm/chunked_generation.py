@@ -21,6 +21,7 @@ from app.schemas.llm import (
 )
 from app.services.llm.anthropic_client import collect_text, get_anthropic_client
 from app.services.llm.errors import LLMStatusCode
+from app.services.llm.fallback import messages_api
 from app.services.llm.prompt_templates import FORMULATION_SYSTEM_PROMPT
 from app.services.llm.thinking import apply_thinking
 from app.services.llm.validation import validate_formulation
@@ -90,7 +91,7 @@ async def _generate_chunk(
 
     usage: dict[str, int] | None = None
     try:
-        response = await client.messages.create(**kwargs)
+        response = await messages_api(client, kwargs).create(**kwargs)
         resp_usage = getattr(response, "usage", None)
         if resp_usage is not None:
             _in = getattr(resp_usage, "input_tokens", None)

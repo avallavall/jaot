@@ -3,11 +3,15 @@
 Sonnet 5.5 and Opus 5.5 run safety classifiers that answer a declined request
 with HTTP 200, ``stop_reason: "refusal"`` and an empty or partial reply. No
 exception is raised, so every caller has to look at the stop reason itself.
+Requests carry ``fallbacks: "default"`` (see ``test_llm_fallback``), so a
+refusal that reaches the caller means every model in the chain declined.
 
 What goes wrong without that check costs money: an empty reply reads as a
 truncated one, and the resilient wrapper answers a truncation by sending the
 same request again with a larger budget.
 """
+
+from types import SimpleNamespace
 
 import pytest
 
@@ -90,8 +94,11 @@ class _RefusingMessages:
 
 
 class _RefusingClient:
+    """One recorder behind both ``client.messages`` and ``client.beta.messages``."""
+
     def __init__(self, partial_text=""):
         self.messages = _RefusingMessages(partial_text)
+        self.beta = SimpleNamespace(messages=self.messages)
 
 
 async def _collect(generator) -> list[dict]:

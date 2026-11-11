@@ -115,6 +115,7 @@ class _MockStreamContext:
 
 def _mock_anthropic_client():
     client = MagicMock()
+    client.beta.messages = client.messages
     client.messages.stream = MagicMock(return_value=_MockStreamContext(_make_text_stream_events()))
     return client
 
