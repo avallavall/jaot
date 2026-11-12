@@ -32,7 +32,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **Refusal fallback for the AI assistant.** When Sonnet 5.5 or Opus 5.5 declines a request, Anthropic answers it with another model inside the same call, so a harmless request that is declined by mistake still gets an answer.
+
 ### Changed
+- **The cookie banner is a notice.** JAOT sets essential cookies only, so the banner says so and has one OK button. The accept-or-reject choice and the "Cookie Settings" link are gone, and the privacy policy no longer describes a cookie choice.
 - **The AI assistant runs on Claude Sonnet 5.5 / Opus 5.5.** Sonnet 5.5 costs the same per token as Sonnet 5 and Opus 5.5 costs 20% less than Opus 5. A data-only migration moves existing installs and leaves a model you pinned on purpose alone.
 - **The cost of Sonnet 5 is counted at its real price.** JAOT counted it at $3/$15 per million tokens; Anthropic kept the $2/$10 launch price. The monthly budget fills more slowly for installs that stay on Sonnet 5.
 
