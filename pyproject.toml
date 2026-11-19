@@ -107,14 +107,15 @@ modules = [
 # `forbidden_modules`, so the pyscipopt contract must stay standalone (cannot merge
 # into contract 4). 6→5 is the enforcement-preserving floor. CONTEXT D-16 approved.
 id = "shared-and-solver-domain-no-shim-imports"
-name = "app/shared/ never imports from app/domains/, app/api/, or legacy shim paths"
+name = "app/shared/ never imports from app/domains/ or app/api/"
 type = "forbidden"
 source_modules = ["app.shared"]
+# The legacy shim paths app.services.solver and app.api.v2.routes.solve are gone, and
+# import-linter >= 2.16 refuses a contract that names a module that does not exist.
+# A shim coming back under app.api is still caught by the "app.api" entry.
 forbidden_modules = [
     "app.domains",
     "app.api",
-    "app.services.solver",
-    "app.api.v2.routes.solve",
 ]
 
 [[tool.importlinter.contracts]]
@@ -171,16 +172,16 @@ type = "forbidden"
 source_modules = [
     "app.domains.dsl",
 ]
+# app.core and app.utils moved under app.shared, which is listed. They are not named
+# here because import-linter >= 2.16 refuses a contract that names a missing module.
 forbidden_modules = [
     "app.api",
     "app.config",
-    "app.core",
     "app.data",
     "app.models",
     "app.services",
     "app.shared",
     "app.tasks",
-    "app.utils",
 ]
 
 [[tool.importlinter.contracts]]

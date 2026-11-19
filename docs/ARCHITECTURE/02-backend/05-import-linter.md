@@ -23,14 +23,12 @@ flowchart TB
         TUnit -.-> TInt
     end
 
-    subgraph C3["Contract 3: shared/ does not import domains/, api/, or legacy shims"]
+    subgraph C3["Contract 3: shared/ does not import domains/ or api/"]
         Shared["app/shared/"]
         Domains["app/domains/"]
         API["app/api/"]
-        Shim["legacy shim paths"]
         Shared -->|FORBIDDEN| Domains
         Shared -->|FORBIDDEN| API
-        Shared -->|FORBIDDEN| Shim
     end
 
     subgraph C4["Contract 4: domains/ independent of each other"]
@@ -66,7 +64,7 @@ flowchart TB
 |---|----|------|--------|
 | 1 | `app-not-import-tests` | forbidden | `app/` never imports `tests/` |
 | 2 | `tests-no-circular-imports` | independence | test subdirectories stay independent |
-| 3 | `shared-and-solver-domain-no-shim-imports` | forbidden | `app/shared/` never imports `app/domains/`, `app/api/`, or the legacy shim paths (`app.services.solver`, `app.api.v2.routes.solve`) |
+| 3 | `shared-and-solver-domain-no-shim-imports` | forbidden | `app/shared/` never imports `app/domains/` or `app/api/`. It also named the legacy shim paths `app.services.solver` and `app.api.v2.routes.solve` until 2026-11-19. Both had been deleted, and import-linter 2.16+ refuses a contract that names a missing module |
 | 4 | `domains-independent` | independence | bounded contexts (`solver`, `dsl`) never import each other — siblings listed explicitly, because `independence` compares only the modules it is given |
 | 5 | `solver-services-no-pyscipopt` | forbidden | solver *services* reach SCIP only through the adapters |
 | 6 | `dsl-domain-pure` | forbidden | the DSL compiler imports nothing beyond stdlib + `app.schemas` |
@@ -95,6 +93,10 @@ the stated rule, not debt:
   sink port.
 - **Commit that validated the shim guard:** `8fe5dbdf` — `queue_routing` had to move from
   `app/shared/core/` to `app/domains/solver/` to avoid violating it.
+- **Only existing modules:** import-linter 2.16 (2026-11-06) and later stop with
+  "Module '…' does not exist" when a contract names a module that is gone. When a module is
+  deleted or moved, remove it from every contract in the same commit. CI installs
+  `import-linter>=2.1` unpinned, so it gets the strict behaviour.
 - **History:** original contracts 3 and 5 were collapsed into today's contract 3 — same
   enforcement surface, one fewer contract. Contract 6 (DSL purity) and contract 7 (vertical
   direction, D-15) were added later; see [TECH_DEBT.md](../TECH_DEBT.md) D-15/D-16.
