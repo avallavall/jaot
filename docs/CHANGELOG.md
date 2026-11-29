@@ -42,6 +42,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ### Removed
 - **Plausible analytics.** The three Plausible containers, the tracking script on the public pages and the `PLAUSIBLE_*` settings are gone, and the privacy policy no longer names it. A production host now runs 24 containers instead of 27. An existing server keeps the old containers and volumes until you remove them by hand.
+- **The onboarding emails.** New accounts no longer get the four welcome emails over their first two weeks; the first email an account gets is the one that verifies its address. Password resets, workspace invites and the notification emails you turn on yourself are unchanged. A migration drops the column that tracked the sequence, so take a backup before upgrading by hand (the deploy workflow takes one itself).
 
 ### Fixed
 - **A request the AI model declines is reported once.** The assistant now says the message was rejected. Before, a declined request looked like a cut-off answer and was sent again up to three more times, each one billed.
