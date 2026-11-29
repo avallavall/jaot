@@ -92,7 +92,6 @@ celery_app.conf.update(
 )
 
 _DAILY_SECONDS: int = 86400
-_HOURLY_SECONDS: int = 3600
 # W1/F-01 — reaper cadence. 15 min keeps the zombie window well under the
 # smallest reap threshold (EXECUTION_REAPER_PENDING_MAX_SECONDS, default 30 min).
 _REAPER_INTERVAL_SECONDS: int = 900
@@ -116,18 +115,10 @@ celery_app.conf.beat_schedule = {
         "schedule": _REAPER_INTERVAL_SECONDS,
         "options": {"queue": _GENERIC_QUEUE},
     },
-    # The onboarding emails after day 0. They used to be queued at signup with
-    # a countdown of up to 14 days, and RabbitMQ closes a channel that holds a
-    # message unacknowledged past consumer_timeout (30 minutes).
     # Contact messages the API saved while the broker was unreachable.
     "requeue-unqueued-contact-messages": {
         "task": "requeue_unqueued_contact_messages",
         "schedule": _REAPER_INTERVAL_SECONDS,
-        "options": {"queue": _GENERIC_QUEUE},
-    },
-    "send-due-onboarding-emails": {
-        "task": "send_due_onboarding_emails",
-        "schedule": _HOURLY_SECONDS,
         "options": {"queue": _GENERIC_QUEUE},
     },
 }

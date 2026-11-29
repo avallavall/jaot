@@ -1,19 +1,23 @@
 """What every outgoing email must be true of.
 
 Two things went wrong here and neither had a test. Four links answered 404 —
-one of them the unsubscribe in EVERY footer, another the whole day-14 call to
-action — and the two emails a new account sees first had no template at all,
-so they rendered as Times New Roman on white.
+one of them the unsubscribe in EVERY footer — and the two emails a new account
+sees first had no template at all, so they rendered as Times New Roman on white.
+
+The onboarding sequence these tests also covered was removed with ADR-010; the
+invariants that were about it alone (its Reply-To, its day-14 wording) went
+with it.
 """
 
 from __future__ import annotations
 
+import html as html_lib
 import re
 
 import pytest
 
 from app.services import email_layout
-from app.services.onboarding_emails import ONBOARDING_SEQUENCE
+from app.services.email_translations import EMAIL_TRANSLATIONS
 
 pytestmark = pytest.mark.contract
 
@@ -25,36 +29,47 @@ _KNOWN_PATHS = frozenset(
         "",
         "/",
         "/docs",
-        "/docs/getting-started/quick-start",
-        "/docs/api/solve",
-        "/workspace/api-keys",
         "/workspace/models",
         "/workspace/settings",
-        "/marketplace",
         # The destinations the transactional pair exists to deliver.
         "/verify-email",
         "/reset-password",
-        # Not a page: the example request in the day-0 email.
-        "/api/v2/solve",
     }
 )
 
 _LOCALES = ("en", "es", "ca", "fr", "de")
 
 
-def _all_emails(locale: str) -> list[tuple[str, str]]:
-    """(name, html) for every email the platform sends to a person."""
-    out: list[tuple[str, str]] = []
-    for day, build in sorted(ONBOARDING_SEQUENCE.items()):
-        kwargs: dict = {"user_name": "Ada", "locale": locale}
-        if day == 0:
-            kwargs["api_key_prefix"] = "ok_live_"
-        out.append((f"day{day}", build(**kwargs)[1]))
-    out.append(("verify", email_layout.verify_email("https://jaot.io/verify-email?t=x", locale)[1]))
-    out.append(
-        ("reset", email_layout.reset_password("https://jaot.io/reset-password?t=x", locale)[1])
-    )
-    return out
+def _all_emails(locale: str) -> list[tuple[str, tuple[str, ...], str]]:
+    """(name, translation groups, html) for every email the platform sends to a person."""
+    review = {"model_id": "mp_1", "model_name": "Rutas", "rating": 4}
+    activated = {"model_id": "mp_1", "model_name": "Rutas"}
+    return [
+        (
+            "verify",
+            ("verify_email", "footer"),
+            email_layout.verify_email("https://jaot.io/verify-email?t=x", locale)[1],
+        ),
+        (
+            "reset",
+            ("reset_password", "footer"),
+            email_layout.reset_password("https://jaot.io/reset-password?t=x", locale)[1],
+        ),
+        (
+            "new_review",
+            ("notification_new_review", "footer"),
+            email_layout.notification(
+                "new_review", review, "New review", "stored", "/workspace/models", locale
+            )[1],
+        ),
+        (
+            "model_activated",
+            ("notification_model_activated", "footer"),
+            email_layout.notification(
+                "model_activated", activated, "Model added", "stored", "/workspace/models", locale
+            )[1],
+        ),
+    ]
 
 
 def _jaot_paths(html: str) -> set[str]:
@@ -64,7 +79,7 @@ def _jaot_paths(html: str) -> set[str]:
 # CONTRACT-TEST: no email links to a page that does not exist.
 @pytest.mark.parametrize("locale", _LOCALES)
 def test_every_link_points_at_a_real_page(locale: str) -> None:
-    for name, html in _all_emails(locale):
+    for name, _, html in _all_emails(locale):
         for path in _jaot_paths(html):
             bare = path.split("?")[0].rstrip("/") or "/"
             assert bare in _KNOWN_PATHS or path in _KNOWN_PATHS, (
@@ -76,7 +91,7 @@ def test_every_link_points_at_a_real_page(locale: str) -> None:
 @pytest.mark.parametrize("locale", _LOCALES)
 def test_the_routes_that_never_existed_are_not_linked_again(locale: str) -> None:
     gone = ("/settings/notifications", "/feedback", '/docs/getting-started"', "/docs/api/reference")
-    for name, html in _all_emails(locale):
+    for name, _, html in _all_emails(locale):
         for path in gone:
             assert f"https://jaot.io{path}" not in html, f"{name} ({locale}) links {path} again"
 
@@ -84,7 +99,7 @@ def test_the_routes_that_never_existed_are_not_linked_again(locale: str) -> None
 # CONTRACT-TEST: every email carries the platform's brand, not a palette of its own.
 @pytest.mark.parametrize("locale", _LOCALES)
 def test_every_email_wears_the_platform_brand(locale: str) -> None:
-    for name, html in _all_emails(locale):
+    for name, _, html in _all_emails(locale):
         assert email_layout.BG in html, f"{name} ({locale}) is missing the brand background"
         assert email_layout.PRIMARY in html, f"{name} ({locale}) is missing the brand colour"
         assert ">JAOT</span>" in html, f"{name} ({locale}) has no masthead"
@@ -111,47 +126,27 @@ def test_the_transactional_pair_is_wrapped_and_never_offers_unsubscribe(locale: 
 
 # CONTRACT-TEST: no English leaks into a translated email.
 #
-# The day-1 tip linked to the API keys page under the literal word "Settings",
-# in every language.
-def test_no_english_label_leaks_into_a_translated_email() -> None:
-    _, html = ONBOARDING_SEQUENCE[1](user_name="Ada", locale="es")
-    assert ">Settings</a>" not in html, "the API keys link is labelled in English"
-    assert "Claves API" in html
+# The onboarding sequence linked to the API keys page under the literal word
+# "Settings", in every language. Checked now on every email that remains: no
+# English string of its own groups appears where the language has its own.
+@pytest.mark.parametrize("locale", ("es", "ca", "fr", "de"))
+def test_no_english_label_leaks_into_a_translated_email(locale: str) -> None:
+    for name, groups, html in _all_emails(locale):
+        text = html_lib.unescape(html)
+        for group in groups:
+            for key, strings in EMAIL_TRANSLATIONS[group].items():
+                english = strings.get("en", "")
+                if "{" in english or english == strings.get(locale, english):
+                    continue  # a template, or the language uses the same word
+                assert english not in text, f"{name} ({locale}) carries English {group}.{key}"
 
 
-# CONTRACT-TEST: a reader replies to the address the platform actually uses.
-def test_feedback_goes_to_the_support_address() -> None:
-    _, html = ONBOARDING_SEQUENCE[14](user_name="Ada", locale="en")
-    assert "founders@jaot.io" not in html
-    assert f"mailto:{email_layout.SUPPORT_EMAIL}" in html
-
-
-# CONTRACT-TEST: "reply to this email" has to be true, and land somewhere real.
-#
-# The sender is noreply@jaot.io, so a reply only works because the sequence
-# sets a Reply-To. It pointed at founders@jaot.io, an address that existed in
-# exactly two places in the whole product and nowhere a reader could see.
-def test_a_reply_reaches_the_address_the_platform_publishes() -> None:
-    import inspect
-
-    from app.tasks import email_tasks
-
-    # The function still names the old address in the comment explaining why
-    # it changed, so this checks the argument, not the absence of a word.
-    source = inspect.getsource(email_tasks.send_onboarding_email)
-    assert "reply_to=email_layout.SUPPORT_EMAIL" in source
-    assert 'reply_to="founders@jaot.io"' not in source
-
-
-# CONTRACT-TEST: the day-14 email does not promise whose inbox it reaches.
-#
-# It said the reply went "directly to our founder's inbox", in seventeen
-# languages, while the Reply-To went to a shared address.
+# CONTRACT-TEST: a reader asks for help at the address the platform actually uses.
 @pytest.mark.parametrize("locale", _LOCALES)
-def test_the_reply_line_promises_nobody_in_particular(locale: str) -> None:
-    _, html = ONBOARDING_SEQUENCE[14](user_name="Ada", locale=locale)
-    for word in ("founder", "fundador", "fondateur", "Gründer"):
-        assert word not in html, f"day14 ({locale}) still names a role: {word}"
+def test_every_email_points_readers_at_the_support_address(locale: str) -> None:
+    for name, _, html in _all_emails(locale):
+        assert f"mailto:{email_layout.SUPPORT_EMAIL}" in html, f"{name} ({locale})"
+        assert "founders@jaot.io" not in html, f"{name} ({locale}) names founders@"
 
 
 # CONTRACT-TEST: a name somebody chose cannot become markup in somebody's inbox.

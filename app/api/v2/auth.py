@@ -536,19 +536,6 @@ def signup_email(
     except Exception as e:
         logger.warning(f"Failed to send verification email: {e}")
 
-    # Schedule onboarding emails (best-effort)
-    try:
-        from app.tasks.email_tasks import schedule_onboarding_sequence
-
-        schedule_onboarding_sequence.delay(
-            user_email=body.email,
-            user_name=body.name,
-            api_key_prefix=PSS.get_str(db, "API_KEY_DEFAULT_PREFIX"),
-            locale=getattr(user, "locale", None),
-        )
-    except Exception:
-        logger.debug("Failed to schedule onboarding emails", exc_info=True)
-
     # Fire-and-forget: log signup and org creation analytics events
     try:
         from app.services.analytics_service import AnalyticsService
@@ -975,19 +962,6 @@ def signup(
     db.commit()
     db.refresh(organization)
     db.refresh(user)
-
-    # Schedule onboarding email sequence (non-blocking, best-effort)
-    try:
-        from app.tasks.email_tasks import schedule_onboarding_sequence
-
-        schedule_onboarding_sequence.delay(
-            user_email=request.email,
-            user_name=request.name,
-            api_key_prefix=PSS.get_str(db, "API_KEY_DEFAULT_PREFIX"),
-            locale=getattr(user, "locale", None),
-        )
-    except Exception:
-        logger.debug("Failed to schedule onboarding emails", exc_info=True)
 
     return SignupResponse(
         user_id=user_id,

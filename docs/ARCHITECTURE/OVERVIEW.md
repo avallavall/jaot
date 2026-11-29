@@ -161,7 +161,7 @@ registered, so keep the two in step.
 | `app.domains.solver.tasks.comparison_tasks` | Solver comparison: one problem, N solvers |
 | `app.tasks.comparison_prepare` | Compiles one row of the dataset × solver matrix. It lives outside the solver domain because it needs the JModel compiler, which a solver-domain module may not import |
 | `app.tasks.trigger_tasks` | Triggered solve execution |
-| `app.tasks.email_tasks` | Onboarding email sequence |
+| `app.tasks.email_tasks` | Notification emails, off the request path |
 | `app.tasks.webhook_tasks` | Outbound webhook delivery |
 | `app.tasks.contact_tasks` | Public contact-form SMTP delivery |
 | `app.tasks.cron_tasks` | Periodic cleanup |

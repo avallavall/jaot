@@ -254,9 +254,9 @@ addopts = "-m 'not slow and not load'"
 #   uvicorn          — invoked by run.py (uvicorn[standard] also enables WS)
 #   python-multipart — FastAPI uses it to parse UploadFile/Form
 #   email-validator  — pydantic.EmailStr requires it
-#   requests         — used directly in app/services/onboarding_emails.py
-#                      (NB: deptry can't see it because the import is gated
-#                      inside a function body; still a legitimate dep)
+#   requests         — not imported by app/; fastapi-mcp needs it, and the
+#                      direct pin keeps the CVE-2026-25645 floor (>=2.34.2)
+#                      on what that transitive install resolves to
 #   psycopg2-binary  — PostgreSQL driver loaded by SQLAlchemy
 #   alembic          — invoked as a CLI tool (`alembic upgrade head`)
 #   websockets       — needed for FastAPI WebSocket endpoints (app/api/v2/ws.py)

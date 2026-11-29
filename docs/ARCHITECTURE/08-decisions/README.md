@@ -14,6 +14,7 @@
 | **ADR-006** | `ModelProject`: a single first-class model entity (full fusion of builder docs + marketplace models) | 2026-06-28 | [`ADR-006-model-project-unification.md`](ADR-006-model-project-unification.md) |
 | **ADR-007** | Async-only executions: one pipeline, one `ModelExecution` writer, one credit model, `?wait=true` for answer-only callers | 2026-07-04 | [`ADR-007-async-only-executions.md`](ADR-007-async-only-executions.md) |
 | **ADR-008** | Remove monetization and the credit system entirely (rate limits + LLM EUR budget remain as the protection model) | 2026-07-10 | [`ADR-008-remove-monetization-and-credits.md`](ADR-008-remove-monetization-and-credits.md) |
+| **ADR-010** | Remove the onboarding email sequence (no newsletter existed; transactional and opt-in notification emails remain) | 2026-11-29 | [`ADR-010-remove-the-onboarding-email-sequence.md`](ADR-010-remove-the-onboarding-email-sequence.md) |
 
 ## Decisions by phase
 

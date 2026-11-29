@@ -99,6 +99,14 @@ Some tests look small but encode load-bearing invariants — solve idempotency, 
 > (`tests/api/test_solve_idempotency_plan05.py`), and the reaper race keeps terminal-wins without
 > refund semantics (`tests/test_execution_reaper.py`).
 
+> **ADR-010 note (2026-11-29):** the onboarding-email CONTRACT-TESTs died WITH the sequence —
+> `tests/test_onboarding_sweep.py` (nothing onboarding queues waits past `consumer_timeout`) and,
+> in `tests/contracts/test_email_brand_and_links.py`,
+> `test_a_reply_reaches_the_address_the_platform_publishes` (the Reply-To only that task set) and
+> `test_the_reply_line_promises_nobody_in_particular` (the day-14 wording). The email contracts
+> that outlived it were re-asserted over the emails that remain, not deleted: links, brand,
+> unsubscribe, escaping, no English in a translated email, and the support address.
+
 **Annotation syntax:**
 
 ```python

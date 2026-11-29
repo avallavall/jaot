@@ -1,137 +1,93 @@
 """Tests for email delivery system (Task 5.9).
 
 Covers:
-- Email task enqueueing via Celery
-- Template rendering with all required variables
-- Locale-specific rendering
+- The notification task's failure path (a refused send is retried, not recorded)
+- Template rendering of every email the platform sends
 - SMTP error handling
 - Batch sending edge cases
 - SMTP configuration validation
 """
 
 import smtplib
+from html.parser import HTMLParser
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 import app.services.email_service as email_service_mod
+from app.services import email_layout
 from app.services.email_service import (
     ConsoleBackend,
     EmailService,
     SMTPBackend,
 )
-from app.services.onboarding_emails import (
-    ONBOARDING_SEQUENCE,
-    day0_welcome,
-    day14_feedback,
-)
 from app.services.platform_settings_service import PlatformSettingsService as PSS
 
+#: A value a user controls (a name, a model, a workspace) that must not become markup.
+_ATTACK = "<script>alert(1)</script>"
 
-class TestCeleryTaskEnqueueing:
-    """Verify email tasks are properly enqueued through Celery."""
 
-    def test_schedule_enqueues_day_zero_only(self):
-        """Signup queues day 0 only. The later days come from the hourly sweep.
+class TestNotificationTaskFailure:
+    """A send the mail server refuses is retried, and never recorded as sent."""
 
-        They were queued here with a countdown of up to 14 days, and RabbitMQ
-        closes a channel that holds a message unacknowledged past its
-        consumer_timeout (tests/test_onboarding_sweep.py).
-        """
-        with patch("app.tasks.email_tasks.send_onboarding_email") as mock_task:
-            mock_task.apply_async = MagicMock()
-            from app.tasks.email_tasks import schedule_onboarding_sequence
+    def test_a_refused_send_raises_for_retry_and_leaves_the_flag_unset(
+        self, db_session, test_user, test_organization
+    ):
+        """Outside Celery's eager mode, ``self.retry(exc=...)`` re-raises the
+        underlying cause directly, so the caller sees the typed delivery error."""
+        from app.models.notification import NotificationChannel, NotificationType
+        from app.services.notification_service import NotificationService
+        from app.tasks.email_tasks import EmailDeliveryError, send_notification_email
 
-            result = schedule_onboarding_sequence(
-                user_email="new@test.com",
-                user_name="Test",
-                api_key_prefix="ok_live_",
+        with patch("app.tasks.email_tasks.send_notification_email.delay"):
+            notification = NotificationService(db_session).create_notification(
+                user_id=test_user.id,
+                organization_id=test_organization.id,
+                notification_type=NotificationType.NEW_REVIEW,
+                title="New review",
+                message="Your model got a review",
+                data={"model_id": "mp_1", "model_name": "Rutas", "rating": 4},
+                link="/workspace/models",
+                channel=NotificationChannel.EMAIL,
             )
-            assert result["status"] == "scheduled"
-            assert mock_task.apply_async.call_count == 1
+            db_session.commit()
 
-    def test_schedule_passes_correct_kwargs(self):
-        """The day-0 call includes user_email, user_name, day and api_key_prefix."""
-        with patch("app.tasks.email_tasks.send_onboarding_email") as mock_task:
-            mock_task.apply_async = MagicMock()
-            from app.tasks.email_tasks import schedule_onboarding_sequence
+        with (
+            patch("app.shared.db.session.SessionLocal", return_value=db_session),
+            patch.object(db_session, "close"),
+            patch.object(EmailService, "send", return_value=False) as mock_send,
+            pytest.raises(EmailDeliveryError) as exc_info,
+        ):
+            send_notification_email(notification.id)
 
-            schedule_onboarding_sequence(
-                user_email="alice@test.com",
-                user_name="Alice",
-                api_key_prefix="ok_live_abc",
-            )
-
-            kwargs_dict = mock_task.apply_async.call_args[1]["kwargs"]
-            assert kwargs_dict == {
-                "user_email": "alice@test.com",
-                "user_name": "Alice",
-                "day": 0,
-                "api_key_prefix": "ok_live_abc",
-                "locale": None,
-            }
-
-    def test_schedule_day0_has_short_countdown(self):
-        """Day 0 should have a countdown of 5 seconds, not days."""
-        with patch("app.tasks.email_tasks.send_onboarding_email") as mock_task:
-            mock_task.apply_async = MagicMock()
-            from app.tasks.email_tasks import schedule_onboarding_sequence
-
-            schedule_onboarding_sequence(
-                user_email="bob@test.com",
-                user_name="Bob",
-                api_key_prefix="ok_live_",
-            )
-
-            # Find the day 0 call
-            for call_args in mock_task.apply_async.call_args_list:
-                kwargs_dict = call_args[1].get("kwargs", {})
-                if kwargs_dict["day"] == 0:
-                    countdown = call_args[1].get("countdown")
-                    assert countdown == 5
-                    break
-
-    def test_send_task_retries_on_failure(self):
-        """send_onboarding_email should propagate EmailDeliveryError when SMTP fails.
-
-        Outside Celery's eager mode, ``self.retry(exc=...)`` re-raises the
-        underlying cause directly so callers see the typed delivery error.
-        """
-        from app.tasks.email_tasks import EmailDeliveryError, send_onboarding_email
-
-        with patch.object(EmailService, "send", return_value=False) as mock_send:
-            with pytest.raises(EmailDeliveryError) as exc_info:
-                send_onboarding_email(
-                    user_email="fail@test.com",
-                    user_name="Fail",
-                    day=1,
-                )
-        # send must have been invoked exactly once (no retry inside the task body)
+        # Sent once: the retry is Celery's, not a loop inside the task body.
         assert mock_send.call_count == 1
-        assert "fail@test.com" in str(exc_info.value)
-        # Exception is the typed delivery error and carries no inner cause chain
-        # (retry path re-raises it directly outside eager mode)
-        assert exc_info.value.__cause__ is None or isinstance(
-            exc_info.value.__cause__, EmailDeliveryError
-        )
+        assert notification.id in str(exc_info.value)
+        db_session.refresh(notification)
+        assert notification.email_sent is False
+
+
+def _every_email() -> dict[str, tuple[str, str]]:
+    """(subject, html) for every email the platform sends, built with hostile input."""
+    return {
+        "verify": email_layout.verify_email("https://jaot.io/verify-email?t=x"),
+        "reset": email_layout.reset_password("https://jaot.io/reset-password?t=x"),
+        "invite": email_layout.workspace_invite("https://jaot.io/join/tok", _ATTACK),
+        "notification": email_layout.notification(
+            "new_review", {"model_name": _ATTACK, "rating": 4}, "t", "m", "/workspace/models"
+        ),
+        "notification_stored_text": email_layout.notification(
+            "unknown_type", None, _ATTACK, _ATTACK, None
+        ),
+    }
 
 
 class TestTemplateRendering:
     """Verify all templates render without errors and produce valid HTML."""
 
-    @pytest.mark.parametrize("day", sorted(ONBOARDING_SEQUENCE.keys()))
-    def test_template_renders_without_error(self, day):
-        from html.parser import HTMLParser
-
-        gen = ONBOARDING_SEQUENCE[day]
-        # Use a name with HTML special chars to verify escaping
-        attack_name = "<script>alert(1)</script>"
-        if day == 0:
-            subject, html = gen(attack_name, "ok_test_prefix")
-        elif day == 7:
-            subject, html = gen(attack_name, 999)
-        else:
-            subject, html = gen(attack_name)
+    @pytest.mark.parametrize("name", sorted(_every_email()))
+    def test_template_renders_without_error(self, name):
+        subject, html = _every_email()[name]
 
         assert isinstance(subject, str) and len(subject) > 0
         assert isinstance(html, str) and len(html) > 50
@@ -147,31 +103,16 @@ class TestTemplateRendering:
 
         parser = _Parser()
         parser.feed(html)
-        # HTML should have at least html and body-like structure
-        assert "html" in parser.tags, f"day {day}: missing <html> tag"
+        assert "html" in parser.tags, f"{name}: missing <html> tag"
 
-        # User-controlled name field must be HTML-escaped:
+        # User-controlled text must be HTML-escaped:
         # the literal "<script>" should NOT survive in the rendered output
-        assert "<script>alert(1)</script>" not in html, f"day {day}: XSS — script tag not escaped"
+        assert _ATTACK not in html, f"{name}: XSS — script tag not escaped"
 
-    def test_day0_contains_api_key_and_curl(self):
-        _, html = day0_welcome("Alice", "ok_live_xyz123")
-        assert "ok_live_xyz123" in html
-        assert "curl" in html
-
-    def test_day14_contains_feedback_request(self):
-        _, html = day14_feedback("Carol")
-        assert "feedback" in html.lower()
-
-    @pytest.mark.parametrize("day", sorted(ONBOARDING_SEQUENCE.keys()))
-    def test_all_templates_include_unsubscribe(self, day):
-        gen = ONBOARDING_SEQUENCE[day]
-        if day == 0:
-            _, html = gen("Test", "ok_live_")
-        elif day == 7:
-            _, html = gen("Test", 200)
-        else:
-            _, html = gen("Test")
+    def test_a_notification_email_links_to_its_settings(self):
+        """The one email a reader can turn off says where to turn it off."""
+        _, html = _every_email()["notification"]
+        assert email_layout.NOTIFICATION_SETTINGS in html
         assert "unsubscribe" in html.lower()
 
 
@@ -500,7 +441,7 @@ class TestLazyReconfigureOnPssChange:
 
     def test_send_opens_own_session_when_no_db_passed(self, db_session, _restore_email_backend):
         """send() with no db arg still refreshes after the TTL by opening a
-        short-lived SessionLocal (covers call sites like onboarding tasks)."""
+        short-lived SessionLocal (covers call sites like the notification task)."""
         _set_email_pss(db_session, EMAIL_BACKEND="console")
         EmailService.configure_from_pss(db_session)
         loaded_at_before = EmailService._backend_loaded_at

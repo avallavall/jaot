@@ -1,11 +1,12 @@
 """One place that owns what a JAOT email looks like.
 
 Every outgoing email is built here, so the brand cannot drift between them
-again. Before this there were three tiers: the onboarding sequence had a
-wrapper of its own in a palette nobody else used (Tailwind blue on cool grey),
-and the two emails a new account sees FIRST -- verify your address, reset your
-password -- were raw ``<h2>``/``<p>``/``<a>`` with no wrapper at all, so they
-rendered as Times New Roman on white with a default blue underline.
+again. Before this there were three tiers: the onboarding sequence (removed
+with ADR-010) had a wrapper of its own in a palette nobody else used (Tailwind
+blue on cool grey), and the two emails a new account sees FIRST -- verify your
+address, reset your password -- were raw ``<h2>``/``<p>``/``<a>`` with no
+wrapper at all, so they rendered as Times New Roman on white with a default
+blue underline.
 
 The palette is the platform's own, read off ``frontend/src/app/globals.css``:
 warm cream and brown with a sage accent, not the cool blue the emails used.
@@ -39,37 +40,23 @@ TEXT = "#3A3230"
 MUTED = "#6B5F59"
 #: Brand: headings, buttons, links.
 PRIMARY = "#5D4E47"
-#: Sage accent -- the callout rule.
-ACCENT = "#8AA499"
 #: Hairlines. A flat hex, because ``rgba()`` is unreliable in Outlook.
 BORDER = "#E4DBD3"
-#: Panel behind a callout or a story card.
-PANEL = "#F1E6D8"
-#: Code blocks. Dark, like the studio's editor.
-CODE_BG = "#3A3230"
-CODE_TEXT = "#E8D9C5"
 
 SERIF = "Fraunces, Georgia, 'Times New Roman', Times, serif"
 SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 
-#: Where a reader replies or asks for help. The rest of the platform uses this
-#: address (the footer of every email, the privacy and terms pages, the help
-#: menu). ``founders@jaot.io`` was in two places and nowhere else in the
-#: product: one email body, and the ``Reply-To`` the onboarding sequence set.
+#: Where a reader asks for help. The rest of the platform uses this address
+#: (the footer of every email, the privacy and terms pages, the help menu).
 SUPPORT_EMAIL = "support@jaot.io"
 
 #: Public site root. Kept here so no email builds a URL by hand.
 SITE = "https://jaot.io"
 
 #: Every in-app destination an email links to, checked against the router.
-#: ``/settings/notifications`` and ``/feedback`` never existed -- the first was
-#: the unsubscribe link in EVERY footer, the second was the whole day-14 call
-#: to action, and both answered 404.
-DOCS_QUICK_START = SITE + "/docs/getting-started/quick-start"
-DOCS_API_SOLVE = SITE + "/docs/api/solve"
+#: ``/settings/notifications`` never existed, and it was the unsubscribe link
+#: in EVERY footer: it answered 404.
 DOCS_ROOT = SITE + "/docs"
-API_KEYS = SITE + "/workspace/api-keys"
-MARKETPLACE = SITE + "/marketplace"
 #: The page that actually holds the notification preferences.
 NOTIFICATION_SETTINGS = SITE + "/workspace/settings"
 
@@ -86,8 +73,8 @@ def heading(text: str, level: int = 1) -> str:
 
     ``text`` is escaped. These helpers take TEXT, never markup: a notification
     title carries a model name, and a model is named by whoever made it. A
-    caller that genuinely needs markup builds the tag itself, as the onboarding
-    emails do — that way forgetting to escape is not the default.
+    caller that genuinely needs markup builds the tag itself — that way
+    forgetting to escape is not the default.
     """
     text = safe(text, "")
     size = {1: "28px", 2: "20px"}.get(level, "20px")
@@ -147,30 +134,6 @@ def button(href: str, label: str) -> str:
         "padding:13px 26px;border-radius:8px;text-decoration:none;"
         'margin:8px 0 4px;">{label}</a>'
     ).format(href=href, primary=PRIMARY, sans=SANS, label=label)
-
-
-def callout(body: str) -> str:
-    """A panel with the sage rule down its left edge."""
-    return (
-        '<div style="background:{panel};border-left:3px solid {accent};'
-        'padding:16px 18px;border-radius:0 8px 8px 0;margin:0 0 20px;">{body}</div>'
-    ).format(panel=PANEL, accent=ACCENT, body=body)
-
-
-def panel(body: str) -> str:
-    """A quiet panel with no rule -- used for the story cards."""
-    return (
-        '<div style="background:{panel};padding:16px 18px;border-radius:8px;'
-        'margin:0 0 12px;">{body}</div>'
-    ).format(panel=PANEL, body=body)
-
-
-def code_block(code: str) -> str:
-    return (
-        '<pre style="background:{bg};color:{fg};padding:18px;border-radius:8px;'
-        "overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;"
-        'font-size:13px;line-height:1.5;margin:0 0 20px;white-space:pre-wrap;">{code}</pre>'
-    ).format(bg=CODE_BG, fg=CODE_TEXT, code=code)
 
 
 def _masthead() -> str:
