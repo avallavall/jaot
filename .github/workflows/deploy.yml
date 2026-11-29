@@ -42,6 +42,19 @@ jobs:
           git checkout main
           git reset --hard origin/main
 
+      - name: Build images before touching the schema
+        run: |
+          cd /opt/jaot
+          # The old containers keep serving until "Build + restart" recreates
+          # them, and they run the OLD ORM. Building there, after the migration,
+          # left them up against the new schema for the whole build (~3.5 min):
+          # a migration that drops a column the old code maps 500s every query
+          # on that table until the new containers start. Built here, the two
+          # later --build flags are cache hits and that window is the recreate
+          # alone. A build failure now stops the deploy before the schema moves.
+          docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.home.yml \
+            --env-file .env.production --profile migrate build
+
       - name: Pre-migrate database backup
         run: |
           cd /opt/jaot
