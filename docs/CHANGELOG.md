@@ -45,6 +45,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 - **The onboarding emails.** New accounts no longer get the four welcome emails over their first two weeks; the first email an account gets is the one that verifies its address. Password resets, workspace invites and the notification emails you turn on yourself are unchanged. A migration drops the column that tracked the sequence, so take a backup before upgrading by hand (the deploy workflow takes one itself).
 
 ### Fixed
+- **The studio remembers the dataset you chose.** A dataset picked with "Use" used to last until the page reloaded, and the model then opened on "No dataset". The choice is now kept per model in your browser and put back when you open the model again, as long as the dataset still exists.
 - **A request the AI model declines is reported once.** The assistant now says the message was rejected. Before, a declined request looked like a cut-off answer and was sent again up to three more times, each one billed.
 
 ## [3.11.2] - 2026-10-27
