@@ -22,6 +22,7 @@ import { useAutosave } from "./useAutosave";
 import { useUnsavedGuard } from "./useUnsavedGuard";
 import { useSolveSession } from "./useSolveSession";
 import { useActiveDatasetCompile } from "./useActiveDatasetCompile";
+import { recallActiveDataset, rememberActiveDataset } from "./active-dataset-memory";
 import { StudioAssistantProvider } from "../assistant/StudioAssistantProvider";
 import { ModelExplanationProvider } from "../explain/ModelExplanationProvider";
 import { MissingModel } from "../MissingModel";
@@ -221,6 +222,31 @@ export function ModelProjectStoreProvider({
   // Recompiles the JModel source when the active dataset changes, so picking a
   // dataset in Datos applies the model everywhere without visiting the lens.
   useActiveDatasetCompile(store);
+
+  // Put back the dataset this browser last used for the model, when it still
+  // exists. "Use" used to last until the next reload (full-site browser test,
+  // 2026-09-25). The list is read only when there is a remembered choice.
+  const projectLoaded = useStore(store, (s) => s.projectLoaded);
+  useEffect(() => {
+    if (!projectLoaded) return;
+    const remembered = recallActiveDataset(modelId);
+    if (!remembered || store.getState().activeDataset) return;
+    let cancelled = false;
+    api
+      .listProjectDatasets(modelId)
+      .then((rows) => {
+        if (cancelled || store.getState().activeDataset) return;
+        const row = rows.find((r) => r.id === remembered.id);
+        if (row) store.getState().setActiveDataset({ id: row.id, name: row.name });
+        else rememberActiveDataset(modelId, null);
+      })
+      .catch(() => {
+        // Not a blocking surface: the lens starts on "No dataset", as before.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectLoaded, modelId, store]);
 
   // After the hooks, never before them: an early return above would change the
   // hook order between the loading render and this one.

@@ -6,6 +6,7 @@ import type { OptimizationProblem, SolveResult } from "@/lib/types";
 import type { ProgressPoint } from "@/lib/result-utils";
 import type { SolveProgressEvent } from "../panels/solve/live-solve-metrics";
 import { canvasCanRepresentModel, exceedsCanvasScale } from "./model-scale";
+import { rememberActiveDataset } from "./active-dataset-memory";
 
 /** The lenses that can author the model. `scratch` = the JSON Editor, `dsl` = the JModel editor. */
 export type RepKey = "canvas" | "scratch" | "formulation" | "dsl";
@@ -186,7 +187,8 @@ export interface ModelProjectState {
   /** The dataset ("scenario") the JModel lens compiles against — §8 model/data
    * separation. Lives in the store (not the lens) so the Solve tab can show which
    * data the canonical model was built with. `null` = inline `:=` values only.
-   * In-memory per workspace: a reload falls back to null (the user re-picks). */
+   * Remembered per model in this browser (`active-dataset-memory`), and put
+   * back on load when the dataset still exists. */
   activeDataset: { id: string; name: string } | null;
   setActiveDataset: (activeDataset: { id: string; name: string } | null) => void;
 
@@ -367,7 +369,10 @@ export function createModelProjectStore(init: ModelProjectInit) {
         setScratchText: (scratchText) => set({ scratchText }),
 
         activeDataset: null,
-        setActiveDataset: (activeDataset) => set({ activeDataset }),
+        setActiveDataset: (activeDataset) => {
+          set({ activeDataset });
+          rememberActiveDataset(get().modelId, activeDataset);
+        },
 
         draftDslSource: "",
         dslDirty: false,
