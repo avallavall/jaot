@@ -1,20 +1,31 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { api, ExecutionSummary } from "@/lib/api";
 import { translateApiError } from "@/lib/errors";
-import { Database, Play } from "lucide-react";
+import { Database, Play, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useCommonLabels } from "@/hooks/useCommonLabels";
+import { useDebounce } from "@/hooks/useDebounce";
 import { OriginBadge } from "@/components/solve/OriginBadge";
+import { SolverFilter } from "@/components/solve/SolverFilter";
+import { SortableHeader } from "@/components/solve/SortableHeader";
 import { ORIGIN_KEYS, executionOriginHref } from "@/lib/execution-origin";
 import { EmptyState } from "@/components/guidance/EmptyState";
 import { useDateFormat } from "@/hooks/useDateFormat";
 import { MULTI_OBJECTIVE_STATUS } from "@/lib/multi-objective-run";
 import { completedWithoutPlan } from "@/lib/execution-outcome";
+import {
+  DEFAULT_RUN_SORT,
+  isNarrowed,
+  nextRunSort,
+  runListParams,
+  type RunSort,
+  type RunSortBy,
+} from "@/lib/run-list";
 
 // The filter goes to `?origin=`, which the backend matches against the origin
 // column — so `model_project` is left out: it is a source_kind, and offering it
@@ -39,7 +50,7 @@ export default function ExecutionsPage() {
   const tError = useTranslations("errors.codes");
   const { dayTime } = useDateFormat();
   const tOrigin = useTranslations("solve.origin");
-  const { statusLabel } = useCommonLabels();
+  const { statusLabel, solverLabel } = useCommonLabels();
   const router = useRouter();
   const [executions, setExecutions] = useState<ExecutionSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,6 +59,15 @@ export default function ExecutionsPage() {
   const [total, setTotal] = useState(0);
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [originFilter, setOriginFilter] = useState<string>("");
+  // With five solvers nobody could find "the JAOS runs": no solver column, no
+  // solver filter, no search and one fixed order (QA, 2026-09-25).
+  const [solverFilter, setSolverFilter] = useState<string>("");
+  const [search, setSearch] = useState("");
+  // The request waits for the typing to pause instead of firing per key.
+  const debouncedSearch = useDebounce(search, 300);
+  const [sort, setSort] = useState<RunSort>(DEFAULT_RUN_SORT);
+  const listOptions = { solver: solverFilter, search: debouncedSearch, sort };
+  const narrowed = Boolean(statusFilter || originFilter) || isNarrowed(listOptions);
   // The comparison view is a finished screen that nothing linked to: the only way
   // in was typing two execution ids into a free-text box on the analytics page.
   // Pick two rows here instead (owner, 2026-08-02: surface it, do not delete it).
@@ -62,31 +82,62 @@ export default function ExecutionsPage() {
 
   const pageSize = 20;
 
+  // A new search starts again from the first page: page 4 of the old results
+  // may not exist in the new ones. The page change then triggers the load.
+  const lastSearch = useRef(debouncedSearch);
+  // Only the newest request may fill the table. A slow answer to an older
+  // search must not replace the answer to the current one.
+  const latestRequest = useRef(0);
+
   useEffect(() => {
+    if (lastSearch.current !== debouncedSearch) {
+      lastSearch.current = debouncedSearch;
+      if (page !== 1) {
+        setPage(1);
+        return;
+      }
+    }
     loadExecutions();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, statusFilter, originFilter]);
+  }, [page, statusFilter, originFilter, solverFilter, debouncedSearch, sort]);
+
+  const changeSort = (column: RunSortBy) => {
+    setSort((current) => nextRunSort(current, column));
+    setPage(1);
+  };
+
+  const clearFilters = () => {
+    setStatusFilter("");
+    setOriginFilter("");
+    setSolverFilter("");
+    setSearch("");
+    setPage(1);
+  };
 
   const loadExecutions = async () => {
     setLoading(true);
     setError(null);
+    const request = ++latestRequest.current;
     try {
       const result = await api.getAllExecutions({
         status: statusFilter || undefined,
         origin: originFilter || undefined,
+        ...runListParams(listOptions),
         page,
         page_size: pageSize,
       });
+      if (request !== latestRequest.current) return;
       setExecutions(result.items);
       setTotal(result.total);
     } catch (err) {
+      if (request !== latestRequest.current) return;
       // The API's own words are English and sometimes not a sentence: a 401
       // printed the bare lower-case word "unauthorized" between the filter row
       // and the table, on a page in any of the five languages. Render the code
       // the refusal names, and the translated fallback when it names none.
       setError(translateApiError(err, tError, t("failedToLoad")));
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   };
 
@@ -117,7 +168,24 @@ export default function ExecutionsPage() {
         </p>
       </div>
 
-      <div className="flex items-center gap-4 mb-6">
+      <div className="flex flex-wrap items-center gap-4 mb-6">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("searchPlaceholder")}
+            aria-label={t("searchLabel")}
+            maxLength={100}
+            data-testid="executions-search"
+            className="w-72 max-w-full rounded-md border bg-background py-2 pl-8 pr-3 text-sm"
+          />
+        </div>
+
         <select
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
@@ -143,6 +211,16 @@ export default function ExecutionsPage() {
             </option>
           ))}
         </select>
+
+        <SolverFilter
+          value={solverFilter}
+          onChange={(solver) => {
+            setSolverFilter(solver);
+            setPage(1);
+          }}
+          allLabel={t("allSolvers")}
+          ariaLabel={t("tableHeaders.solver")}
+        />
 
         <span className="text-sm text-muted-foreground">
           {t("totalExecutions", { count: total })}
@@ -196,9 +274,30 @@ export default function ExecutionsPage() {
                 <th className="text-left px-4 py-3 text-sm font-medium">{t("tableHeaders.status")}</th>
                 <th className="text-left px-4 py-3 text-sm font-medium">{t("tableHeaders.origin")}</th>
                 <th className="text-left px-4 py-3 text-sm font-medium">{t("tableHeaders.model")}</th>
-                <th className="text-left px-4 py-3 text-sm font-medium">{t("tableHeaders.result")}</th>
-                <th className="text-right px-4 py-3 text-sm font-medium">{t("tableHeaders.time")}</th>
-                <th className="text-right px-4 py-3 text-sm font-medium">{t("tableHeaders.date")}</th>
+                <th className="text-left px-4 py-3 text-sm font-medium">{t("tableHeaders.solver")}</th>
+                <SortableHeader
+                  column="objective_value"
+                  label={t("tableHeaders.result")}
+                  sort={sort}
+                  onSort={changeSort}
+                  className="px-4 py-3 text-sm font-medium"
+                />
+                <SortableHeader
+                  column="execution_time_ms"
+                  label={t("tableHeaders.time")}
+                  sort={sort}
+                  onSort={changeSort}
+                  align="right"
+                  className="px-4 py-3 text-sm font-medium"
+                />
+                <SortableHeader
+                  column="created_at"
+                  label={t("tableHeaders.date")}
+                  sort={sort}
+                  onSort={changeSort}
+                  align="right"
+                  className="px-4 py-3 text-sm font-medium"
+                />
                 <th className="text-right px-4 py-3 text-sm font-medium">{t("tableHeaders.actions")}</th>
               </tr>
             </thead>
@@ -286,6 +385,9 @@ export default function ExecutionsPage() {
                       </span>
                     )}
                   </td>
+                  <td className="px-4 py-3 text-sm" data-testid="execution-solver">
+                    {solverLabel(exec.solver_name)}
+                  </td>
                   <td className="px-4 py-3 text-sm">
                     {exec.status === "completed" && exec.objective_value != null ? (
                       // In the page's language: a Spanish page printed "6412.00".
@@ -328,7 +430,17 @@ export default function ExecutionsPage() {
             </tbody>
           </table>
 
-          {executions.length === 0 && (
+          {executions.length === 0 && narrowed && (
+            // An empty result of a filter or a search is not "no executions yet".
+            <div className="py-10 text-center" data-testid="executions-no-match">
+              <p className="text-sm text-muted-foreground">{t("noMatches")}</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>
+                {t("clearFilters")}
+              </Button>
+            </div>
+          )}
+
+          {executions.length === 0 && !narrowed && (
             <div className="py-6">
               <EmptyState
                 icon={<Play className="h-12 w-12" />}

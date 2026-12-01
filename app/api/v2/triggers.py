@@ -19,7 +19,7 @@ import secrets
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from sqlalchemy import desc, false, or_
+from sqlalchemy import and_, desc, false, or_
 
 from app.api.deps import (
     CurrentOrg,
@@ -31,10 +31,20 @@ from app.api.deps import (
     workspace_ids_open_to,
 )
 from app.api.v2._access import builder_document_or_404
+from app.api.v2._run_list import (
+    LIKE_ESCAPE,
+    SEARCH_MAX_LENGTH,
+    SOLVER_FILTER_PATTERN,
+    RunSortBy,
+    SortOrder,
+    like_pattern,
+    sort_clauses,
+)
 from app.models.audit_log import AuditAction
 from app.models.builder_document import ModelBuilderDocument
 from app.models.model_project import ModelProject
 from app.models.model_version import ModelVersion
+from app.models.optimization_model import ModelExecution
 from app.models.organization import Organization
 from app.models.trigger import SolveTrigger, TriggerRun, TriggerSchedule
 from app.models.user import User
@@ -782,23 +792,87 @@ def list_runs(
     db: DBSession,
     user: CurrentUser,
     org: CurrentOrg,
+    solver: str | None = Query(
+        default=None,
+        pattern=SOLVER_FILTER_PATTERN,
+        description="Only the runs this solver solved, e.g. 'jaos'.",
+    ),
+    q: str | None = Query(
+        default=None,
+        max_length=SEARCH_MAX_LENGTH,
+        description="Text in the run id or in the id of the execution it produced.",
+    ),
+    sort_by: RunSortBy = Query(
+        default="created_at",
+        description="created_at, execution_time_ms (duration) or objective_value.",
+    ),
+    order: SortOrder = Query(default="desc"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> dict[str, Any]:
-    """Return paginated run history for a trigger, newest first."""
+    """Return paginated run history for a trigger, newest first by default.
+
+    Each run carries the solver and the objective of the execution it produced.
+    Filter by that solver, search the run and execution ids, and sort by date,
+    duration or objective. Runs with no duration or no objective sort last.
+    """
     _get_trigger_or_404(db, trigger_id, org, user, WorkspaceRole.VIEWER)
 
+    # The solver and the objective live on the run's execution. An outer join,
+    # because a refused or skipped run has none. The join is scoped to the
+    # organization like the runs are, and at most one execution matches an id.
     query = (
-        db.query(TriggerRun)
+        db.query(TriggerRun, ModelExecution.solver_name, ModelExecution.objective_value)
+        .outerjoin(
+            ModelExecution,
+            and_(
+                ModelExecution.id == TriggerRun.execution_id,
+                ModelExecution.organization_id == TriggerRun.organization_id,
+            ),
+        )
         .filter(
             TriggerRun.trigger_id == trigger_id,
             TriggerRun.organization_id == org.id,
         )
-        .order_by(desc(TriggerRun.created_at))
     )
+    if solver:
+        query = query.filter(ModelExecution.solver_name == solver)
+    term = (q or "").strip()
+    if term:
+        like = like_pattern(term)
+        query = query.filter(
+            or_(
+                TriggerRun.id.ilike(like, escape=LIKE_ESCAPE),
+                TriggerRun.execution_id.ilike(like, escape=LIKE_ESCAPE),
+            )
+        )
+    if sort_by == "created_at":
+        created = TriggerRun.created_at
+        query = query.order_by(created.asc() if order == "asc" else desc(created))
+    else:
+        column = (
+            TriggerRun.execution_time_ms
+            if sort_by == "execution_time_ms"
+            else ModelExecution.objective_value
+        )
+        query = query.order_by(*sort_clauses(column, order, TriggerRun.created_at, TriggerRun.id))
 
-    items, total = paginate_query(query, page=page, page_size=page_size)
+    rows, total = paginate_query(query, page=page, page_size=page_size)
+    items = [
+        _run_response(run, solver_name, objective_value)
+        for run, solver_name, objective_value in rows
+    ]
     return create_paginated_response(items, total, page, page_size)
+
+
+def _run_response(
+    run: TriggerRun, solver_name: str | None, objective_value: float | None
+) -> TriggerRunResponse:
+    """A run, with the solver and objective of the execution it produced."""
+    response = TriggerRunResponse.model_validate(run)
+    response.solver_name = solver_name
+    response.objective_value = objective_value
+    return response
 
 
 @router.get(
@@ -812,7 +886,7 @@ def get_run(
     db: DBSession,
     user: CurrentUser,
     org: CurrentOrg,
-) -> TriggerRun:
+) -> TriggerRunResponse:
     """Return full details for a single run including result_data and override_data."""
     _get_trigger_or_404(db, trigger_id, org, user, WorkspaceRole.VIEWER)
 
@@ -830,7 +904,18 @@ def get_run(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Run not found",
         )
-    return run
+    # The same solver and objective the history shows for this run.
+    facts = None
+    if run.execution_id:
+        facts = (
+            db.query(ModelExecution.solver_name, ModelExecution.objective_value)
+            .filter(
+                ModelExecution.id == run.execution_id,
+                ModelExecution.organization_id == org.id,
+            )
+            .first()
+        )
+    return _run_response(run, *(facts or (None, None)))
 
 
 @router.post(

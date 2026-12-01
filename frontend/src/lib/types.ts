@@ -1070,6 +1070,10 @@ export interface TriggerRun {
   webhook_attempts: number;
   created_at: string;
   completed_at?: string;
+  /** From the run's execution: the solver that ran it. Null when it never solved. */
+  solver_name?: string | null;
+  /** From the run's execution: the objective it found. */
+  objective_value?: number | null;
 }
 
 export interface CreateTriggerRequest {

@@ -3008,7 +3008,8 @@
         "result": "Ergebnis",
         "time": "Zeit",
         "date": "Datum",
-        "actions": "Aktionen"
+        "actions": "Aktionen",
+        "solver": "Solver"
       },
       "view": "Anzeigen",
       "noExecutions": "Noch keine Ausführungen",
@@ -3030,7 +3031,12 @@
       "noSavedModel": "Kein gespeichertes Modell",
       "multiObjectiveRun": "Multi-Objektiv",
       "paretoFront": "Pareto-Front",
-      "milliseconds": "{ms} ms"
+      "milliseconds": "{ms} ms",
+      "allSolvers": "Alle Solver",
+      "searchPlaceholder": "Nach Modell oder Ausführungs-ID suchen",
+      "searchLabel": "Ausführungen durchsuchen",
+      "noMatches": "Keine Ausführung passt zu diesen Filtern.",
+      "clearFilters": "Filter zurücksetzen"
     },
     "execution": {
       "title": "Ausführungsdetails",
@@ -3809,7 +3815,13 @@
       "webhookDeliveredLabel": "Zugestellt",
       "webhookFailedAfter": "Fehlgeschlagen nach {count, plural, one {# Versuch} other {# Versuchen}}",
       "webhookRetrying": "{count, plural, one {# fehlgeschlagener Versuch} other {# fehlgeschlagene Versuche}}, neuer Versuch geplant",
-      "webhookNotSent": "Nicht gesendet: Die Adresse ist nicht öffentlich"
+      "webhookNotSent": "Nicht gesendet: Die Adresse ist nicht öffentlich",
+      "headerSolver": "Solver",
+      "headerObjective": "Zielwert",
+      "allSolvers": "Alle Solver",
+      "searchPlaceholder": "Nach Ausführungs-ID suchen",
+      "noMatches": "Keine Ausführung passt zu diesen Filtern.",
+      "clearFilters": "Filter zurücksetzen"
     },
     "schedule": {
       "title": "Zeitplan",

@@ -3008,7 +3008,8 @@
         "result": "Résultat",
         "time": "Durée",
         "date": "Date",
-        "actions": "Actions"
+        "actions": "Actions",
+        "solver": "Solveur"
       },
       "view": "Voir",
       "noExecutions": "Aucune exécution pour le moment",
@@ -3030,7 +3031,12 @@
       "noSavedModel": "Aucun modèle enregistré",
       "multiObjectiveRun": "Multi-objectif",
       "paretoFront": "Front de Pareto",
-      "milliseconds": "{ms} ms"
+      "milliseconds": "{ms} ms",
+      "allSolvers": "Tous les solveurs",
+      "searchPlaceholder": "Rechercher un modèle ou un ID d'exécution",
+      "searchLabel": "Rechercher des exécutions",
+      "noMatches": "Aucune exécution ne correspond à ces filtres.",
+      "clearFilters": "Effacer les filtres"
     },
     "execution": {
       "title": "Détails de l'exécution",
@@ -3809,7 +3815,13 @@
       "webhookDeliveredLabel": "Livré",
       "webhookFailedAfter": "Échec après {count, plural, one {# tentative} other {# tentatives}}",
       "webhookRetrying": "{count, plural, one {# tentative échouée} other {# tentatives échouées}}, nouvel essai prévu",
-      "webhookNotSent": "Non envoyé : l'adresse n'est pas publique"
+      "webhookNotSent": "Non envoyé : l'adresse n'est pas publique",
+      "headerSolver": "Solveur",
+      "headerObjective": "Objectif",
+      "allSolvers": "Tous les solveurs",
+      "searchPlaceholder": "Rechercher un ID d'exécution",
+      "noMatches": "Aucune exécution ne correspond à ces filtres.",
+      "clearFilters": "Effacer les filtres"
     },
     "schedule": {
       "title": "Planification",

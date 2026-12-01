@@ -222,6 +222,14 @@ class ModelExecution(Base):
     __table_args__ = (
         Index("ix_model_exec_org_created", "organization_id", "created_at"),
         Index("ix_model_exec_status_created", "status", "created_at"),
+        # The executions list filtered to one solver, newest first ("the JAOS
+        # runs"): the page and its count read this index alone.
+        Index(
+            "ix_model_exec_org_solver_created",
+            "organization_id",
+            "solver_name",
+            "created_at",
+        ),
     )
 
     @property

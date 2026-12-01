@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { api } from "@/lib/api";
 import { translateApiError } from "@/lib/errors";
 import type { TriggerRun, TriggerRunStatus } from "@/lib/types";
@@ -15,8 +15,29 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Copy, Check, RefreshCw, Eye, CheckCircle, XCircle, ExternalLink } from "lucide-react";
+import {
+  Copy,
+  Check,
+  RefreshCw,
+  Eye,
+  CheckCircle,
+  XCircle,
+  ExternalLink,
+  Search,
+} from "lucide-react";
 import { useDateFormat } from "@/hooks/useDateFormat";
+import { useCommonLabels } from "@/hooks/useCommonLabels";
+import { useDebounce } from "@/hooks/useDebounce";
+import { SolverFilter } from "@/components/solve/SolverFilter";
+import { SortableHeader } from "@/components/solve/SortableHeader";
+import {
+  DEFAULT_RUN_SORT,
+  isNarrowed,
+  nextRunSort,
+  runListParams,
+  type RunSort,
+  type RunSortBy,
+} from "@/lib/run-list";
 import { canRerun, webhookState } from "./run-history";
 
 interface RunHistoryTableProps {
@@ -235,30 +256,70 @@ export function RunHistoryTable({ triggerId, refreshKey = 0 }: RunHistoryTablePr
   const tError = useTranslations("errors.codes");
   const { day } = useDateFormat();
   const tc = useTranslations("common");
+  const locale = useLocale();
+  const { solverLabel } = useCommonLabels();
   const [runs, setRuns] = useState<TriggerRun[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [rerunning, setRerunning] = useState<Record<string, boolean>>({});
   const [selectedRun, setSelectedRun] = useState<TriggerRun | null>(null);
+  // The history had no solver, no objective and one fixed order (QA, 2026-09-25).
+  const [solverFilter, setSolverFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounce(search, 300);
+  const [sort, setSort] = useState<RunSort>(DEFAULT_RUN_SORT);
+  const narrowed = isNarrowed({ solver: solverFilter, search: debouncedSearch, sort });
+  // Only the newest request may fill the table, so a slow answer to an older
+  // search cannot replace the answer to the current one.
+  const latestRequest = useRef(0);
   const pageSize = 20;
 
   const loadRuns = useCallback(async (p: number) => {
+    const request = ++latestRequest.current;
     setLoading(true);
     try {
-      const data = await api.triggers.runs.list(triggerId, p, pageSize);
+      const data = await api.triggers.runs.list(
+        triggerId,
+        p,
+        pageSize,
+        undefined,
+        runListParams({ solver: solverFilter, search: debouncedSearch, sort }),
+      );
+      if (request !== latestRequest.current) return;
       setRuns(data.items);
       setTotal(data.total);
     } catch (err) {
+      if (request !== latestRequest.current) return;
       toast.error(err instanceof Error ? err.message : t("loadError"));
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
-  }, [triggerId, t]);
+  }, [triggerId, t, solverFilter, debouncedSearch, sort]);
 
+  // Any new filter, search or sort starts again from the first page, and the
+  // page change loads it.
+  const lastOptions = useRef({ solverFilter, debouncedSearch, sort });
   useEffect(() => {
+    const previous = lastOptions.current;
+    const changed =
+      previous.solverFilter !== solverFilter ||
+      previous.debouncedSearch !== debouncedSearch ||
+      previous.sort !== sort;
+    lastOptions.current = { solverFilter, debouncedSearch, sort };
+    if (changed && page !== 1) {
+      setPage(1);
+      return;
+    }
     loadRuns(page);
-  }, [loadRuns, page, refreshKey]);
+  }, [loadRuns, page, refreshKey, solverFilter, debouncedSearch, sort]);
+
+  const changeSort = (column: RunSortBy) => setSort((current) => nextRunSort(current, column));
+
+  const clearFilters = () => {
+    setSolverFilter("");
+    setSearch("");
+  };
 
   const handleRerun = async (run: TriggerRun) => {
     setRerunning((prev) => ({ ...prev, [run.id]: true }));
@@ -277,7 +338,7 @@ export function RunHistoryTable({ triggerId, refreshKey = 0 }: RunHistoryTablePr
 
   const totalPages = Math.ceil(total / pageSize);
 
-  if (loading && runs.length === 0) {
+  if (loading && runs.length === 0 && !narrowed) {
     return (
       <div className="space-y-2">
         {[...Array(3)].map((_, i) => (
@@ -287,7 +348,7 @@ export function RunHistoryTable({ triggerId, refreshKey = 0 }: RunHistoryTablePr
     );
   }
 
-  if (!loading && runs.length === 0) {
+  if (!loading && runs.length === 0 && !narrowed) {
     return (
       <div className="text-center py-12 border-2 border-dashed rounded-lg">
         <p className="text-muted-foreground font-medium">{t("noRuns")}</p>
@@ -298,10 +359,35 @@ export function RunHistoryTable({ triggerId, refreshKey = 0 }: RunHistoryTablePr
     );
   }
 
+  const headerClass = "px-4 py-2 text-xs font-medium text-muted-foreground";
+
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("searchPlaceholder")}
+            aria-label={t("searchPlaceholder")}
+            maxLength={100}
+            data-testid="runs-search"
+            className="w-64 max-w-full rounded-md border bg-background py-1.5 pl-8 pr-3 text-sm"
+          />
+        </div>
+        <SolverFilter
+          value={solverFilter}
+          onChange={setSolverFilter}
+          allLabel={t("allSolvers")}
+          ariaLabel={t("headerSolver")}
+          className="px-3 py-1.5 rounded-md border bg-background text-sm"
+        />
+        <p className="ml-auto text-sm text-muted-foreground">
           {t("showing", {
             start: Math.min((page - 1) * pageSize + 1, total),
             end: Math.min(page * pageSize, total),
@@ -317,16 +403,46 @@ export function RunHistoryTable({ triggerId, refreshKey = 0 }: RunHistoryTablePr
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b bg-muted/50">
-              <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">{t("headerStatus")}</th>
-              <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">{t("headerRunId")}</th>
-              <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">{t("headerDuration")}</th>
-              <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">{t("headerOverrides")}</th>
-              <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">{t("headerWebhook")}</th>
-              <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">{t("headerTime")}</th>
-              <th className="text-right px-4 py-2 text-xs font-medium text-muted-foreground">{t("headerActions")}</th>
+              <th className={`text-left ${headerClass}`}>{t("headerStatus")}</th>
+              <th className={`text-left ${headerClass}`}>{t("headerRunId")}</th>
+              <th className={`text-left ${headerClass}`}>{t("headerSolver")}</th>
+              <SortableHeader
+                column="objective_value"
+                label={t("headerObjective")}
+                sort={sort}
+                onSort={changeSort}
+                className={headerClass}
+              />
+              <SortableHeader
+                column="execution_time_ms"
+                label={t("headerDuration")}
+                sort={sort}
+                onSort={changeSort}
+                className={headerClass}
+              />
+              <th className={`text-left ${headerClass}`}>{t("headerOverrides")}</th>
+              <th className={`text-left ${headerClass}`}>{t("headerWebhook")}</th>
+              <SortableHeader
+                column="created_at"
+                label={t("headerTime")}
+                sort={sort}
+                onSort={changeSort}
+                className={headerClass}
+              />
+              <th className={`text-right ${headerClass}`}>{t("headerActions")}</th>
             </tr>
           </thead>
           <tbody>
+            {runs.length === 0 && (
+              <tr>
+                <td colSpan={9} className="px-4 py-8 text-center" data-testid="runs-no-match">
+                  <p className="text-sm text-muted-foreground">{t("noMatches")}</p>
+                  <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>
+                    {t("clearFilters")}
+                  </Button>
+                </td>
+              </tr>
+            )}
             {runs.map((run) => (
               <tr key={run.id} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
                 <td className="px-4 py-3">
@@ -334,6 +450,24 @@ export function RunHistoryTable({ triggerId, refreshKey = 0 }: RunHistoryTablePr
                 </td>
                 <td className="px-4 py-3">
                   <CopyableId id={run.id} />
+                </td>
+                <td className="px-4 py-3" data-testid="run-solver">
+                  {/* A run refused before it solved has no solver to name. */}
+                  {run.execution_id ? (
+                    solverLabel(run.solver_name)
+                  ) : (
+                    <span className="text-muted-foreground">{"—"}</span>
+                  )}
+                </td>
+                <td className="px-4 py-3 tabular-nums" data-testid="run-objective">
+                  {run.objective_value != null ? (
+                    run.objective_value.toLocaleString(locale, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })
+                  ) : (
+                    <span className="text-muted-foreground">{"—"}</span>
+                  )}
                 </td>
                 <td className="px-4 py-3 tabular-nums text-muted-foreground">
                   {formatDuration(run.execution_time_ms)}

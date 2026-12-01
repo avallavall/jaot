@@ -3033,7 +3033,8 @@
         "result": "Result",
         "time": "Time",
         "date": "Date",
-        "actions": "Actions"
+        "actions": "Actions",
+        "solver": "Solver"
       },
       "view": "View",
       "noExecutions": "No executions yet",
@@ -3055,7 +3056,12 @@
       "noSavedModel": "No saved model",
       "multiObjectiveRun": "Multi-objective",
       "paretoFront": "Pareto front",
-      "milliseconds": "{ms} ms"
+      "milliseconds": "{ms} ms",
+      "allSolvers": "All Solvers",
+      "searchPlaceholder": "Search model name or execution ID",
+      "searchLabel": "Search executions",
+      "noMatches": "No executions match these filters.",
+      "clearFilters": "Clear filters"
     },
     "execution": {
       "title": "Execution Details",
@@ -3809,7 +3815,13 @@
       "webhookDeliveredLabel": "Delivered",
       "webhookFailedAfter": "Failed after {count, plural, one {# attempt} other {# attempts}}",
       "webhookRetrying": "{count, plural, one {# failed attempt} other {# failed attempts}}, retrying",
-      "webhookNotSent": "Not sent: the address is not public"
+      "webhookNotSent": "Not sent: the address is not public",
+      "headerSolver": "Solver",
+      "headerObjective": "Objective",
+      "allSolvers": "All solvers",
+      "searchPlaceholder": "Search run or execution ID",
+      "noMatches": "No runs match these filters.",
+      "clearFilters": "Clear filters"
     },
     "schedule": {
       "title": "Schedule",

@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import or_
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, defer
 
 from app.api.deps import (
@@ -19,6 +19,15 @@ from app.api.deps import (
 )
 from app.api.v2._access import execution_or_404
 from app.api.v2._render import render_or_422
+from app.api.v2._run_list import (
+    LIKE_ESCAPE,
+    SEARCH_MAX_LENGTH,
+    SOLVER_FILTER_PATTERN,
+    RunSortBy,
+    SortOrder,
+    like_pattern,
+    sort_clauses,
+)
 from app.api.v2._solver_limits import compute_celery_time_limits, resolve_solver_time_limit
 from app.api.v2.auth import get_current_user
 from app.api.v2.deps.solve_maintenance_gate import solve_maintenance_gate
@@ -621,6 +630,10 @@ def list_model_executions(
     db: DBSession,
     status: str | None = Query(None),
     origin: str | None = Query(None),
+    solver: str | None = Query(None, pattern=SOLVER_FILTER_PATTERN),
+    q: str | None = Query(None, max_length=SEARCH_MAX_LENGTH),
+    sort_by: RunSortBy = Query("created_at"),
+    order: SortOrder = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     current_user: User = Depends(get_current_user),
@@ -660,7 +673,10 @@ def list_model_executions(
     if origin:
         query = query.filter(ModelExecution.origin == origin)
 
-    query = _without_payloads(query.order_by(ModelExecution.created_at.desc()))
+    query = _apply_run_list_options(
+        query, current_user.organization_id, solver=solver, q=q, sort_by=sort_by, order=order
+    )
+    query = _without_payloads(query)
 
     executions, total = paginate_query(query, page, page_size)
 
@@ -671,6 +687,61 @@ def list_model_executions(
         total=total,
         page=page,
         page_size=page_size,
+    )
+
+
+def _apply_run_list_options(
+    query,
+    organization_id: str,
+    *,
+    solver: str | None,
+    q: str | None,
+    sort_by: RunSortBy,
+    order: SortOrder,
+):
+    """The solver filter, the search and the sort of an executions list.
+
+    ``solver`` and the sort were checked against fixed lists by the route.
+
+    The search matches the execution id or the name of the model the run came
+    from. A run names its model in one of three columns (see
+    ``_attach_model_names``), so the matching project ids are looked up once,
+    inside the caller's organization: a project of another organization never
+    matches, even when a run's client-supplied ``source_id`` points at it.
+    """
+    if solver:
+        query = query.filter(ModelExecution.solver_name == solver)
+
+    term = (q or "").strip()
+    if term:
+        like = like_pattern(term)
+        named = select(ModelProject.id).where(
+            ModelProject.organization_id == organization_id,
+            ModelProject.name.ilike(like, escape=LIKE_ESCAPE),
+        )
+        query = query.filter(
+            or_(
+                ModelExecution.id.ilike(like, escape=LIKE_ESCAPE),
+                ModelExecution.model_project_id.in_(named),
+                and_(
+                    ModelExecution.source_kind == "model_project",
+                    ModelExecution.source_id.in_(named),
+                ),
+                ModelExecution.organization_model_id.in_(named),
+            )
+        )
+
+    if sort_by == "created_at":
+        # Plain ASC/DESC, so the page comes straight off the date index.
+        created = ModelExecution.created_at
+        return query.order_by(created.asc() if order == "asc" else created.desc())
+    column = (
+        ModelExecution.execution_time_ms
+        if sort_by == "execution_time_ms"
+        else ModelExecution.objective_value
+    )
+    return query.order_by(
+        *sort_clauses(column, order, ModelExecution.created_at, ModelExecution.id)
     )
 
 
@@ -775,12 +846,32 @@ def list_all_executions(
     db: DBSession,
     status: str | None = Query(None),
     origin: str | None = Query(None),
+    solver: str | None = Query(
+        None,
+        pattern=SOLVER_FILTER_PATTERN,
+        description="Only the runs of this solver, e.g. 'jaos'.",
+    ),
+    q: str | None = Query(
+        None,
+        max_length=SEARCH_MAX_LENGTH,
+        description="Text in the execution id or in the name of the run's model.",
+    ),
+    sort_by: RunSortBy = Query(
+        "created_at",
+        description="created_at, execution_time_ms (duration) or objective_value.",
+    ),
+    order: SortOrder = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     current_user: User = Depends(get_current_user),
     org: CurrentOrg = None,
 ) -> ExecutionListResponse:
-    """List all executions for the organization, minus what is behind a wall."""
+    """List all executions for the organization, minus what is behind a wall.
+
+    Filter by status, origin and solver, search the execution id and the model
+    name, and sort by date, duration or objective. Runs with no duration or no
+    objective sort last in either direction.
+    """
     query = db.query(ModelExecution).filter(
         ModelExecution.organization_id == current_user.organization_id,
     )
@@ -810,7 +901,10 @@ def list_all_executions(
     if origin:
         query = query.filter(ModelExecution.origin == origin)
 
-    query = _without_payloads(query.order_by(ModelExecution.created_at.desc()))
+    query = _apply_run_list_options(
+        query, current_user.organization_id, solver=solver, q=q, sort_by=sort_by, order=order
+    )
+    query = _without_payloads(query)
 
     executions, total = paginate_query(query, page, page_size)
 

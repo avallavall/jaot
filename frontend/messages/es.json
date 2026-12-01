@@ -3008,7 +3008,8 @@
         "result": "Resultado",
         "time": "Tiempo",
         "date": "Fecha",
-        "actions": "Acciones"
+        "actions": "Acciones",
+        "solver": "Solver"
       },
       "view": "Ver",
       "noExecutions": "Aún no hay ejecuciones",
@@ -3030,7 +3031,12 @@
       "noSavedModel": "Sin modelo guardado",
       "multiObjectiveRun": "Multiobjetivo",
       "paretoFront": "Frente de Pareto",
-      "milliseconds": "{ms} ms"
+      "milliseconds": "{ms} ms",
+      "allSolvers": "Todos los solvers",
+      "searchPlaceholder": "Buscar por modelo o ID de ejecución",
+      "searchLabel": "Buscar ejecuciones",
+      "noMatches": "Ninguna ejecución coincide con estos filtros.",
+      "clearFilters": "Quitar filtros"
     },
     "execution": {
       "title": "Detalles de ejecución",
@@ -3809,7 +3815,13 @@
       "webhookDeliveredLabel": "Entregado",
       "webhookFailedAfter": "Falló tras {count, plural, one {# intento} other {# intentos}}",
       "webhookRetrying": "{count, plural, one {# intento fallido} other {# intentos fallidos}}, reintentando",
-      "webhookNotSent": "No enviado: la dirección no es pública"
+      "webhookNotSent": "No enviado: la dirección no es pública",
+      "headerSolver": "Solver",
+      "headerObjective": "Objetivo",
+      "allSolvers": "Todos los solvers",
+      "searchPlaceholder": "Buscar por ID de ejecución",
+      "noMatches": "Ninguna ejecución coincide con estos filtros.",
+      "clearFilters": "Quitar filtros"
     },
     "schedule": {
       "title": "Programación",

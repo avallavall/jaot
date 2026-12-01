@@ -203,6 +203,11 @@ class TriggerRunResponse(BaseModel):
     webhook_attempts: int
     created_at: datetime
     completed_at: datetime | None
+    # NOT on the run row: read from the run's execution by the run endpoints,
+    # so the history can say which solver ran and what it found. None for a run
+    # that produced no execution (refused input, skipped overlap).
+    solver_name: str | None = None
+    objective_value: float | None = None
 
 
 class TriggerToggleRequest(BaseModel):

@@ -2443,6 +2443,10 @@ export interface paths {
         /**
          * List All Executions
          * @description List all executions for the organization, minus what is behind a wall.
+         *
+         *     Filter by status, origin and solver, search the execution id and the model
+         *     name, and sort by date, duration or objective. Runs with no duration or no
+         *     objective sort last in either direction.
          */
         get: operations["list_all_executions_api_v2_models_executions_all_get"];
         put?: never;
@@ -3101,8 +3105,11 @@ export interface paths {
          *     wait budget returns 202 + the task envelope (poll or subscribe).
          *
          *     ``origin`` lets a programmatic caller (API/MCP/ERP) label the run honestly;
-         *     it is sanitized server-side and falls back to ``visual_builder`` (the studio),
-         *     which is the historical default for this endpoint.
+         *     it is sanitized server-side. With no origin, a call through the MCP server is
+         *     an ``mcp`` run and any other API-key call an ``api`` run. Only the studio,
+         *     signed in with a session, falls back to ``visual_builder``, the historical
+         *     default for this endpoint. Every MCP and API solve of a project used to be
+         *     stored as a studio run.
          */
         post: operations["solve_model_project"];
         delete?: never;
@@ -4171,7 +4178,11 @@ export interface paths {
         };
         /**
          * List run history for a trigger
-         * @description Return paginated run history for a trigger, newest first.
+         * @description Return paginated run history for a trigger, newest first by default.
+         *
+         *     Each run carries the solver and the objective of the execution it produced.
+         *     Filter by that solver, search the run and execution ids, and sort by date,
+         *     duration or objective. Runs with no duration or no objective sort last.
          */
         get: operations["list_runs_api_v2_triggers__trigger_id__runs_get"];
         put?: never;
@@ -5682,6 +5693,8 @@ export interface components {
             objective_value: number | null;
             /** Origin */
             origin: string;
+            /** Solver Name */
+            solver_name?: string | null;
             /** Solver Status */
             solver_status: string | null;
             /** Status */
@@ -5904,8 +5917,14 @@ export interface components {
         ComparisonSolverResult: {
             /** Dual Bound */
             dual_bound?: number | null;
+            /** Error Code */
+            error_code?: string | null;
             /** Error Message */
             error_message?: string | null;
+            /** Error Params */
+            error_params?: {
+                [key: string]: string;
+            } | null;
             /** Execution Id */
             execution_id?: string | null;
             /** Gap */
@@ -10622,6 +10641,26 @@ export interface components {
             generator_types: string[];
         };
         /**
+         * SolverBreakdownResponse
+         * @description The summary's figures for the runs of one solver.
+         */
+        SolverBreakdownResponse: {
+            /** Avg Solve Time Ms */
+            avg_solve_time_ms: number | null;
+            /** Completed */
+            completed: number;
+            /** Executions */
+            executions: number;
+            /** Failed */
+            failed: number;
+            /** Median Solve Time Ms */
+            median_solve_time_ms: number | null;
+            /** Solver */
+            solver: string | null;
+            /** Success Rate */
+            success_rate: number;
+        };
+        /**
          * SolverCapabilityFlags
          * @description What a solver can actually deliver, as the UI reads it.
          */
@@ -10716,6 +10755,8 @@ export interface components {
             avg_objective_value: number | null;
             /** Avg Solve Time Ms */
             avg_solve_time_ms: number | null;
+            /** By Solver */
+            by_solver: components["schemas"]["SolverBreakdownResponse"][];
             /** Completed */
             completed: number;
             /** Executions By Origin */
@@ -11247,6 +11288,8 @@ export interface components {
             execution_time_ms: number | null;
             /** Id */
             id: string;
+            /** Objective Value */
+            objective_value?: number | null;
             /** Organization Id */
             organization_id: string;
             /** Override Data */
@@ -11257,6 +11300,8 @@ export interface components {
             result_data: {
                 [key: string]: unknown;
             } | null;
+            /** Solver Name */
+            solver_name?: string | null;
             /** Source */
             source: string;
             /** Status */
@@ -12118,6 +12163,7 @@ export type SignupResponse = components['schemas']['SignupResponse'];
 export type SignupStatusResponse = components['schemas']['SignupStatusResponse'];
 export type SkillLevel = components['schemas']['SkillLevel'];
 export type SolveMetadataResponse = components['schemas']['SolveMetadataResponse'];
+export type SolverBreakdownResponse = components['schemas']['SolverBreakdownResponse'];
 export type SolverCapabilityFlags = components['schemas']['SolverCapabilityFlags'];
 export type SolverOptions = components['schemas']['SolverOptions'];
 export type SolverStatus = components['schemas']['SolverStatus'];
@@ -15536,9 +15582,13 @@ export interface operations {
     list_model_executions_api_v2_models__model_id__executions_get: {
         parameters: {
             query?: {
+                order?: "asc" | "desc";
                 origin?: string | null;
                 page?: number;
                 page_size?: number;
+                q?: string | null;
+                solver?: string | null;
+                sort_by?: "created_at" | "execution_time_ms" | "objective_value";
                 status?: string | null;
             };
             header?: never;
@@ -16162,9 +16212,16 @@ export interface operations {
     list_all_executions_api_v2_models_executions_all_get: {
         parameters: {
             query?: {
+                order?: "asc" | "desc";
                 origin?: string | null;
                 page?: number;
                 page_size?: number;
+                /** @description Text in the execution id or in the name of the run's model. */
+                q?: string | null;
+                /** @description Only the runs of this solver, e.g. 'jaos'. */
+                solver?: string | null;
+                /** @description created_at, execution_time_ms (duration) or objective_value. */
+                sort_by?: "created_at" | "execution_time_ms" | "objective_value";
                 status?: string | null;
             };
             header?: never;
@@ -18907,8 +18964,15 @@ export interface operations {
     list_runs_api_v2_triggers__trigger_id__runs_get: {
         parameters: {
             query?: {
+                order?: "asc" | "desc";
                 page?: number;
                 page_size?: number;
+                /** @description Text in the run id or in the id of the execution it produced. */
+                q?: string | null;
+                /** @description Only the runs this solver solved, e.g. 'jaos'. */
+                solver?: string | null;
+                /** @description created_at, execution_time_ms (duration) or objective_value. */
+                sort_by?: "created_at" | "execution_time_ms" | "objective_value";
             };
             header?: never;
             path: {

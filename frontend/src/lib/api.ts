@@ -1981,6 +1981,8 @@ export const api = {
         page = 1,
         pageSize = 20,
         workspaceId?: string,
+        /** Solver filter, search and sort, as `runListParams` builds them. */
+        options?: QueryParams,
       ): Promise<{
         items: TriggerRun[];
         total: number;
@@ -1988,6 +1990,7 @@ export const api = {
         page_size: number;
       }> => {
         const params: QueryParams = {
+          ...options,
           page: String(page),
           page_size: String(pageSize),
         };

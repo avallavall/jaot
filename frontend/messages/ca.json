@@ -3008,7 +3008,8 @@
         "result": "Resultat",
         "time": "Temps",
         "date": "Data",
-        "actions": "Accions"
+        "actions": "Accions",
+        "solver": "Solver"
       },
       "view": "Veure",
       "noExecutions": "Encara no hi ha execucions",
@@ -3030,7 +3031,12 @@
       "noSavedModel": "Sense model desat",
       "multiObjectiveRun": "Multiobjectiu",
       "paretoFront": "Front de Pareto",
-      "milliseconds": "{ms} ms"
+      "milliseconds": "{ms} ms",
+      "allSolvers": "Tots els Solvers",
+      "searchPlaceholder": "Cerca per model o ID d'execució",
+      "searchLabel": "Cerca execucions",
+      "noMatches": "Cap execució coincideix amb aquests filtres.",
+      "clearFilters": "Treu els filtres"
     },
     "execution": {
       "title": "Detalls de l'Execució",
@@ -3809,7 +3815,13 @@
       "webhookDeliveredLabel": "Lliurat",
       "webhookFailedAfter": "Ha fallat després de {count, plural, one {# intent} other {# intents}}",
       "webhookRetrying": "{count, plural, one {# intent fallit} other {# intents fallits}}, es torna a provar",
-      "webhookNotSent": "No enviat: l'adreça no és pública"
+      "webhookNotSent": "No enviat: l'adreça no és pública",
+      "headerSolver": "Solver",
+      "headerObjective": "Objectiu",
+      "allSolvers": "Tots els solvers",
+      "searchPlaceholder": "Cerca per ID d'execució",
+      "noMatches": "Cap execució coincideix amb aquests filtres.",
+      "clearFilters": "Treu els filtres"
     },
     "schedule": {
       "title": "Programació",
