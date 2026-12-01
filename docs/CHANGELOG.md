@@ -34,6 +34,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ### Added
 - **Refusal fallback for the AI assistant.** When Sonnet 5.5 or Opus 5.5 declines a request, Anthropic answers it with another model inside the same call, so a harmless request that is declined by mistake still gets an answer.
+- **Filter, search and sort the run lists.** The executions list and a trigger's run history can be filtered by solver, searched by run id or model name, and sorted by date, duration or objective; runs with no duration or objective sort last. A trigger's history also shows the solver and objective of each run.
+- **Solve analytics per solver.** A "By solver" tab shows each solver's runs, failures, success rate and average and median time, under its brand name. The status chart and the comparison table say verdicts in words ("Out of time") instead of raw codes.
 
 ### Changed
 - **The cookie banner is a notice.** JAOT sets essential cookies only, so the banner says so and has one OK button. The accept-or-reject choice and the "Cookie Settings" link are gone, and the privacy policy no longer describes a cookie choice.
@@ -46,6 +48,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ### Fixed
 - **The studio remembers the dataset you chose.** A dataset picked with "Use" used to last until the page reloaded, and the model then opened on "No dataset". The choice is now kept per model in your browser and put back when you open the model again, as long as the dataset still exists.
+- **Solves made through MCP are recorded as MCP.** Every one was stored as an API solve, so the history's MCP filter found nothing. A project solve made with an API key is now recorded as an API solve instead of a visual-builder one.
+- **A comparison explains a solver's refusal in your language.** Its rows printed the English message in every language; they now use the same translated text as the execution page.
+- **An integer run's Sensitivity tab says why it is empty.** Shadow prices and reduced costs exist for linear models only; the tab now says so and points to the "What if things changed?" analysis, which works on integer models.
 - **A request the AI model declines is reported once.** The assistant now says the message was rejected. Before, a declined request looked like a cut-off answer and was sent again up to three more times, each one billed.
 
 ## [3.11.2] - 2026-10-27
