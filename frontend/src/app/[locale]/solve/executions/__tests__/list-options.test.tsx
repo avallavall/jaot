@@ -74,6 +74,19 @@ describe("Executions list — solver, search and sort", () => {
     await waitFor(() => expect(lastParams()).toMatchObject({ solver: "jaos", page: 1 }));
   });
 
+  it("names every filter for screen readers", async () => {
+    // The status and origin filters had no accessible name; only the solver
+    // one did (browser test in production, 2026-12-01).
+    render(<ExecutionsPage />);
+    await screen.findAllByTestId("execution-solver");
+
+    for (const header of ["status", "origin", "solver"]) {
+      expect(
+        screen.getByRole("combobox", { name: `solve.executions.tableHeaders.${header}` }),
+      ).toBeInTheDocument();
+    }
+  });
+
   it("searches once the typing pauses", async () => {
     render(<ExecutionsPage />);
     await screen.findAllByTestId("execution-solver");

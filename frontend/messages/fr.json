@@ -3000,7 +3000,7 @@
       "subtitle": "Consultez toutes vos exécutions de modèles",
       "allStatus": "Tous les statuts",
       "allOrigins": "Toutes les origines",
-      "totalExecutions": "{count} exécutions au total",
+      "totalExecutions": "{count, plural, one {# exécution} other {# exécutions}} au total",
       "tableHeaders": {
         "status": "Statut",
         "origin": "Origine",

@@ -189,6 +189,7 @@ export default function ExecutionsPage() {
         <select
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+          aria-label={t("tableHeaders.status")}
           className="px-3 py-2 rounded-md border bg-background text-sm"
         >
           <option value="">{t("allStatus")}</option>
@@ -202,6 +203,7 @@ export default function ExecutionsPage() {
         <select
           value={originFilter}
           onChange={(e) => { setOriginFilter(e.target.value); setPage(1); }}
+          aria-label={t("tableHeaders.origin")}
           className="px-3 py-2 rounded-md border bg-background text-sm"
         >
           <option value="">{t("allOrigins")}</option>

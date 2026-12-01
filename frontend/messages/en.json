@@ -3025,7 +3025,7 @@
       "subtitle": "View all your model executions",
       "allStatus": "All Status",
       "allOrigins": "All Origins",
-      "totalExecutions": "{count} total executions",
+      "totalExecutions": "{count, plural, one {# execution} other {# executions}} in total",
       "tableHeaders": {
         "status": "Status",
         "origin": "Origin",

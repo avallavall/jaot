@@ -3000,7 +3000,7 @@
       "subtitle": "Alle Ihre Modellausführungen anzeigen",
       "allStatus": "Alle Status",
       "allOrigins": "Alle Quellen",
-      "totalExecutions": "{count} Ausführungen gesamt",
+      "totalExecutions": "{count, plural, one {# Ausführung} other {# Ausführungen}} gesamt",
       "tableHeaders": {
         "status": "Status",
         "origin": "Quelle",

@@ -3000,7 +3000,7 @@
       "subtitle": "Visualitzeu totes les execucions dels vostres models",
       "allStatus": "Tots els Estats",
       "allOrigins": "Tots els Orígens",
-      "totalExecutions": "{count} execucions en total",
+      "totalExecutions": "{count, plural, one {# execució} other {# execucions}} en total",
       "tableHeaders": {
         "status": "Estat",
         "origin": "Origen",
