@@ -10,7 +10,7 @@ flowchart LR
     Req --> Routing["next-intl routing<br/>src/i18n/routing.ts"]
     Routing --> Detect["detects locale (URL → cookie)"]
     Detect --> Fallback["fallback: defaultLocale = en"]
-    Fallback --> Load["loads messages/{locale}.json"]
+    Fallback --> Load["src/i18n/request.ts<br/>loads messages/{locale}.json + en.json as baseline"]
     Load --> Provider["NextIntlClientProvider"]
     Provider --> Hook["useTranslations() / getTranslations()"]
     Hook --> Render["t('key') → text"]
@@ -56,7 +56,7 @@ Keys nested by namespace:
 ```json
 {
   "common": { "jaot": "JAOT", "optimizationAsAService": "..." },
-  "admin.dashboard": { "title": "Admin Dashboard" }
+  "admin": { "dashboard": { "title": "Admin Dashboard" } }
 }
 ```
 
@@ -75,11 +75,14 @@ return <h1>{t("title")}</h1>;
 ## Conventions
 
 - **No inline strings** in code — everything goes through a JSON key.
-- **Validation:** `npm run check-i18n` verifies that all keys exist in all 5 locales.
+- **Validation:** `npm run check-i18n` (`scripts/check-i18n-keys.mjs`) verifies that every key used in the code exists in all 5 locales.
 - **Plurals:** `intl-messageformat` (transitive dependency of next-intl).
 - **LanguageSwitcher:** component in `src/components/i18n/LanguageSwitcher.tsx` does `router.replace` with the new locale.
 
 ## Debt
 
 - **Cache busting:** if the JSON files change, the bundle includes them at build time. Without a redeploy, changes do not show up.
-- **Fallback:** if a key is missing in `es.json` but not in `en.json`, rendering breaks; an automatic fallback to `en` would be better.
+
+## Missing keys
+
+A key missing in a locale does not break rendering: `getMessageFallback` in `src/i18n/request.ts` returns the English string, and `FallbackProvider` (`src/components/i18n/FallbackProvider.tsx`) picks up the marked text. A key missing in `en.json` too renders as `namespace.key`.

@@ -1,6 +1,6 @@
 # Use Case: Automation via Triggers — Schedule + Webhook
 
-> Automation flow: cron or inbound HTTP trigger → launches async solve → notifies the result.
+> Automation flow: cron or inbound HTTP trigger → launches an async solve of a pinned model version → notifies the result (in-app notification + outbound webhook).
 
 ## Diagram
 
@@ -8,109 +8,111 @@
 sequenceDiagram
     participant User as User
     participant Frontend as Frontend (/triggers)
-    participant API as POST /api/v2/triggers
+    participant API as API /api/v2/triggers
     participant DB as PostgreSQL
-    participant CeleryBeat as Celery Beat (scheduler)
-    participant RabbitMQ as Celery Queue
-    participant Worker as Celery Worker
+    participant CeleryBeat as Celery Beat (DatabaseScheduler)
+    participant RabbitMQ as Celery Queues
+    participant Worker as Solver worker
+    participant Default as Default worker
     participant WebhookOut as Outbound Webhook
-    participant Email as Email Service
-    
+
     note over User,API: --- SETUP TRIGGER ---
     User->>Frontend: "Create trigger for model version X"
-    Frontend->>API: POST /triggers {document_id, version_id, name, webhook_url, override_schema}
-    API->>DB: CREATE SolveTrigger(id='trig_...', document_id, version_id, webhook_url, trigger_secret=hash)
-    API->>DB: CREATE TriggerSchedule(trigger_id, cron_expression='0 9 * * MON', is_enabled=true)
-    DB-->>API: {trigger_id, trigger_secret_plaintext (only shown once)}
-    API->>Frontend: 201 {trigger_id, trigger_secret}
-    Frontend->>Frontend: Display instruction: "Keep secret safe for /fire endpoint"
-    
-    note over CeleryBeat,Worker: --- SCHEDULE FIRING (CRON) ---
-    CeleryBeat->>DB: SELECT * FROM trigger_schedules WHERE is_enabled AND cron_matches(now)
-    DB-->>CeleryBeat: [{trigger_id='trig_...', cron='0 9 * * MON'}]
-    CeleryBeat->>DB: SELECT * FROM solve_triggers WHERE id=trigger_id
-    DB-->>CeleryBeat: SolveTrigger + version_id pinned
-    
-    CeleryBeat->>RabbitMQ: apply_async(queue=resolve_queue(solver), task=solve_model_async, args={trigger_id, override_inputs})
-    RabbitMQ-->>CeleryBeat: task_id enqueued
-    
-    RabbitMQ->>Worker: Dequeue task
-    Worker->>DB: SELECT * FROM solve_triggers WHERE id=trigger_id
-    DB-->>Worker: SolveTrigger + version_id
-    Worker->>Worker: Load model_json from ModelVersion (pinned)
-    Worker->>Worker: Apply override_schema inputs (if applicable)
-    Worker->>Worker: validate_problem()
-    
-    Worker->>DB: CREATE ModelExecution(status='pending', trigger_id, ...)
-    Worker->>RabbitMQ: apply_async(queue=resolve_queue(solver_name), task=solve_)
-    
-    Worker->>Worker: Run solve (same pattern as manual solve)
-    Worker->>DB: UPDATE ModelExecution(status='completed', result_data, objective_value)
-    
-    Worker->>WebhookOut: POST {webhook_url} {trigger_secret signature, execution_id, result, objective_value}
-    WebhookOut-->>Worker: 200 (e.g. the webhook is an N8N flow or Zapier)
-    
-    alt Webhook fails (5xx)
-        Worker->>Worker: Retry 3x with exponential backoff
-        Worker->>Email: send_alert(trigger_owner, "Webhook failed after 3 retries")
+    Frontend->>API: POST /triggers/ {name, webhook_url, override_schema, model_project_id + model_project_version_id (or document_id + version_id)}
+    API->>DB: CREATE SolveTrigger(id='trg_...', pinned version, webhook_url, trigger_secret=SHA-256 hash)
+    API->>Frontend: 201 {trigger, trigger_secret (plaintext, shown once)}
+
+    opt Add a schedule
+        Frontend->>API: POST /triggers/{id}/schedule {cron_expression, timezone}
+        API->>DB: CREATE TriggerSchedule(id='tsch_...') + Beat PeriodicTask(cron_fire_task, args=[trigger_id])
+        API->>Frontend: 201 schedule (next_run_at)
     end
-    
-    Worker->>Email: send_execution_notification(trigger_owner, result_summary)
-    Email-->>User: "Trigger executed. Objective: 42.5"
-    
-    note over User,API: --- MANUAL FIRE (HTTP INBOUND) ---
-    
-    User->>API: POST /triggers/{trigger_id}/fire {Authorization: Bearer {trigger_secret}}
-    API->>API: verify_trigger_secret(trigger_id, header_secret)
-    alt Secret invalid
+
+    note over CeleryBeat,Default: --- SCHEDULE FIRING (CRON) ---
+    CeleryBeat->>RabbitMQ: cron_fire_task(trigger_id) on jaot_default at each tick
+    RabbitMQ->>Default: Dequeue cron_fire_task
+    Default->>DB: Load trigger + schedule, update next_run_at
+    alt disabled, owner deactivated, or the previous cron run is still pending/running
+        Default->>DB: skip (an overlap is recorded as TriggerRun 'skipped_overlap')
+    else
+        Default->>Default: fire_trigger(trigger, overrides=None)
+    end
+
+    note over User,API: --- HTTP FIRE (INBOUND) ---
+    User->>API: POST /triggers/{trigger_id}/fire {override_data} + Authorization: Bearer {trigger_secret}
+    API->>API: rate limit per address, then compare SHA-256(secret) with the stored hash
+    alt Secret missing or invalid
         API->>User: 401 "Unauthorized"
     end
-    
-    API->>DB: SELECT * FROM solve_triggers WHERE id=trigger_id
-    DB-->>API: SolveTrigger
-    API->>API: Apply request override_schema (mapping of user inputs → model inputs)
-    API->>RabbitMQ: apply_async(solve_model_async, args={trigger_id, user_inputs})
-    API->>DB: CREATE TriggerRun(trigger_id, status='pending')
-    API->>User: 202 {task_id, status='pending'}
-    
-    User->>User: Poll GET /triggers/{trigger_id}/runs/{run_id}
+    API->>API: rate limit per trigger (10/min, 500/day)
+    API->>API: fire_trigger(trigger, override_data)
+
+    note over API,WebhookOut: --- fire_trigger (cron, /fire and "Run now" share it) ---
+    API->>API: check_fire(): overrides against override_schema, solver name known
+    alt refused
+        API->>DB: CREATE TriggerRun(status='validation_failed')
+        API->>RabbitMQ: deliver_webhook_task (tells the owner)
+    else accepted
+        API->>DB: CREATE TriggerRun(id='trun_...', status='pending')
+        API->>RabbitMQ: trigger_solve_task → queue of the model's solver (after commit)
+        API->>User: 202 {run_id, status='pending'}
+    end
+
+    RabbitMQ->>Worker: Dequeue trigger_solve_task
+    Worker->>DB: TriggerRun status='running'
+    Worker->>Worker: Load the pinned version, apply overrides, instance caps + daily quota
+    Worker->>Worker: Solve (SolverService)
+    Worker->>DB: CREATE ModelExecution(origin='triggered', trigger_id) → completed / failed via execution_writer
+    Worker->>DB: UPDATE TriggerRun(status, execution_id, result_data, completed_at)
+    Worker->>DB: Notification to the trigger creator (execution completed / failed)
+    Worker->>RabbitMQ: deliver_webhook_task(webhook_url, payload, webhook_secret)
+
+    RabbitMQ->>Default: Dequeue deliver_webhook_task
+    Default->>WebhookOut: POST {webhook_url} + X-Jaot-Event, X-Jaot-Signature
+    alt Delivery fails
+        Default->>Default: Retry up to 3 times (30 s, 60 s, 120 s)
+        Default->>DB: After the last attempt: Notification "Webhook delivery failed"
+    end
+
     User->>API: GET /triggers/{trigger_id}/runs/{run_id}
-    API->>DB: SELECT * FROM trigger_runs WHERE id=run_id AND trigger_id=?
-    DB-->>API: {status='completed', execution_id}
-    API->>DB: SELECT * FROM model_executions WHERE id=execution_id
-    DB-->>API: {objective_value, result_data}
-    API->>User: 200 {status, result}
+    API->>DB: SELECT trigger_runs WHERE id=run_id AND trigger_id=? AND organization_id=?
+    API->>User: 200 {status, execution_id, result_data}
 ```
 
 ## Critical Points
 
 ### Schedule (Cron)
-1. **Celery Beat**: daemon that reads the `trigger_schedules` table every minute
-2. **Cron expression**: standard (0 9 * * MON = 9 AM Mondays)
-3. **Timezone**: always UTC (configurable via PSS)
-4. **Last run tracking**: `last_run_at` to prevent duplicates if Beat restarts
+1. **Celery Beat** keeps its schedule in the database (`sqlalchemy-celery-beat`). Creating a `TriggerSchedule` also creates a `PeriodicTask` row; `beat_task_id` links the two
+2. **Cron expression**: standard (0 9 * * MON = 9 AM Mondays), validated against a minimum interval
+3. **Timezone**: one per schedule (`timezone`, default `UTC`)
+4. **Overlap**: a tick is skipped while the previous cron run is still `pending` or `running`
+5. **Auto-disable**: `consecutive_failures` counts failed runs; the schedule is disabled after 5 in a row
 
-### Manual Fire (/fire)
+### HTTP Fire (/fire)
 1. **Public endpoint**: does not require API key auth (separate trigger secret)
-2. **Secret verification**: SHA-256 hash vs header `Authorization: Bearer {secret}`
-3. **Rate limiting**: `trigger_id` → max 10/min (configurable)
-4. **Override schema**: simplified input mapping (e.g. {qty: 100} → {num_items: 100})
+2. **Secret verification**: SHA-256 of `Authorization: Bearer {secret}` (or `trigger_secret` in the body) compared with the stored hash
+3. **Rate limiting**: 30/min per address before the lookup, then 10/min and 500/day per trigger
+4. **Override schema**: the caller's `override_data` is validated against the trigger's `override_schema` and merged into the pinned model
+5. **"Run now"** (`POST /triggers/{id}/run`) fires the same pipeline as the signed-in user, without the secret
 
 ### Webhook Outbound
-1. **Signing**: HMAC-SHA256(webhook_secret, payload) in the `X-Trigger-Signature` header
-2. **Retry**: 3x with backoff (1s, 2s, 4s)
-3. **Timeout**: 30s per attempt
-4. **Destination**: any URL (N8N, Zapier, custom endpoint)
+1. **Signing**: HMAC-SHA256(webhook_secret, payload) in the `X-Jaot-Signature` header (`sha256=...`), when the trigger has a `webhook_secret`
+2. **Retry**: up to 3 retries with backoff (30 s, 60 s, 120 s)
+3. **Timeout**: 10 s per attempt
+4. **Destination**: the trigger's `webhook_url` (n8n, Zapier, custom endpoint)
 
 ### Fair use
 - **Free**: trigger solves cost nothing (ADR-008) — same as manual solves
-- **Rate limiting**: the `daily_solves` limit still applies
+- **Limits**: the instance caps and the daily solve quota (`instance_max_daily_solves`) apply to triggered solves too
+- **Routing**: a triggered solve runs on its solver's queue with Celery time limits, like any other solve
 
 ## Relevant Files
 
-- `app/api/v2/triggers.py:POST /triggers/fire` — manual fire endpoint
+- `app/api/v2/triggers.py` — CRUD, `POST /triggers/{id}/fire`, `POST /triggers/{id}/run`, runs
+- `app/api/v2/schedules.py`, `app/services/schedule_service.py` — cron schedules and their Beat rows
 - `app/models/trigger.py:SolveTrigger, TriggerRun, TriggerSchedule`
-- `app/tasks/trigger_tasks.py` — Celery beat task definition
-- `app/services/trigger_service.py` — business logic (fire, validate, etc.)
-- `app/shared/core/celery_app.py` — Celery config + Beat schedule (`beat_schedule` dict)
-- `app/shared/core/prometheus_metrics.py` — trigger execution counters
+- `app/tasks/cron_tasks.py:cron_fire_task` — what Beat calls at each tick
+- `app/tasks/trigger_tasks.py:trigger_solve_task` — the triggered solve
+- `app/tasks/webhook_tasks.py`, `app/services/webhook_service.py` — outbound webhook delivery and signing
+- `app/services/trigger_service.py` — business logic (`check_fire`, `fire_trigger`, `solve_dispatch`)
+- `app/shared/core/celery_app.py` — Celery config; Beat uses the database scheduler

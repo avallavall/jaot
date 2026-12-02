@@ -3,15 +3,10 @@
 > Acquisition flow: user browses the marketplace, previews a model, and forks it into their own
 > studio as an editable, versioned `ModelProject`.
 
-> **Note (ADR-008, 2026-07-10):** the marketplace is **free and collaborative**. The former paid
-> purchase flow (Stripe checkout, commission split, seller payouts, credit ledger) was removed
-> entirely — adopting a model costs nothing, always.
-
-> **Note (P1.5 fusion, 2026-07-13):** the legacy "Activate model" flow (which created an
-> `OrganizationModel` join row) was collapsed by the ModelProject unification (ADR-006). There is
-> now exactly ONE acquisition path: **"Use in studio"**, which materializes the listing into a
-> first-class `ModelProject` owned by the adopting org. The marketplace itself is a *facet*:
-> `ModelProjectListing` is a 1:1 companion row on the author's `ModelProject`.
+> The marketplace is **free and collaborative** (ADR-008): adopting a model costs nothing.
+> There is exactly ONE acquisition path (ADR-006): **"Use in studio"**, which materializes the
+> listing into a first-class `ModelProject` owned by the adopting org. The marketplace itself is
+> a *facet*: `ModelProjectListing` is a 1:1 companion row on the author's `ModelProject`.
 
 ## Diagram
 
@@ -25,7 +20,8 @@ sequenceDiagram
     User->>Frontend: Search models by category
     Frontend->>API: GET /models/catalog?category=logistics
     API->>DB: SELECT FROM model_project_listings WHERE category='logistics' AND status='published' AND is_public
-    DB-->>API: [{id, name, avg_rating, view_count}, ...]
+    DB-->>API: [{id, name, category, avg_rating}, ...]
+    API->>DB: INSERT ModelViewEvent(event_type='impression') per listing shown
     API->>Frontend: 200 [listings]
 
     Frontend->>Frontend: Display cards (name, category, reviews, rating, author)
@@ -45,6 +41,10 @@ sequenceDiagram
     end
     API->>DB: CREATE ModelProject(org_id=adopter, source_type='marketplace', source_ref=listing_id) + auto v1 commit
     Note over DB: The fork row IS the adoption — nothing is counted up on the listing
+    API->>DB: AuditLog(MODEL_EDIT) + AnalyticsEvent(marketplace.activate)
+    opt the author is another organization
+        API->>DB: Notification "Model adopted" for the author's users
+    end
     API->>Frontend: 201 {project_id}
     Frontend->>Frontend: Redirect to /studio/{project_id}/build
 

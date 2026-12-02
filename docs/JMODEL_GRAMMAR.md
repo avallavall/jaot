@@ -1,14 +1,10 @@
 # JModel — Frozen Grammar (P5 gate, 2026-07-01)
 
-> **Canonical home:** `docs/JMODEL_GRAMMAR.md` (moved into the repo 2026-07-21 from a
-> local untracked path so every clone carries the spec; content unchanged). This is the
-> normative grammar `app/domains/dsl/` implements — extend it via dated addenda like
-> §6–§10, never by rewriting frozen sections.
->
-> **Status: FROZEN for the gate.** This is the written grammar the P5 STOP-gate requires
-> ("a frozen written grammar + a ≤2-week parser spike that round-trips 3 real models, else STOP").
-> The spike (`scratchpad/jmodel_spike/`) implements exactly this subset. If the gate PASSES, this
-> grammar graduates to `app/domains/dsl/`; if it STOPs, this file records why.
+> **Status: implemented.** This is the normative grammar that `app/domains/dsl/compiler.py`
+> implements. §1–§5 are the grammar as frozen for the 2026-07-01 gate ("a frozen written
+> grammar + a ≤2-week parser spike that round-trips 3 real models, else STOP") and are kept
+> as written, so "the spike" in them means that gate prototype. Everything added since is an
+> addendum (§6–§11). Extend it the same way, never by rewriting frozen sections.
 >
 > ### ✅ GATE RESULT: **PASS** (2026-07-01, spike built in hours, well under the ≤2-week budget)
 > All four acceptance criteria met on all 3 real models (`assignment`, `knapsack`, `edge_select`):
@@ -21,8 +17,8 @@
 >    docstrings/blanks/dataclasses (~460 code) — in the spirit of the "~500 LOC" target.
 > `edge_select` exercises **set-filters** (`i != j` in both a `sum{}` and a constraint family) +
 > same-set double indexing (the TSP/routing precursor, directly on-thesis for the owner's MDPDP).
-> Evidence: `scratchpad/jmodel_spike/` (`jmodel.py`, `models/*.jmodel`, `verify.py`), run in the
-> `jaot-api` image. **⇒ P5 is GREEN to build** (graduate the spike → `app/domains/dsl/`).
+> The spike was a prototype kept outside the repository; the compiler in `app/domains/dsl/`
+> replaced it.
 
 ## 1. Design contract
 
@@ -131,11 +127,13 @@ If any of 1–4 fails and cannot be fixed within the spike budget → **STOP** (
 
 ## 5. Explicitly OUT of the spike (deferred to full P5 if the gate passes)
 - Multi-dim set literals as tuples (`set ARCS := {(A,1),(B,2)}`) — **SHIPPED, see §6**,
-  set operators (`union`, `cross`),
-  ranges (`1..10`) — **SHIPPED, see §7**, conditional params, `if/then` in expressions, ZIMPL
-  import, nonlinear terms,
+  set operators (`union`, `cross`) — **SHIPPED, see §9**,
+  ranges (`1..10`) — **SHIPPED, see §7**, conditional params, `if/then` in expressions —
+  **SHIPPED, see §10**, ZIMPL import, nonlinear terms — **quadratic SHIPPED, see §8**,
   the Monaco/editor lens + i18n, and round-trip *back* to JModel from
-  flat (lowering is one-way for the gate).
+  flat (lowering is one-way for the gate) — **SHIPPED** outside the compiler, as
+  `app/services/jmodel_deground.py` (`POST /api/v2/dsl/deground`), which offers a draft
+  only when it recompiles to the same problem.
 
 ## 6. ADDENDUM (2026-07-03, S6 / DSL-expressivity #3) — Tuple sets
 
@@ -269,3 +267,22 @@ Semantics:
 - Comparison semantics are exactly the filter rules: numeric-first equality
   (`"1" == "1.0"`), ordering requires numeric terms.
 - `if`, `then`, `else` join the reserved words.
+
+## 11. ADDENDUM (written 2026-12-02 for features already in the compiler) — Declaration-only symbols, datasets, the budget setting
+
+```
+param_decl   := "param" IDENT [ "{" index_sets "}" ] [ ":=" param_body ] ";"
+```
+
+Semantics:
+- `set I;` and `param w{I};`, with no `:=` body, DECLARE a symbol whose values must
+  come from a dataset (`JModelData`, a `{"sets": ..., "params": ...}` bundle passed
+  to `compile_jmodel`). §6 already made the set body optional; this does the same
+  for params.
+- A dataset may also override an inline `:=` body. It always replaces the WHOLE
+  symbol, never single keys.
+- A dataset key the model does not declare is an error, and so is a declared set
+  or param that ends up with no values; the error names the symbol.
+- `MAX_GROUNDED_ELEMENTS` (§6) is now only the default of the platform setting
+  `dsl_max_grounded_elements`. An operator can raise it, and `0` disables the
+  budget.

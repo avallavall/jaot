@@ -29,7 +29,7 @@ The defaults in `.env.example` work out of the box with Docker. No changes neede
 docker compose up -d
 ```
 
-This starts: PostgreSQL, RabbitMQ, Redis, Qdrant (vector search for the RAG assistant), the API server (port 8001), the Celery worker + beat, and the Next.js frontend (port 3000).
+This starts: PostgreSQL, RabbitMQ, Redis, Qdrant (vector search for the RAG assistant), the API server (port 8001), two Celery workers (the general one and the solver-comparison one), Celery beat, and the Next.js frontend (port 3000).
 
 Check that everything is up:
 
@@ -92,12 +92,12 @@ Expected response (abbreviated):
 {
   "status": "optimal",
   "execution_id": "exe_...",
-  "objective_value": 31.666,
+  "objective_value": 31.333,
   "variables": [
-    {"name": "x", "value": 2.666, "type": "continuous"},
-    {"name": "y", "value": 4.666, "type": "continuous"}
+    {"name": "x", "value": 2.667, "type": "continuous"},
+    {"name": "y", "value": 4.667, "type": "continuous"}
   ],
-  "solution": {"x": 2.666, "y": 4.666},
+  "solution": {"x": 2.667, "y": 4.667},
   "solve_time_seconds": 0.003
 }
 ```
@@ -128,12 +128,12 @@ CELERY_BROKER_URL=amqp://jaot:jaot@localhost:5672//
 REDIS_URL=redis://localhost:6379/0
 ```
 
-Adjust credentials to match your local PostgreSQL / RabbitMQ / Redis instances. Redis can be left empty for an in-memory fallback in development.
+Adjust credentials to match your local PostgreSQL / RabbitMQ / Redis instances. `REDIS_URL` can be left empty for an in-memory fallback in development.
 
 ### 2. Start infrastructure services
 
 ```bash
-docker compose up -d postgres rabbitmq
+docker compose up -d postgres rabbitmq redis
 ```
 
 Or use existing local instances if you have them.
@@ -176,14 +176,18 @@ python run.py
 # Server starts on http://localhost:8001
 ```
 
-### 7. Start the Celery worker (optional — needed for async execution)
+### 7. Start the Celery worker
 
-Open a second terminal:
+Every solve runs on a worker, including `POST /api/v2/solve`, which queues the
+solve and waits for the result. Each solver has its own queue, and a worker started
+without `-Q` consumes only `jaot_default`. Open a second terminal:
 
 ```bash
 source venv/bin/activate
-celery -A app.shared.core.celery_app worker --loglevel=info
+celery -A app.shared.core.celery_app worker --loglevel=info -Q jaot_default,solve_scip,solve_highs,solve_cbc,solve_glpk,solve_jaos
 ```
+
+Solver comparisons use one more queue, `solve_compare`.
 
 ### 8. Start the frontend (optional)
 
@@ -202,7 +206,7 @@ Same `curl` command as in Path A, step 5.
 
 ## What's next
 
-- Browse the API docs at `http://localhost:8001/docs` (Swagger UI) for all available endpoints
+- Browse the API docs at `http://localhost:8001/docs` (Swagger UI) for all available endpoints. They are served when `DEBUG=True`, the default in `.env.example`
 - Open the [Model Studio](http://localhost:3000/en/studio) and create your first versioned model
   (canvas, AI assistant, JSON editor, file import, or a pre-built template from the
   [template gallery](http://localhost:3000/en/studio/templates))
@@ -219,14 +223,14 @@ The **default worker image does NOT include** the Hexaly SDK. To enable Hexaly s
 
 1. **Obtain a `.lic` file** from Hexaly support (one file per deployment instance).
 2. **Place it on the deploy host** at `/etc/jaot/hexaly.lic` (root:root, permissions 0600) and confirm the bind-mount in `deploy/docker-compose.prod.yml` under `celery_worker_hexaly`.
-3. **Ensure the production deploy includes `celery_worker_hexaly`** in `deploy/docker-compose.prod.yml`. The service uses the `jaot-worker-hexaly` image built by the `build-worker-hexaly` CI step.
-4. **Restart the Hexaly worker** (`docker compose ... up -d --no-deps celery_worker_hexaly`) and confirm the startup log shows `Platform Hexaly license loaded`.
+3. **Build the `jaot-worker-hexaly` image** from `deploy/docker/Dockerfile.worker.hexaly` and make it available on the deploy host. No workflow builds it.
+4. **Start the Hexaly worker.** The service sits behind the `hexaly` compose profile: `docker compose --profile hexaly -f deploy/docker-compose.prod.yml --env-file .env.production up -d celery_worker_hexaly`. Confirm the startup log shows `Platform Hexaly license loaded`.
 5. **Verify** that `GET /api/v2/solvers/available` lists `hexaly` (the endpoint reports the SDK-import gate — not license state).
 6. **Solve:** pass `solver_name="hexaly"` (or leave `solver_name="auto"` and let the auto-router pick Hexaly for quadratic problems).
 
 The Hexaly integration path is code-complete and follows Hexaly's documented Python API and platform-license model, but has not yet been validated end-to-end with a real license; the first activation should run the steps in `deploy/RUNBOOK-hexaly-verification.md`.
 
-**Without Hexaly:** the `celery_worker_hexaly` service is optional — deployments without a Hexaly license can scale it to zero without affecting the rest of the stack.
+**Without Hexaly:** nothing to do. The `celery_worker_hexaly` service starts only with the `hexaly` profile, and the rest of the stack does not depend on it.
 
 Disaster recovery + license rotation: `deploy/DISASTER-RECOVERY.md` §6.
 
@@ -300,7 +304,7 @@ See [Deployment Guide](../operations/DEPLOYMENT.md) and [Disaster Recovery](../.
 | `python scripts/export_openapi.py` then `cd frontend && npm run generate-types` | Regenerate the frontend's API types from the backend schema. Run this when the `types-frontend` CI job fails; it needs no running server and no database |
 | `alembic -c infra/alembic.ini upgrade head` | Apply DB migrations |
 | `alembic -c infra/alembic.ini revision --autogenerate -m "desc"` | Create a new migration from model changes |
-| `celery -A app.shared.core.celery_app worker --loglevel=info` | Start a Celery worker (requires RabbitMQ) |
+| `celery -A app.shared.core.celery_app worker --loglevel=info -Q jaot_default,solve_scip,solve_highs,solve_cbc,solve_glpk,solve_jaos` | Start a Celery worker for the general queue and the solver queues (requires RabbitMQ) |
 | `python -m app.shared.db.seed_admin` | Create/promote an admin user (`ADMIN_EMAIL`/`ADMIN_PASSWORD` env) |
 | `python scripts/ensure_admin_api_key.py` | Mint an admin API key (creates the admin if missing); prints the key |
 | `python scripts/seed_dev.py` | Seed development fixtures |
@@ -314,7 +318,7 @@ See [Deployment Guide](../operations/DEPLOYMENT.md) and [Disaster Recovery](../.
 
 <!-- AUTO-GENERATED: from .env.example — do not edit by hand. Regenerate via /update-docs. -->
 
-Only **infrastructure** variables live in `.env`. Business configuration (plans, LLM, SMTP, feature flags, rate limits) is stored in the `platform_settings` DB table and edited via the admin panel.
+Only **infrastructure** variables live in `.env`. Business configuration (LLM, SMTP, limits and quotas, feature flags, rate limits) is stored in the `platform_settings` DB table and edited via the admin panel.
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
@@ -336,7 +340,8 @@ Only **infrastructure** variables live in `.env`. Business configuration (plans,
 | `PORT` | no | `8001` | Listen port for the API |
 | `WORKERS` | no | `1` | Uvicorn worker count (prod: set > 1) |
 | `RELOAD` | no | `True` | Enable hot reload on file change |
-| `FRONTEND_URL` | **yes** | `http://localhost:3000` | Used for CORS, email links, OAuth callbacks |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` / `SEED_ADMIN_NAME` | no | `admin@example.com` / `change-me-please` / `Admin` | First-run admin, created when the `users` table is empty. The password needs at least 12 characters — change it |
+| `FRONTEND_URL` | **yes** | `http://localhost:3000` | Used for CORS, the WebSocket origin check and the links in emails |
 | `ALLOWED_ORIGINS` | no | `["http://localhost:3000"]` | JSON-array whitelist for CORS (explicit, never wildcard) |
 | `QDRANT_URL` | no | `http://localhost:6333` | Vector DB for RAG. Leave empty to disable RAG |
 | `QDRANT_API_KEY` | no | *(empty)* | Qdrant auth if the deployment uses it |

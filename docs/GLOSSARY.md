@@ -25,7 +25,7 @@ without grepping.
 | Matrix | *(none — derived)* | *(rows share `batch_id`)* | `app/api/v2/solver_comparison_batch.py` |
 | JModel source | *(a string on the project)* | `draft_dsl_source` | compiler in `app/domains/dsl/` |
 | Template | *(YAML, not a table)* | — | `app/data/templates/*.yaml` (102 in 34 files) |
-| Generator | `BaseGenerator` subclasses | — | `app/domains/solver/services/generators/` (33 registered) |
+| Generator | `BaseGenerator` subclasses | — | `app/domains/solver/services/generators/` (32, plus a generic passthrough) |
 | Solver adapter | `SolverAdapter` (Protocol) | — | `app/domains/solver/adapters/` |
 
 ## The distinctions that cost time
@@ -34,12 +34,11 @@ without grepping.
   solver-agnostic maths; a `ModelProject` is the versioned workspace that
   produces one. A project stores its problem as JSON on the draft. A solver
   comparison stores one *snapshot* on the comparison itself, and every column
-  reads that same snapshot — the columns used to keep a copy each, which held
-  the same 3.8 MB once per solver.
+  reads that same snapshot.
 
 - **A template is not a generator.** A template is a YAML entry with an input
   schema, and it declares a `generator_type`. The generator is the class that
-  turns input into an `OptimizationProblem`. 102 templates, 33 generators —
+  turns input into an `OptimizationProblem`. 102 templates, 32 generators —
   several templates share one, because the same maths appears under different
   words.
 
@@ -51,7 +50,7 @@ without grepping.
   tied by `batch_id`, and its status is *derived* from them. A stored parent
   would have to be kept up to date from Celery tasks in another process.
 
-- **"Compare" means two different things.** `/solve/executions/compare` diffs two
+- **"Compare" means two different things.** `/solve/analytics/compare` diffs two
   **solutions**. `/solvers/compare` compares **solvers** on one problem. Neither
   is a rename of the other.
 

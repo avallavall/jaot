@@ -14,28 +14,28 @@ classDiagram
         +solve(problem) OptimizationResult
     }
     class SCIPAdapter
-    class HighsAdapter
+    class HiGHSAdapter
     SolverAdapter <|.. SCIPAdapter
-    SolverAdapter <|.. HighsAdapter
+    SolverAdapter <|.. HiGHSAdapter
 ```
 
 **Location:** `app/domains/solver/adapters/base.py`.
-**Decision:** Protocol over ABC (ADR-001). Third parties don't need to inherit; mypy catches violations statically.
+**Decision:** Protocol over ABC (ADR-002). Third parties don't need to inherit; mypy catches violations statically. Six adapters implement it today — the full diagram is in [03-domain-solver-uml.md](03-domain-solver-uml.md).
 
 ---
 
 ## 2. Dependency Injection in FastAPI
 
-> Auth, DB, rate limiter, and business flags centralized in a single layer.
+> Auth, DB session, organization, workspace role and business flags centralized in a single layer.
 
 ```mermaid
 flowchart TB
-    Endpoint["POST /solve"]
+    Endpoint["Route handler"]
 
     subgraph FastAPIDI["FastAPI Depends()"]
         CurrentUser["Depends(get_current_user)"]
         DBSession["Depends(get_db)"]
-        RateLimiter["Depends(check_rate_limit)"]
+        CurrentOrg["Depends(get_current_organization)"]
         MaintenanceGate["Depends(solve_maintenance_gate)"]
     end
 
@@ -45,19 +45,20 @@ flowchart TB
 
     Endpoint --> CurrentUser
     Endpoint --> DBSession
-    Endpoint --> RateLimiter
+    Endpoint --> CurrentOrg
     Endpoint --> MaintenanceGate
     Endpoint --> WorkspaceRole
 
-    CurrentUser -->|extracts JWT, validates org| User["User"]
+    CurrentUser -->|reads request.state.user, set by the auth middleware| User["User"]
     DBSession -->|SessionLocal()| Session["Session"]
-    RateLimiter -->|sliding window| RLCheck["allowed, metadata"]
+    CurrentOrg -->|loads the organization of that user| Org["Organization"]
     MaintenanceGate -->|PSS.get_bool| Flag["SOLVE_MAINTENANCE_MODE"]
     WorkspaceRole -->|DB lookup + owner bypass| Member["WorkspaceMember"]
 ```
 
 **Location:** `app/api/deps.py`, `app/api/v2/deps/solve_maintenance_gate.py`.
-**Pattern:** `Annotated[Type, Depends(fn)]` for static typing + automatic FastAPI resolution.
+**Pattern:** `Annotated[Type, Depends(fn)]` for static typing + automatic FastAPI resolution. The aliases are `DBSession`, `CurrentUser`, `CurrentOrg`, `AdminUser` and the `Require*` workspace roles.
+**Not a dependency:** the rate limit. A route calls `enforce_org_rate_limit(db, org)` in its body — see [01-layers.md](01-layers.md).
 
 ---
 
@@ -69,14 +70,14 @@ flowchart TB
 flowchart LR
     subgraph Infra["Infra Tier (app/config.py)"]
         Env[".env vars<br/>DATABASE_URL, REDIS_URL, JWT_SECRET"]
-        Config["Settings dataclass"]
+        Config["Settings<br/>(pydantic BaseSettings)"]
         Env -->|parses| Config
     end
 
     subgraph Business["Business Tier (platform_settings DB)"]
-        Registry["SettingsRegistry<br/>(settings_registry.py)"]
+        Registry["SETTINGS_REGISTRY<br/>(settings_registry.py)"]
         PlatformSetting["PlatformSetting ORM"]
-        PSS["PlatformSettingsService<br/>(reads + caches)"]
+        PSS["PlatformSettingsService<br/>(reads + writes)"]
         Registry -->|defaults| PSS
         PSS -->|query/set| PlatformSetting
     end
@@ -87,7 +88,7 @@ flowchart LR
 ```
 
 **Location:** `app/config.py` (infra) + `app/services/settings_registry.py` + `app/services/platform_settings_service.py` (business).
-**Rule (CLAUDE.md):** never add plan/pricing/feature bools to `app/config.py`. All business config → `platform_settings` table.
+**Rule:** never add plan/pricing/feature bools to `app/config.py`. All business config → `platform_settings` table.
 
 ---
 
@@ -109,7 +110,7 @@ flowchart LR
     Resolve -->|scip → solve_scip| ApplyAsync
     ApplyAsync -->|publish| RabbitMQ
     RabbitMQ -->|route| Worker
-    Worker -->|startup| AssertQueue
+    Worker -->|first statement of the task| AssertQueue
     AssertQueue -->|mismatch| Mismatch
 ```
 
@@ -118,23 +119,9 @@ flowchart LR
 
 ---
 
-## 5. Shim Architecture (Resolved — historical)
+## 5. Shim Architecture (removed)
 
-> Module alias for backward compatibility. The "old" module re-exports from the canonical one.
-
-```mermaid
-flowchart LR
-    Caller1["Legacy caller"]
-    Caller2["New caller"]
-    Shim["app.core.rate_limiter<br/>(shim — removed)"]
-    Real["app.shared.core.rate_limiter<br/>(real logic)"]
-
-    Caller1 -->|import| Shim
-    Caller2 -->|import| Real
-    Shim -->|re-export| Real
-```
-
-**Status:** `app/core/` has been removed. All callers now import directly from `app/shared/core/`. This pattern is documented for historical context; D-01 in [TECH_DEBT.md](../TECH_DEBT.md) tracks it as resolved.
+The `app/core/` re-export shims are gone: every caller imports from `app/shared/core/` (D-01 in [TECH_DEBT.md](../TECH_DEBT.md)). The number is kept so that §6 onward keep theirs; code comments cite them.
 
 ---
 
@@ -295,7 +282,6 @@ Four places cached a probe behind a TTL and a lock, each written from scratch. T
 | FastAPI DI | `app/api/deps.py` | Centralized auth + DB + validation |
 | Two-Tier Config | `app/config.py` + `settings_registry.py` | Immutable infra + mutable business config |
 | Celery Queue Routing | `queue_routing.py` + `solve_tasks.py` | Dynamic queue per solver |
-| Shim Architecture | *(removed — `app/core/` gone)* | Backward compat during refactor (resolved) |
 | Coded refusal | `app/shared/core/http_errors.py` + `errors.codes` messages | English on the wire, the reader's language on screen |
 | Workspace wall | `app/api/deps.py` (`enforce_workspace_of`, `enforce_execution_workspace`) | The row's own workspace decides, never the query string |
 | Queue after commit | `app/shared/db/after_commit.py` | The job is published by the commit that justifies it |

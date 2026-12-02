@@ -70,7 +70,8 @@ tests, or disable auth to make a suite pass.
 
 - Happy path + error/edge cases are both required.
 - Auth surfaces: test 401, 403, expired tokens, missing headers.
-- Financial code: test concurrency, idempotency, invalid amounts.
+- Concurrency-sensitive flows (solve idempotency, the execution reaper): test
+  races and idempotency.
 - Anything with locking needs a concurrent-access test.
 - `# CONTRACT-TEST:` annotations mark invariant-encoding tests that must not
   be deleted in consolidation passes.
@@ -96,8 +97,9 @@ backend schema. Never hand-edit generated files.
    locally. CI pins ruff to the version in `.pre-commit-config.yaml`, so install
    that one to get the same result.
 3. Describe **what** changed and **why** — link the issue if one exists.
-4. CI (GitHub Actions) must be green: backend lint + tests vs real PostgreSQL,
-   frontend lint + unit tests.
+4. CI (GitHub Actions) must be green: backend lint, import contracts, security
+   scans and tests against real PostgreSQL; frontend lint, unit tests and the
+   generated-types check.
 
 ## Reporting bugs / requesting features
 

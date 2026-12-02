@@ -1,6 +1,8 @@
 # Architectural Decision Records — Index
 
 > Quick links to documented architecture decisions. Most live as "phase decisions" (D-xx) inside each CONTEXT.md; top-level ADRs are captured here when they span multiple phases.
+>
+> The phase `*-CONTEXT.md` files are planning notes under `.planning/`, which is git-ignored, so they are not in this repository. ADR-001 to ADR-005 have no file of their own here; ADR-006 onward do. Phase decision numbers restart in every phase and are unrelated to the `D-nn` entries of [`TECH_DEBT.md`](../TECH_DEBT.md).
 
 ## Global ADRs
 
@@ -12,8 +14,9 @@
 | **ADR-004** | Dynamic queue routing in the producer (no static `task_routes`) | 2026-04-17 | Phase 06 decisions D-01..D-03 |
 | **ADR-005** | Maintenance mode migration via DB flag (no header, no env var) | 2026-04-17 | Phase 06 decisions D-19..D-22 |
 | **ADR-006** | `ModelProject`: a single first-class model entity (full fusion of builder docs + marketplace models) | 2026-06-28 | [`ADR-006-model-project-unification.md`](ADR-006-model-project-unification.md) |
-| **ADR-007** | Async-only executions: one pipeline, one `ModelExecution` writer, one credit model, `?wait=true` for answer-only callers | 2026-07-04 | [`ADR-007-async-only-executions.md`](ADR-007-async-only-executions.md) |
+| **ADR-007** | Async-only executions: one pipeline, one `ModelExecution` writer, one credit model (credits were removed six days later by ADR-008), `?wait=true` for answer-only callers | 2026-07-04 | [`ADR-007-async-only-executions.md`](ADR-007-async-only-executions.md) |
 | **ADR-008** | Remove monetization and the credit system entirely (rate limits + LLM EUR budget remain as the protection model) | 2026-07-10 | [`ADR-008-remove-monetization-and-credits.md`](ADR-008-remove-monetization-and-credits.md) |
+| **ADR-009** | Endpoints that use the synchronous session are declared `def`, not `async def` | 2026-07-26 | [`ADR-009-sync-endpoints-with-a-sync-session.md`](ADR-009-sync-endpoints-with-a-sync-session.md) |
 | **ADR-010** | Remove the onboarding email sequence (no newsletter existed; transactional and opt-in notification emails remain) | 2026-11-29 | [`ADR-010-remove-the-onboarding-email-sequence.md`](ADR-010-remove-the-onboarding-email-sequence.md) |
 
 ## Decisions by phase
@@ -30,6 +33,8 @@ Each phase captures its decisions as `D-01`, `D-02`, ... in its `*-CONTEXT.md`. 
 | **06** | **Celery + Docker multi-solver** | **29 decisions D-01..D-29** (routing, resources, rollout, observability) | `06-CONTEXT.md` |
 
 ## Highlighted Phase 6 decisions
+
+These are the decisions as taken on 2026-04-17, kept as a record. Since then the worker limits (D-12 to D-14) were raised, and queues for CBC, GLPK, JAOS, Hexaly and solver comparisons were added. Today's queues and limits are in `deploy/docker-compose.prod.yml` and [`05-celery-queue-workers.md`](../05-infrastructure/05-celery-queue-workers.md).
 
 | D | Decision |
 |---|----------|

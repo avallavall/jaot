@@ -24,15 +24,14 @@ flowchart TB
     subgraph JAOT["JAOT (this project)"]
         WebApp["Next.js web app<br/>jaot.io"]
         API["FastAPI API"]
-        Workers["Celery workers<br/>(SCIP / HiGHS)"]
+        Workers["Celery workers<br/>(one per solver queue)"]
         DB["PostgreSQL"]
         Qdrant["Qdrant (RAG)"]
     end
 
     subgraph External["External services"]
         Anthropic["Anthropic Claude<br/>(LLM assistant)"]
-        Resend["Resend<br/>(transactional email)"]
-        GHCR["ghcr.io<br/>(image registry)"]
+        Mail["SMTP provider<br/>(transactional email)"]
         Server["Production host"]
         GitHub["GitHub<br/>(feedback issues<br/>avallavall/jaot)"]
     end
@@ -49,13 +48,12 @@ flowchart TB
     API --> Qdrant
 
     API -.formulation assistant.-> Anthropic
-    API -.transactional email.-> Resend
+    API -.transactional email.-> Mail
     API -.webhook outbound.-> Operator
 
     Workers --> DB
-    Workers --> Anthropic
+    Workers -.notification email.-> Mail
 
-    JAOT -.images + deploy.-> GHCR
     JAOT -.hosted on.-> Server
     Creator -.report bugs / feedback.-> GitHub
 ```
@@ -65,25 +63,23 @@ flowchart TB
 | Service | Use | Envelope |
 |----------|-----|----------|
 | Anthropic Claude | formulation assistant (LLM + RAG) | HTTPS streaming API |
-| Resend | transactional email (signup, reset, notifications) | HTTP API |
-| GHCR (GitHub Container Registry) | push/pull of Docker images from the CI pipeline | HTTP auth token |
-| Production host | server hosting | SSH + Caddy TLS |
+| SMTP provider (`smtp.resend.com` by default) | transactional email (address verification, password reset, invites, notifications) | SMTP |
+| Production host | a self-hosted server; images are built on it by the deploy workflow | Cloudflare tunnel in front of Caddy |
 | GitHub Issues (`avallavall/jaot`) | public feedback / bug report channel | public repo |
 
 ## Inbound flows
 
-1. **HTTP/HTTPS traffic** — `jaot.io` → Caddy → Frontend / API.
+1. **HTTP/HTTPS traffic** — `jaot.io` → Cloudflare tunnel → Caddy → Frontend / API.
 2. **Inbound webhooks** — configurable triggers (`POST /api/v2/triggers/{id}/fire`) with `trigger_secret`.
-3. **Deploy** — push to `main` → GitHub Actions self-hosted runner rebuilds the stack.
+3. **Deploy** — push to `main` → CI green → the GitHub Actions self-hosted runner builds the images, backs up, migrates and restarts the stack.
 
 ## Outbound flows
 
-1. **Email** — Resend (signup, reset, solve completed, notifications).
+1. **Email** — over SMTP (address verification, password reset, invites, email-change confirmation, notifications).
 2. **LLM calls** — Anthropic API for the formulation assistant (SSE streaming to the frontend).
 3. **Outbound webhooks** — post-trigger or post-execution, configurable payload delivery.
 
 ## Scope
 
-- **Active focus:** multi-solver (Phase 6 complete in code).
 - **Deploy target:** a single self-hosted Linux server. There is no AWS/GCP plan.
 - **Current scale:** early-stage, a single server. Per-solver Celery workers allow scaling components independently if needed.

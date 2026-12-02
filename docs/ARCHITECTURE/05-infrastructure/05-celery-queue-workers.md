@@ -36,7 +36,7 @@ graph LR
 
     Guard["_assert_queue_match()<br/>runtime guard"]
 
-    DB["PostgreSQL<br/>task results + execution state"]
+    DB["PostgreSQL (execution state)<br/>Redis (task results)"]
     Mismatch["SolverQueueMismatchError"]
 
     API -->|apply_async queue=solve_*| Router
@@ -179,5 +179,5 @@ can use. Connection pooling in front of Postgres was considered and rejected:
 
 - **Defense in depth:** routing-level (`-Q`) + runtime guard (`SOLVER_QUEUE` env). Two independent layers.
 - **Acks late:** `task_acks_late=True` + `task_reject_on_worker_lost=True` → zero loss on crashes; hung tasks are redelivered.
-- **Monitoring:** `celery_queue_length{queue=~"solve_.*"}` feeds the `solver-workers.json` dashboard and the `SolverQueueBacklogWarn/Critical` alerts.
+- **Monitoring:** `celery_queue_length{queue_name=~"solve_.*"}` drives the `SolverQueueBacklogWarn/Critical` alerts; the `solver-workers.json` dashboard charts the same queues.
 - **Local dev** runs one monolithic worker consuming `jaot_default,solve_scip,solve_highs,solve_cbc,solve_glpk,solve_jaos`, plus a separate comparison worker that mirrors prod. `tests/integration/test_queue_routing_coherence.py` parses every compose file and fails CI when the producer and the `-Q` flags drift apart.

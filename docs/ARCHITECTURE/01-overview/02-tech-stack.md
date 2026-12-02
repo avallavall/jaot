@@ -22,7 +22,7 @@
 | | Redis | 7 | rate limiting + result backend + pub/sub |
 | | RabbitMQ | 3 | Celery broker |
 | | Qdrant | — | vector DB (RAG, 290 docs indexed) |
-| | Caddy | — | reverse proxy + TLS |
+| | Caddy | 2 | reverse proxy. In production TLS ends at the Cloudflare edge and Caddy serves plain HTTP behind the tunnel |
 | **Frontend** | Next.js | 16 | framework (App Router) |
 | | React | 19 | UI |
 | | TypeScript | 5.9 | typing |
@@ -35,11 +35,10 @@
 | | recharts | — | charts |
 | | lucide-react | — | icons |
 | **AI** | Anthropic Claude | — | formulation assistant |
-| **Email** | Resend | — | transactional |
+| **Email** | SMTP | — | transactional (`smtp.resend.com` is the default host) |
 | **Deploy** | Docker + Docker Compose | — | container orchestration |
-| | GitHub Actions | self-hosted runner | CI + deploy |
-| | GitHub Container Registry | — | image registry |
-| | Linux server | — | production host |
+| | GitHub Actions | — | CI on GitHub's runners, deploy on a self-hosted runner |
+| | Linux server | — | production host; the deploy builds the images on it |
 | **Monitoring** | Prometheus | — | TSDB |
 | | Grafana | 12.4 | dashboards |
 | | Alertmanager | — | alert routing |
@@ -63,7 +62,7 @@ flowchart TB
     end
 
     subgraph Edge["Edge"]
-        Caddy["Caddy (TLS)"]
+        Caddy["Cloudflare tunnel + Caddy"]
     end
 
     subgraph Frontend["Frontend"]
@@ -96,12 +95,13 @@ flowchart TB
     FastAPI --> RMQ
     FastAPI --> Qdrant
     FastAPI --> Claude
+    FastAPI --> Embeddings
     RMQ --> Celery
     Celery --> PG
-    Celery --> Embeddings
+    Celery --> Redis
 ```
 
-## Key rules (from `CLAUDE.md`)
+## Key rules
 
 - **IDs:** always prefixed (`generate_id("org_")`), never raw UUIDs.
 - **Datetime:** `utcnow()` from `app.shared.utils.datetime_helpers`, never `datetime.now()`.

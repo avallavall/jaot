@@ -13,13 +13,13 @@ Everything else still lives in flat `app/services/` and migrates here phase by p
 
 ## Extraction pattern (from the Solver migration)
 
-Each extracted domain follows the same shape:
+A domain that owns HTTP routes and tasks takes this shape (`solver/` does; `dsl/` is a
+pure compiler and is two modules, `compiler.py` and `dat_parser.py`):
 
 ```
 app/domains/<name>/
 ├── __init__.py        # Public surface of the domain
 ├── adapters/          # External integrations (solvers, APIs, third-parties)
-├── models/            # SQLAlchemy ORM models owned by this domain
 ├── routes/            # FastAPI routers — imported by app/api/v2/router.py
 ├── schemas/           # Pydantic v2 request/response models
 ├── services/          # Business logic
@@ -42,10 +42,10 @@ app/domains/<name>/
 
 1. Pick it from the extraction queue in `docs/BOUNDED_CONTEXTS.md` (the "Extracted?" column),
    or argue for a different order in a PR.
-2. Create the 6-directory skeleton above.
+2. Create the skeleton above. ORM models stay in `app/models/`.
 3. Migrate services in one PR; keep shims in `app/services/` for one release, then drop.
-4. Add an `import-linter` contract that forbids inbound imports from other domains
-   except via the published interface.
+4. Add the new package to the `domains-independent` contract in `pyproject.toml`, so no
+   domain imports another.
 5. Update `docs/BOUNDED_CONTEXTS.md` table (mark extracted).
 
 ### Why domains, not microservices

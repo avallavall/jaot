@@ -30,7 +30,7 @@ that into a mathematical model, hands it to an industrial solver, and gives you
 back the decision in the same terms you asked the question in.
 
 **You do not need to know what a MIP is to use it.** If you do, nothing is hidden:
-the model, the solve log, the gap and the full post-solve analysis are all there,
+the model, the solve summary, the gap and the full post-solve analysis are all there,
 and an answer that could only be proven within a bound says so instead of posing
 as exact.
 
@@ -192,7 +192,7 @@ flowchart TB
     AGENT["AI agent<br/>MCP client"]
     SCRIPT["Script or service<br/>Bearer API key"]
 
-    API["<b>FastAPI</b> · Python 3.12 · :8001<br/>REST /api/v2 · MCP /mcp · WebSocket /ws<br/>auth · solve · studio · marketplace · LLM/RAG · triggers"]
+    API["<b>FastAPI</b> · Python 3.12 · :8001<br/>REST /api/v2 · MCP /mcp · WebSocket /api/v2/ws<br/>auth · solve · studio · marketplace · LLM/RAG · triggers"]
 
     BROWSER -->|"REST + SSE + WebSocket"| API
     AGENT -->|"MCP, Streamable HTTP"| API

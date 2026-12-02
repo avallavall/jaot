@@ -144,7 +144,7 @@ number is absent, say so and name the row.
 "IC 201" both become `ic_201`, and their variables become one variable doing two
 jobs. Call `self.reject_name_collisions(sanitized, originals, label)` from
 `BaseGenerator` on every entity list a generator turns into variable names.
-Eleven generators do. Without it, four cards merged the two rows and still
+Fourteen generators do. Without it, four cards merged the two rows and still
 reported optimal (`pick_route_optimization` went from 49 variables to 36 and
 answered 77 where the truth is 100) and 75 died on a pydantic message that named
 neither the field nor the two names that clashed.

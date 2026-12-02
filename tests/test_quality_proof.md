@@ -1,6 +1,6 @@
 # Backend Test-Quality Proof Policy
 
-The user's pain, stated verbatim: *"que los test sean demasiado simples, que se basen solo en respuestas http"*. Phase 11 already codified the equivalent rule for frontend E2E tests in [`tests/integration_proof.md`](integration_proof.md) — "no mocking of the JAOT-owned HTTP boundary." This document is the unit/integration-level analog for the Python backend. The 5-tier smell checklist below is the grading rubric for the Phase 12.2 audit; §6 defines the `# CONTRACT-TEST:` annotation that 12.3's deletion gate will consult.
+The user's pain, stated verbatim: *"que los test sean demasiado simples, que se basen solo en respuestas http"*. Phase 11 already codified the equivalent rule for frontend E2E tests in [`tests/integration_proof.md`](integration_proof.md) — "no mocking of the JAOT-owned HTTP boundary." This document is the unit/integration-level analog for the Python backend. It has a 5-tier smell checklist (Tier 1 is enforced by a hook, Tiers 2–5 are a review rubric), and §6 defines the `# CONTRACT-TEST:` annotation.
 
 ## 1 — Definition of the Antipattern
 
@@ -28,18 +28,20 @@ The Tier-1 anti-patterns blocked by [`scripts/check_test_quality_tier1.py`](../s
 | `patch(...get_session)` | `patch\s*\([^)]*get_session\b` | Substitutes the DI'd DB session at the FastAPI dependency layer. Same problem: the test owns what "the database" means. |
 | `patch(...get_current_user)` | `patch\s*\([^)]*get_current_user\b` | Substitutes the auth dependency in-test. The test then asserts that "authenticated" requests work — but it's the test that decided what "authenticated" means. Phase 9 incident class (auth bypass surfaces only when real keys hit the wire). |
 
+The script also matches the `patch.object(...)` form of the last two: `patch\s*\.\s*object\s*\([^)]*get_session\b` and `patch\s*\.\s*object\s*\([^)]*get_current_user\b`.
+
 Hook registration in `.pre-commit-config.yaml`:
 
 - `id: check-test-quality-tier-1`
 - `language: system` (pure-stdlib script; no managed venv)
-- `entry: python3 scripts/check_test_quality_tier1.py`
+- `entry: python scripts/check_test_quality_tier1.py`
 - `files: ^tests/.*\.py$`
 - `exclude: '(^|/)conftest\.py$'` (per D-02 — fixtures are the legitimate seam)
 - `pass_filenames: true`
 
-The same script runs in CI under the `lint-backend` step (Plan 12.1-03). Pre-commit catches it locally; CI is the hard gate.
+The script runs as a pre-commit hook only. `.github/workflows/ci.yml` does not run it; what CI runs is the script's own tests, `tests/scripts/test_check_test_quality_tier1.py`. A commit made with `--no-verify` is therefore not checked.
 
-**Day-1 violation count is 0** — grep across all 171 test files returns zero matches for the three regexes. The hook turns on green; no grandfather list is needed.
+**The violation count is 0** — a grep of the test suite for the patterns returns no match outside `conftest.py`. There is no grandfather list.
 
 ## 3 — Legitimate Seams (NOT blocked — explicit carve-out)
 
@@ -47,10 +49,10 @@ The same script runs in CI under the `lint-backend` step (Plan 12.1-03). Pre-com
 
 | Legitimate pattern | Example | Why allowed |
 |--------------------|---------|-------------|
-| `MagicMock(spec=User)` | `tests/api/test_deps.py:20,29` | Mocks a data-class-like instance to isolate pure business logic. The DB is not in the loop. |
-| `MagicMock(spec=Organization)` | `tests/test_pricing_restructure.py:450,490,531,571`; `tests/test_tier_caps.py:103` | Same shape — domain model standing in for the org under test. |
-| `MagicMock(spec=Request)` | `tests/api/test_deps.py` | FastAPI request object; not a boundary. |
-| `MockEmailService`, `FakeHexalyAdapter`, `MockSolverAdapter` | `tests/services/*`, `tests/unit/test_solve_orchestrator.py` (6 occurrences) | Substitutes external/expensive components — the unit's own dependencies, not the boundary under test. |
+| `MagicMock(spec=User)` | `tests/api/test_deps.py` | Mocks a data-class-like instance to isolate pure business logic. The DB is not in the loop. |
+| `MagicMock(spec=Organization)` | `tests/test_tier_caps.py` (`_make_org`) | Same shape — domain model standing in for the org under test. |
+| `MagicMock(spec=Request)` | — | FastAPI request object; not a boundary. |
+| `FakeHexalyAdapter` and similar fakes | `tests/fixtures/fake_hexaly_adapter.py` | Substitutes external/expensive components — the unit's own dependencies, not the boundary under test. |
 | `conftest.py::mock_auth` (and any `**/conftest.py` patch of `get_current_user` / `get_session`) | `tests/conftest.py` | Fixtures are the legitimate auth/DB seam. In-test patching is the smell; in-fixture patching is the seam. Globally excluded via `exclude: '(^|/)conftest\.py$'` per D-02. |
 
 Aliasing — `from sqlalchemy.orm import Session as DbSession` then `MagicMock(spec=DbSession)` — would not match the literal `Session` regex. The alias name is fine but is discouraged on readability grounds.
@@ -82,13 +84,13 @@ Rules for the justification (enforced by the hook):
 - **Citation:** SHOULD cite `test_quality_proof.md §3` (soft check — reviewer enforces citation; the hook enforces length + forbidden-token absence).
 - **Marker placement:** same line as the violation OR within the 3 lines immediately above it (allows multi-line `MagicMock(spec=Session)(\n  ...)` calls).
 
-Why `# test-quality-skip:` and not `# noqa: test-quality-tier-1`? Per D-01: `ruff 0.14.5` (pinned in `.pre-commit-config.yaml`) treats unknown `# noqa:` codes as `RUF100` "unused noqa" errors. A distinct marker is owned entirely by our hook and ignored by ruff. The marker exists exclusively to suppress this hook.
+Why `# test-quality-skip:` and not `# noqa: test-quality-tier-1`? Per D-01: `ruff` (pinned in `.pre-commit-config.yaml`) treats unknown `# noqa:` codes as `RUF100` "unused noqa" errors. A distinct marker is owned entirely by our hook and ignored by ruff. The marker exists exclusively to suppress this hook.
 
-**Emergency bypass for the whole commit:** `git commit --no-verify` (matches the existing project-wide pattern documented at `.pre-commit-config.yaml:2`). `--no-verify` only bypasses local pre-commit; CI's `lint-backend` step is the hard gate and re-runs the same script on the same regex set.
+**Emergency bypass for the whole commit:** `git commit --no-verify` (matches the existing project-wide pattern documented at `.pre-commit-config.yaml:2`). Nothing re-runs the script after a bypass (see §2), so a bypassed commit has to be checked by the reviewer.
 
 ## 6 — `# CONTRACT-TEST:` Annotation (the do-not-delete marker, per D-03)
 
-Some tests look small but encode load-bearing invariants — solve idempotency, cross-tenant isolation, the worker↔reaper terminal-wins race under concurrency. Deleting them in 12.3 consolidation passes would silently remove the only guard against an entire regression class.
+Some tests look small but encode load-bearing invariants — solve idempotency, cross-tenant isolation, the worker↔reaper terminal-wins race under concurrency. Deleting them in a consolidation pass would silently remove the only guard against an entire regression class.
 
 > **ADR-008 note (2026-07-11):** the monetization/credit CONTRACT-TESTs died WITH their feature —
 > `test_credit_race_conditions.py`, `test_cancel_refund_idempotency.py`, `test_credits*.py`,
@@ -126,9 +128,9 @@ Some tests look small but encode load-bearing invariants — solve idempotency, 
 grep -rEn "^\s*#\s*CONTRACT-TEST:" tests/
 ```
 
-returns the full registry as `file:line: # CONTRACT-TEST: <slug> ...`. No separate registry file in Phase 12.1 (D-03): the comment IS the registration. If Phase 12.2's audit surfaces >30 annotated tests, the audit may add a `tests/CONTRACT-TESTS.md` registry — decide then.
+returns the full registry as `file:line: # CONTRACT-TEST: <slug> ...`. There is no separate registry file (D-03): the comment IS the registration.
 
-**12.3 enforcement (out of 12.1 scope):** the plan-checker for 12.3 deletion commits MUST grep the annotated set and fail any deletion of an annotated test class/function without an explicit ADR commit. This document defines the marker; 12.3 wires the enforcement.
+**Enforcement:** nothing checks this mechanically. Deleting an annotated test class or function needs an explicit ADR, as ADR-008 and ADR-010 did (notes above), and review is the gate.
 
 ### Worked example 1 — solve idempotency (executed-once)
 
@@ -171,45 +173,41 @@ class TestExecutionReaper:
     ...
 ```
 
-## Appendix — Tiers 2–5 (rubric for 12.2 audit; NOT hook-enforced in 12.1)
+## Appendix — Tiers 2–5 (review rubric; NOT hook-enforced)
 
-Phase 12.1 only mechanizes Tier 1. Tiers 2–5 are the audit rubric the 12.2 plan will apply file-by-file. Each tier has at least one concrete `tests/<file>:<line>` example so the rubric is anchored to real code.
+Only Tier 1 is mechanized. Tiers 2–5 are the rubric a reviewer applies file by file.
 
 ### Tier 2 — HTTP-status-only assertions
 
 The test sends a request and asserts only `response.status_code == 200`. No body assertion, no schema check, no DB side-effect verification.
 
-- Example: `tests/test_admin_auth.py:1` (1 occurrence of `assert response.status_code == 200` with no other assertions in the function).
 - Why a smell: the endpoint returning `200` says nothing about whether the work was done correctly.
-- 12.4 strengthens these to status + Pydantic schema roundtrip + DB side effect.
+- The fix: assert status + Pydantic schema roundtrip + DB side effect.
 
 ### Tier 3 — Shallow body assertions
 
 The test asserts response body shape (`"items" in data`, `isinstance(data["count"], int)`) but not semantics (the right rows, the right values).
 
-- Example: `tests/api/test_admin.py:32-39` (shape checks: keys exist, types are int — no value assertions).
 - Why a smell: the endpoint can return an empty list, the wrong list, or the right list under the wrong filter — all three pass shape checks.
-- 12.4 strengthens these to value-level assertions tied to fixture data.
+- The fix: value-level assertions tied to fixture data.
 
 ### Tier 4 — Per-test semantic assertion (PASSING BAR)
 
 The test asserts status + body semantics (`all(item["avg_rating"] >= 3 for item in items)`) + happy path + at least one error/edge case. This is the bar.
 
-- Example: `tests/test_catalog_filters.py:14-38` (status + body semantics + happy + error).
-- This is the per-test target tier 12.4 is steering toward.
+- Example: `tests/test_catalog_filters.py` (status + body semantics + happy + error).
+- This is the per-test target.
 
 ### Tier 5 — Suite-level invariants (GOLD STANDARD)
 
 Properties that hold for the whole suite, not per-test:
 
-- Coverage gate (Phase 12.0 baseline: 78% in CI, see `pyproject.toml::tool.pytest.ini_options::addopts`).
-- Mutation score on the critical auth/solve modules ≥ 75% (Phase 12.5 target).
+- Coverage gate (78%, the `--cov-fail-under` flag of the `test-backend` job in `.github/workflows/ci.yml`).
+- Mutation score on the critical auth/solve modules ≥ 75% (targets in `[tool.mutmut]` in `pyproject.toml`).
 - CONTRACT-TEST registry (this §6) — invariant tests cannot be silently deleted.
 - Anti-oracle assertions: cross-tenant `404` detail strings must equal genuine `404` detail strings (D-18 from Phase 4).
 - Concurrent-access test for every concurrency-sensitive flow (solve idempotency and the reaper terminal-wins race already encode this).
 
-12.1 does not enforce Tier 5; it defines the rubric so 12.5 has a target.
-
 ---
 
-**Living document:** edits to this policy land via conventional commit `docs(12.x):` with rationale in the commit message. The hook script and this document MUST agree byte-for-byte on the three Tier-1 regex strings — divergence is the primary tampering risk (T-12.1-01).
+**Living document:** edits to this policy land via a conventional `docs:` commit with rationale in the commit message. The hook script and this document MUST agree byte-for-byte on the Tier-1 regex strings — divergence is the primary tampering risk (T-12.1-01).

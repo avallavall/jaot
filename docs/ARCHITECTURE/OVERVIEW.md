@@ -1,6 +1,6 @@
 # Architecture Overview — JAOT
 
-> **Updated:** August 2026
+> **Updated:** December 2026
 > **Architecture:** Modular Monolith (see [Architecture Decision Records](#architecture-decision-records) below)
 
 ## Overview
@@ -21,7 +21,7 @@ flowchart TB
 
     MW --> ROUTES["<b>/api/v2</b><br/>auth · solve · solvers · projects (studio)<br/>models (marketplace) · llm · dsl · builder<br/>triggers · workspaces · profiles · admin"]
     MW --> MCPSRV["<b>/mcp</b><br/>34 curated tools, stateless"]
-    MW --> WSSRV["<b>/ws</b><br/>solve progress"]
+    MW --> WSSRV["<b>/api/v2/ws</b><br/>solve progress"]
 
     subgraph STORES["State"]
         direction LR
@@ -50,7 +50,7 @@ URL, because that is what a client calls.
 
 | Path under `/api/v2/` | Router module | What it serves |
 |---|---|---|
-| `auth/` | `auth.py` | Email signup/login, JWT, refresh, password reset |
+| `auth/` | `auth.py` | Email signup/login, JWT, refresh, email verification, password reset, password and email change |
 | `solve/` | `solve.py` + solver domain | Direct solve, templates, file import/export, insights, analytics |
 | `solvers/` | `solvers.py` | Available solvers and their capabilities |
 | `solvers/compare/` | `solver_comparison.py`, `solver_comparison_batch.py` | One problem across several solvers, and the dataset × solver matrix |
@@ -131,18 +131,18 @@ Shared database with `organization_id` column scoping. Every query filtered by `
 Solver-agnostic abstraction via **SolverAdapter Protocol** (shipped Phase 4, v2.2). Currently ships SCIP (via PySCIPOpt), HiGHS (via highspy) and JAOS (via its own Python library), and CBC and GLPK as command-line programs the adapter runs as separate processes, plus an optional Hexaly adapter (proprietary SDK, bring-your-own-license). New solvers are added by implementing a single adapter behind the protocol.
 
 Architecture (`app/domains/solver/`):
-- **`adapters/base.py`** — the `SolverAdapter` Protocol. Its surface is `capabilities`, `is_available()`, `version()` and `solve()`. `validate_license` was removed in Phase 7.4 (D-10): Hexaly's licence is a platform concern, not an adapter one. Also here: the `SolverCapabilities` frozen dataclass (9 fields), the exception hierarchy (`SolverError`, `SolverNotFoundError`, `SolverUnavailableError`), and the `MultiObjectiveSolverAdapter` extension a solver opts into
+- **`adapters/base.py`** — the `SolverAdapter` Protocol. Its surface is `capabilities`, `is_available()`, `version()` and `solve()`. `validate_license` was removed in Phase 7.4 (D-10): Hexaly's licence is a platform concern, not an adapter one. Also here: the `SolverCapabilities` frozen dataclass (9 fields), the exception hierarchy (`SolverError` and its subclasses `SolverNotFoundError`, `SolverUnavailableError`, `SolverQueueMismatchError`, `LinearOnlyError`), and the `MultiObjectiveSolverAdapter` extension a solver opts into
 - **`adapters/registry.py`** — `SolverRegistry` singleton (`register`, `get`, `list_available`, `reset`). Names normalized with `.lower()`
 - **`adapters/scip.py`** — `SCIPAdapter` owns the whole SCIP pipeline: configure, build variables and constraints, set the objective, apply a warm start, solve, then extract the result and the sensitivity data
 - **`adapters/_scip_expression.py`**, **`_scip_import.py`**, **`_scip_model_builder.py`** — private helpers with lazy pyscipopt imports
 - **`services/solver_service.py`** — a thin solver-agnostic orchestrator. It dispatches through `registry.get(solver_name).solve()`. The multi-objective loops (`_solve_weighted`, `_solve_epsilon_constraint`) build fresh `OptimizationProblem` subproblems and call `adapter.solve()`; they never touch a solver API directly
-- **`services/model_builder.py`**, **`services/file_import.py`** — `sys.modules` shims that redirect to the adapter-side helpers, so importers written before the extraction still work
+- **`services/model_builder.py`**, **`services/file_import.py`** — shims that redirect to the adapter-side helpers through a lazy module `__getattr__`, so importers written before the extraction still work
 - **Bootstrap**: `register_default_adapters()` runs from `create_app()` before route registration. There is no decorator auto-registration — the list is explicit, for supply-chain safety (ADR D-09)
 
 Supporting components:
 - **32 problem generators** in `app/domains/solver/services/generators/`, plus a generic passthrough — produce solver-agnostic `OptimizationProblem`. The registry holds 36 names because `scheduling`/`employee_scheduling`, `routing`/`vehicle_routing` and `blending`/`fertilizer` are aliases of one class each. 31 are reached by a template today; the rest are reachable by name from the API
 - **Expression parser** (`app/domains/solver/services/expression_parser.py`) — recursive descent, produces `ParsedExpression` IR. Imports without pyscipopt (TD-3 closed in Phase 4)
-- **Template engine** — dispatches to generators based on template category
+- **Template engine** (`app/domains/solver/services/template_engine.py`) — dispatches to the generator a template names in its `generator` field
 - **Async solve pipeline** (ADR-007) — every entry point enqueues the same `solve_async` Celery task; `execution_writer` is the single ModelExecution writer (the `solve_orchestrator.py` module survives only as a helper home: `validate_problem`, `ExecutionSource`, warm-start loading)
 - **File import/export** — MPS, LP, CIP, JSON upload; MPS, LP, CIP, SOL, CSV, JSON download
 
@@ -163,14 +163,17 @@ registered, so keep the two in step.
 | `app.tasks.trigger_tasks` | Triggered solve execution |
 | `app.tasks.email_tasks` | Notification emails, off the request path |
 | `app.tasks.webhook_tasks` | Outbound webhook delivery |
-| `app.tasks.contact_tasks` | Public contact-form SMTP delivery |
-| `app.tasks.cron_tasks` | Periodic cleanup |
-| `app.tasks.execution_reaper` | Sweeps stale async executions and refunds their quota |
+| `app.tasks.contact_tasks` | Public contact-form SMTP delivery, and the sweep that requeues messages saved while the broker was down |
+| `app.tasks.cron_tasks` | `cron_fire_task`: fires a trigger at each tick of its cron schedule |
+| `app.tasks.execution_reaper` | Settles stale executions, trigger runs and solver comparisons that no worker will finish |
 | `app.tasks.hexaly_platform_license_expiry` | Hexaly platform-licence expiry sweep |
 | `app.tasks.solver_ports` | Not a task module. Importing it registers the host-side implementations of the solver domain's ports (D-16). This entry is the worker's registration point — drop it and every solve fails at its first port use |
 
 Beat is DB-backed (`sqlalchemy_celery_beat.schedulers:DatabaseScheduler`), so
-schedules survive a restart and are editable at runtime.
+schedules survive a restart and are editable at runtime. Three entries are
+static, in `beat_schedule`: the Hexaly licence sweep (daily), and the reaper and
+the contact-message requeue (every 15 minutes). Trigger cron schedules are rows
+added at runtime.
 
 ## Architecture Decision Records
 

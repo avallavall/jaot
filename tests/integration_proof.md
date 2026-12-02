@@ -12,7 +12,7 @@ worker never called `EmailService.configure()` (every worker-side email silently
 and a stale Resend `SMTP_PASSWORD` causing SMTP auth failures. The first real contact with
 the system was discovered by a human operator, not by CI.
 
-The root cause was this mock in the spec (lines 18–31):
+The root cause was this mock in the spec (the spec has since been deleted):
 
 ```typescript
 // frontend/e2e/contact-form.spec.ts
@@ -57,16 +57,17 @@ costs or require credentials unavailable in CI. The single source of truth is
 
 - `frontend/e2e/*.spec.ts` — Playwright E2E against real Docker backend (`target: runner`).
   No `page.route().fulfill()` for JAOT-owned paths. Mocking external allowlist domains is
-  permitted. Docker stack must be up (`docker-compose up -d --build`) before running.
+  permitted. Docker stack must be up, with the `docker-compose.e2e.yml` override that
+  builds the frontend's `runner` stage, before running.
 
 - `frontend/src/**/__tests__/*.test.tsx` and co-located `*.test.ts(x)` — vitest unit tests.
   Mocking is permitted and expected. This is the correct home for tests that need to fake
   `/api/v2/*` responses.
 
 **Legitimate seams (not antipatterns):** unit-test fakes such as `MockEmailService`,
-`FakeHexalyAdapter`, and `conftest.py::mock_auth` (lines 619–654) substitute a component to
+`FakeHexalyAdapter`, and `conftest.py::mock_auth` substitute a component to
 isolate the subject under test — they do not mock the integration boundary. Celery task
-capture (`send_contact_email.delay` patched in `test_contact.py`) is also a legitimate seam:
+capture (`send_contact_email.delay` patched in `tests/integration/api/v2/test_contact.py`) is also a legitimate seam:
 it stubs external infra, not the HTTP endpoint.
 
 ## 5 — Exception Process
@@ -75,8 +76,8 @@ If a `frontend/e2e` spec must mock an external (allowlist) domain, use:
 
 ```typescript
 // eslint-disable-next-line jaot/no-e2e-mock-jaot-boundary -- justification: external
-//   Stripe billing webhook; credentials not in CI. See tests/integration_proof.md §3.
-await page.route("**/api.stripe.com/**", async (route) => { ... });
+//   Claude API, charged per token; no key in CI. See tests/integration_proof.md §3.
+await page.route("**/api.anthropic.com/**", async (route) => { ... });
 ```
 
 Rules for the justification text: ≥ 25 chars after `--`, no `TODO`/`FIXME`/`HACK`/`XXX`

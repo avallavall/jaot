@@ -8,7 +8,7 @@
 graph TD
     Page["Page (server or client)<br/>src/app/[locale]/workspace/page.tsx"]
     Layout["Layout<br/>layout.tsx (sidebar + chrome)"]
-    Feature["Feature Component<br/>WorkspaceSelector, BuilderCanvas..."]
+    Feature["Feature Component<br/>BuilderCanvas, MemberTable..."]
     UI["UI Primitive<br/>Radix + Tailwind (Button, Card, Dialog)"]
     Data["Data fetch<br/>useEffect + api.ts"]
 
@@ -28,48 +28,56 @@ graph TD
 
 | Type | Description | Example |
 |------|-------------|---------|
-| Page | server by default | `workspace/page.tsx` |
-| Layout | server, chrome | `workspace/layout.tsx` |
+| Page | server by default (public pages); the pages behind sign-in are client components | `(public)/page.tsx` (server), `workspace/page.tsx` (client) |
+| Layout | chrome; client where it mounts `<ProtectedRoute>` | `(public)/layout.tsx` (server), `workspace/layout.tsx` (client) |
 | Server Component | stateless; renders on the server | static content blocks |
 | Client Component | `"use client"` + hooks | forms, buttons, interactive widgets |
 | UI Primitive | Radix + Tailwind, reusable | `Button`, `Card`, `Dialog` |
-| Feature Component | composes primitives + domain logic | `BuilderCanvas`, `WorkspaceSelector` |
+| Feature Component | composes primitives + domain logic | `BuilderCanvas`, `MemberTable` |
 
 ## `src/components/` structure
 
 ```
 components/
-├── ui/                (Radix primitives)
-├── auth/              (ProtectedRoute, LoginForm, SignupForm)
-├── builder/           (BuilderCanvas xyflow, PropertiesPanel, Toolbar)
-├── layout/            (Sidebar, Breadcrumbs, Footer, nav-items)
-├── workspace/         (WorkspaceSelector, MemberList, InviteModal)
-├── admin/             (Dashboard, SettingsRegistry, VerificationQueue)
-├── solver/            (SolveForm, SolveResultsDrawer)
-├── triggers/          (TriggerScheduler, CronEditor, WebhookConfig)
-├── guidance/          (WelcomeWizard, SkillLevelSelector, EmptyState)
-├── marketplace/       (ModelListing, ReviewCard, FeaturedPlacement)
-├── docs/              (DocsSidebar, SearchModal, CodeBlock)
-├── notifications/     (NotificationList, PreferencesModal)
-├── theme/             (ThemeProvider, ThemeToggle)
-├── studio/            (WorkspaceShell, panels/, versioning/, store/)
-├── feedback/          (FeedbackForm)
-├── i18n/              (LanguageSwitcher, FallbackProvider)
-├── legal/             (CookieConsent, PrivacyLinks)
-├── publish/           (PublishModal)
+├── ui/                (Radix primitives: button, card, dialog, select, tabs...)
+├── account/           (AccountSecuritySection, AccountDataSection)
+├── admin/             (VerificationQueue, AuthorLeaderboard, analytics/, platform/, settings/)
+├── auth/              (ProtectedRoute, EmailVerificationBanner)
 ├── author/            (AnalyticsKPICards, VerificationRequest, NotificationPreferences)
-├── tier/              (UsageIndicator)
-├── llm/               (FileImportModal, AttachmentPreview)
-└── maintenance/       (MaintenanceBanner)
+├── builder/           (BuilderCanvas xyflow, PropertiesPanel, BuilderToolbar, nodes/, edges/)
+├── contact/           (ContactForm)
+├── docs/              (DocsSidebar, SearchModal, CodeBlock)
+├── feedback/          (FormulationRating)
+├── guidance/          (WelcomeWizard, SkillLevelSelector, EmptyState)
+├── i18n/              (LanguageSwitcher, FallbackProvider)
+├── landing/           (ProvenOptimalHero, CatalogIndex, the showcase sections)
+├── layout/            (sidebar, Breadcrumbs, Footer, nav-items, PublicHeaderAuth)
+├── legal/             (CookieConsent, SolverDisclaimer)
+├── llm/               (ChatPanel, FormulationPanel, FileAttachmentChip)
+├── marketplace/       (MarketplaceListingClient, ModelDetailClient, FeaturedCarousel)
+├── motion/            (Reveal)
+├── notifications/     (NotificationBell)
+├── publish/           (RichTextEditor, LogoUpload, ScreenshotUpload)
+├── seo/               (JsonLd)
+├── settings/          (AnthropicKeySettings)
+├── solve/             (SolverSelect, StructuredSolutionView, ParetoChart, compare/)
+├── studio/            (WorkspaceShell, panels/, versioning/, store/, datasets/, assistant/)
+├── theme/             (ThemeProvider, ThemeToggle)
+├── triggers/          (TriggerForm, ScheduleForm, RunHistoryTable)
+├── workspace/         (WorkspaceSwitchPrompt)
+├── workspaces/        (MemberTable, InviteDialog)
+└── MaintenanceBanner.tsx
 ```
+
+The login and signup forms are not components: they live in `app/[locale]/login/page.tsx` and `app/[locale]/signup/page.tsx`.
 
 ## Design system
 
 - **Tailwind CSS 4** — utility-first, dark mode via `next-themes`.
 - **Radix UI** — accessible primitives (Dialog, Popover, Tooltip, Select).
-- **Icons:** `lucide-react` (200+ icons).
+- **Icons:** `lucide-react`.
 - **Charts:** `recharts` (time series, pie, bar).
-- **Rich editor:** Tiptap (markdown, tables, code blocks) in builder + docs.
+- **Rich editor:** Tiptap (markdown, tables, links) in the marketplace publish form (`publish/RichTextEditor`).
 - **Flow editor:** `@xyflow/react` in `BuilderCanvas`.
 
 ## Conventions
@@ -82,6 +90,4 @@ components/
 
 ## Debt
 
-- **`BuilderCanvas`** concentrates too much (zustand store + xyflow + validation + serializer). A candidate for a split.
-- **`AdminDashboard`** mixes stats + maintenance toggle + settings. Should be split into sub-pages.
-- **`BuilderCanvas`** and **`AdminDashboard`** are candidates for further splitting (see items above).
+- **`admin/page.tsx`** mixes the stats dashboard with the maintenance toggle, which also exists under `admin/settings`.

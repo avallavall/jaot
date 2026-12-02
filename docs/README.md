@@ -37,7 +37,7 @@ What a **contributor** reads.
 | [`ROADMAP.md`](ROADMAP.md) | Public roadmap |
 | [`CHANGELOG.md`](CHANGELOG.md) | Every user-visible change, newest first |
 | [`getting-started/`](getting-started/) | Running the stack locally, configuration |
-| [`operations/`](operations/) | Deploy, backups, monitoring |
+| [`operations/`](operations/) | Deploying and monitoring a production instance, and the pre-commit hooks. Backup and restore: [`deploy/DISASTER-RECOVERY.md`](../deploy/DISASTER-RECOVERY.md) |
 | [`specifications/`](specifications/) | Formulations written out in full |
 
 ## Which one does my change belong in?

@@ -1,6 +1,6 @@
 # Monitoring Stack — Prometheus + Grafana + Alertmanager
 
-> Full observability with 9 exporters and ~30 alert rules grouped by domain. Alertmanager routes severity to email (Resend API). Grafana reachable via SSH tunnel on port 3001.
+> Prometheus scrapes 9 targets and evaluates 45 alert rules in 14 groups. Alertmanager sends every alert by email (Resend SMTP). Grafana listens on port 3001, bound to `127.0.0.1` on the server.
 
 ## Diagram
 
@@ -14,7 +14,7 @@ graph TB
         RabbitExp["rabbitmq mgmt 15692"]
         CeleryExp["celery-exporter 9808"]
         QdrantExp["qdrant /metrics 6333"]
-        BlackboxExp["blackbox-exporter 9115<br/>TLS + HTTP probe"]
+        BlackboxExp["blackbox-exporter 9115<br/>TLS + HTTP probe of the public site"]
         AppMetrics["jaot-api /metrics 8001"]
     end
 
@@ -23,15 +23,16 @@ graph TB
     end
 
     subgraph Alerts["Alert Rules (groups)"]
-        API["jaot-api<br/>error rate, latency, down"]
+        API["jaot-api<br/>error rate, latency, down, DB pool"]
         Infra["jaot-infrastructure<br/>OOM, disk, mem, CPU"]
         PG["jaot-postgres<br/>conn pool, deadlocks"]
         Rabbit["jaot-rabbitmq<br/>backlog, unacked"]
         Redis["jaot-redis<br/>down, mem"]
-        Celery["jaot-celery (6)<br/>Solver backlog warn/critical<br/>default OOM risk<br/>WorkerDown"]
-        LLM["jaot-llm<br/>quota, auth"]
+        Celery["jaot-celery (6)<br/>Solver backlog warn/critical<br/>default OOM risk"]
+        LLM["jaot-llm<br/>quota, auth, monthly budget"]
         Sec["jaot-security<br/>auth fail, rate-limit"]
-        Containers["jaot-containers<br/>TLS cert, restart loop"]
+        Containers["jaot-containers<br/>TLS cert, worker down, restart loop"]
+        Other["jaot-qdrant, jaot-backups,<br/>jaot-queue-routing, contact_form,<br/>jaot-hexaly-platform-license"]
     end
 
     subgraph Dispatch["Routing"]
@@ -39,12 +40,11 @@ graph TB
     end
 
     subgraph Viz["Visualization"]
-        Grafana["Grafana 12.4<br/>SSH tunnel 3001"]
+        Grafana["Grafana 12.4<br/>3001 (127.0.0.1)"]
     end
 
     subgraph Notif["Notifications"]
         Email["Email (Resend)<br/>ALERT_EMAIL_RECIPIENT"]
-        Slack["Slack<br/>(future)"]
     end
 
     NodeExp --> Prometheus
@@ -60,7 +60,6 @@ graph TB
     Prometheus --> Alerts
     Alerts --> Alertmanager
     Alertmanager --> Email
-    Alertmanager -.-> Slack
 
     Prometheus --> Grafana
 ```
@@ -69,28 +68,33 @@ graph TB
 
 | Dashboard | Main panels | Use |
 |-----------|---------------------|-----|
-| `jaot-overview` | overall status | stack health |
-| `solver-workers.json` (Phase 6) | Queue Depth / Solver, Throughput, P95 Duration, Failure Rate, Worker Memory | multi-solver routing post-rotate |
+| `jaot-overview.json` | Request Rate, Error Rate, Latency, Solve Throughput, Solve Duration, Active Solves, Scrape Target Up | stack health |
+| `solver-workers.json` | Queue Depth / Solver, Throughput, P95 Duration, Failure Rate, Worker Memory | per-solver queues and workers |
 
 ## Alert rules (summary)
 
 | Group | #rules | Key thresholds |
 |-------|-------:|-----------------|
-| jaot-api | 3 | 5xx > 10 %, P99 > 5 s, down 1 m |
+| jaot-api | 5 | 5xx > 10 %, P99 > 5 s, down 1 m, DB pool > 90 % (crit), > 75 % (warn) |
 | jaot-infrastructure | 4 | OOM kill, disk < 15 %, mem < 10 %, CPU > 85 % |
 | jaot-postgres | 4 | conn > 90 % (crit), > 80 % (warn), deadlocks |
 | jaot-rabbitmq | 4 | backlog > 100, down, mem > 85 %, unacked > 50 |
 | jaot-redis | 2 | down, mem > 85 % |
-| **jaot-celery (Phase 6)** | **6** | exporter down, fail > 10 %, **SolverQueueBacklogWarn > 50 / 5m**, **Critical > 200 / 2m**, DefaultQueueOOMRisk > 90 %, CeleryWorkerDown |
+| jaot-celery | 6 | exporter down, fail > 10 %, queue depth > 50, **SolverQueueBacklogWarn > 50 / 5m**, **Critical > 200 / 2m**, DefaultQueueOOMRisk > 90 % |
+| jaot-hexaly-platform-license | 1 | license expires in < 30 d |
 | jaot-qdrant | 1 | down 1 m |
-| jaot-llm | 4 | critical quota/auth, upstream error |
+| jaot-llm | 6 | quota exhausted, auth failed, upstream error rate, unexpected errors, monthly budget nearly used / exceeded |
 | jaot-security | 3 | 401 > 10/s, 429 > 20/s, HTTP endpoint down |
-| jaot-containers | 4 | TLS cert < 7 d, restart loop |
+| jaot-containers | 4 | TLS cert < 7 d, CeleryWorkerDown, container memory, restart loop |
+| contact_form | 2 | delivery failing, spam surge > 5 % |
+| jaot-queue-routing | 1 | `jaot_default` > 50 for 30 m (no consumer) |
+| jaot-backups | 2 | last backup older than 28 h, backup metric absent |
 
 ## Notes
 
-- **Scrape intervals:** 15 s default, 30 s for the DB/redis/qdrant exporters, 5 m for blackbox (cert checks).
-- **Exporters pinned by sha256:** postgres, redis, celery (0.12.2), blackbox. Supply-chain defense.
-- **celery-exporter label mismatch:** upstream 0.12.2 emits `queue_name` for task-level metrics but `queue` for `queue_length`. The dashboard follows this convention; alert rules use `queue=~"solve_.*"` (consistent with `queue_length`). A `metric_relabel_config` is an option if task-level alerts are added.
-- **Grafana access:** `ssh -L 3001:127.0.0.1:3001 jaot@<SERVER_IP>`. Port 3001 is localhost-only on the server.
-- **Retention:** 15 days (`storage.tsdb.retention.time=15d`). For long-term history → export to remote write in the future.
+- **Scrape intervals:** 15 s default (API, cAdvisor, celery), 30 s for node-exporter, postgres, redis, rabbitmq and qdrant, 5 m for the two blackbox jobs (TLS certificate and `GET /api/v2/health/status` of the public site).
+- **Images pinned by sha256:** every monitoring image in `deploy/docker-compose.prod.yml` (Prometheus, Grafana, Alertmanager and all the exporters). Supply-chain defense.
+- **celery-exporter labels:** the alert rules select `celery_queue_length{queue_name=~"solve_.*"}`; a comment in `alert_rules.yml` records that exporter 0.12.2 emits `queue_name`. The "Queue Depth per Solver" panel of `solver-workers.json` still queries the label `queue`.
+- **Grafana access:** port 3001 is bound to `127.0.0.1` on the server, so reach it with an SSH port forward: `ssh -L 3001:127.0.0.1:3001 <user>@<server>`.
+- **Backups feed an alert:** `deploy/backup.sh` writes a success timestamp that node-exporter exposes (textfile collector); `jaot-backups` fires when it is too old or missing.
+- **Retention:** 15 days (`storage.tsdb.retention.time=15d`).

@@ -14,13 +14,20 @@ turned this file into 500 lines of post-mortem nobody could act on.
 The code reads and writes one name, `users.name` (2026-09-25). The migration
 `20260925_one_user_name` copied every display name into `name` and emptied the
 column. The ORM maps it as `User._retired_display_name`, which nothing reads, so a
-fresh install still matches the models. The column stays one release because
-`deploy.sh` migrates while the previous API image still serves, and that image
-selects `users.display_name` on every authenticated request.
+fresh install still matches the models. The column stayed one release because
+the deploy (`.github/workflows/deploy.yml`) migrates while the previous API image
+still serves, and that image selected `users.display_name` on every authenticated
+request.
 
-**To close:** in the next release, a migration that drops the column, and the
+**Overdue.** This was due "in the next release" when it was recorded on 2026-09-25.
+3.11.2 shipped on 2026-10-27 without it, and the column and the mapping are still
+there.
+
+**To close:** a migration that drops the column, and the
 `_retired_display_name` mapping with it. It is
-safe on the normal deploy path once no running image maps it. Take the usual
+safe on the normal deploy path once no running image maps it. Today's image
+still maps the column, so it is selected on every `User` load until the
+containers are recreated. Take the usual
 backup: the down leg cannot restore the values.
 
 ---
@@ -31,14 +38,14 @@ Full reasoning in the commit that closed each one, and in the CHANGELOG.
 
 | # | Debt | Closed |
 |---|------|--------|
-| D-01 | 79 compatibility shims in `app/core/` | ✅ `9357e9dd` |
+| D-01 | 79 compatibility shims in `app/core/` | ✅ before the public release |
 | D-02 | `import-linter` contracts consolidated 6→5 | ✅ |
 | D-03 | Double refund on cancel (later moot — ADR-008 removed credits) | ✅ `20260317_add_credit_idempotency_constraint` |
 | D-04 | IDOR in `GET /models/async/{task_id}` | ✅ |
 | D-05 | Solver refusals worked as a licence oracle | ✅ 2026-07-26 |
 | D-06 | `celery_beat` booting through the shim | ✅ (by D-01) |
 | D-07 | `CeleryWorkerDown` alert on the pre-rotate container name | ✅ |
-| D-08 | Flaky rate-limiter fixture | ✅ `9357e9dd` |
+| D-08 | Flaky rate-limiter fixture | ✅ before the public release |
 | D-09 | Server 180 commits behind, CI red 7 days | ✅ |
 | D-10 | `/health` blocked the loop 100 ms per call (`psutil`) | ✅ `7a7623c` |
 | D-11 | CI had no security gate at all | ✅ `pip-audit` + `bandit` + `npm audit` |
@@ -57,17 +64,21 @@ Full reasoning in the commit that closed each one, and in the CHANGELOG.
 | D-18 | 118 `Depends(get_db)` migrated to the `DBSession` alias; the alias moved to break a cycle | ✅ 2026-08-01 |
 | D-25 | Admission bounded to the pool, `pool_timeout` 30s→5s, health off the queue, pool gauges + alerts | ✅ 2026-08-01 (step 4 became D-27, rejected) |
 | D-26 | Contract-release: legacy tables + 6 FK columns + 6 credit columns dropped, `access_count` → integer; found reviews had lost their uniqueness guarantee | ✅ `20260801_contract_release` |
+| D-31 | `/solvers/available` says which solvers can take part in a comparison (`comparable`), so the picker stops offering one that cannot | ✅ `9bcfa24b` |
 | D-30 | The shared rate limiter takes a `cost`, so a comparison the quota cannot cover is refused without spending any of it | ✅ 2026-08-19 |
+| D-34 | An author's public `avg_rating` averages the reviews, not the per-listing averages | ✅ `3d77db39` |
+| D-35 | An App Router page that unwraps `params` with React 19's `use()` can be rendered in vitest (`frontend/src/test/route.tsx`) | ✅ `afaf3dd4` |
 | D-33 | The stored adoption counter dropped; every surface counts through `adoption_query`, with an index for the join | ✅ `20260824_drop_total_activations` |
 | D-32 | A comparison's columns stopped copying its problem; `ModelExecution.problem_data` reads the parent's snapshot. Cleared 59 MB of a 216 MB table on the development database | ✅ `20260824_comparison_copies` |
 | D-36 | The reaper settles a stale `TriggerRun` too, so an abandoned run stops blocking its own cron schedule | ✅ 2026-08-25 |
 | D-28 | The `fastapi<0.137.0` ceiling measured `len(app.routes)`, which 0.137 stopped being a route count. Nothing was broken: unpinned, and the two tests that read that list now issue a request instead | ✅ 2026-08-25 |
 | D-29 | The TTL-cache-plus-single-flight pattern extracted into `app/shared/utils/ttl_probe.py`. Four copies disagreed on what a caller does while a refresh runs; that is now an argument every caller names | ✅ 2026-08-26 |
 
-**The 2026-04-18 comparative audit** (58% essential / 42% accidental complexity, the LOC
-tables) and the **2026-07-26 backend audit** that produced D-10…D-19 are in
+**The 2026-07-26 backend audit** that produced D-10…D-20 is in
 [`02-backend/07-audit-2026-07-26.md`](02-backend/07-audit-2026-07-26.md) and
-[ADR-009](08-decisions/ADR-009-sync-endpoints-with-a-sync-session.md).
+[ADR-009](08-decisions/ADR-009-sync-endpoints-with-a-sync-session.md). The 2026-04-18
+comparative audit (58% essential / 42% accidental complexity, the LOC tables) is only in
+this file's git history, before `0d6e7c79`.
 
 **Rejected, with reasons:** PgBouncer in transaction mode (owner, 2026-09-01 — see below),
 microservices (owner, 2026-07-25), a dynamic `auto_router` tree

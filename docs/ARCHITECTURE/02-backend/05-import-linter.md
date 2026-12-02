@@ -1,7 +1,7 @@
 # Import-Linter Contracts
 
 > 7 contracts in `pyproject.toml [tool.importlinter]` protecting the boundaries between
-> layers and domains. Run with `lint-imports`; enforced in CI.
+> layers and domains. Run with `lint-imports`; enforced by a pre-commit hook and in CI.
 
 ## Diagram
 
@@ -86,13 +86,13 @@ the stated rule, not debt:
 
 ## Notes
 
-- **Execution:** `lint-imports` (CI runs it; locally it lives in the `jaot-api-test` image).
+- **Execution:** `lint-imports`. It runs as a pre-commit hook and again in the `lint-backend` CI job, because a hook can be skipped. It needs only `import-linter` installed: it parses the source instead of importing it.
 - **Fire-and-forget:** `audit_service`, `analytics_service`, `notification_service` are
   leaves — any context can call them without reverse coupling. The solver domain does not
   even call them directly any more: it hands outcomes to its host through the solve-event
   sink port.
-- **Commit that validated the shim guard:** `8fe5dbdf` — `queue_routing` had to move from
-  `app/shared/core/` to `app/domains/solver/` to avoid violating it.
+- **What contract 3 already decided:** `queue_routing` lives in `app/domains/solver/`, not in
+  `app/shared/core/`. It imports the solver adapters' base module, which `app/shared/` may not.
 - **Only existing modules:** import-linter 2.16 (2026-11-06) and later stop with
   "Module '…' does not exist" when a contract names a module that is gone. When a module is
   deleted or moved, remove it from every contract in the same commit. CI installs

@@ -210,10 +210,6 @@ no secrets. This is what runs on your PR:
 **`.github/workflows/deploy.yml`** — image builds and the production deploy, on
 the maintainer's self-hosted runner. It gates nothing; it ships what CI passed.
 
-This section used to say the security scans were maintainer-only and that
-Lighthouse budgets ran somewhere. Neither was true: `bandit`, `pip-audit` and
-`npm audit` are all in the public CI above, and there is no Lighthouse job.
-
 Not in CI, and both catch things the jobs above do not: `next build` (run it
 before opening a PR) and the Playwright E2E suite.
 
