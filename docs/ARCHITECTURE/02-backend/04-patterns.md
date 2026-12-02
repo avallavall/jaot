@@ -50,7 +50,7 @@ flowchart TB
     Endpoint --> WorkspaceRole
 
     CurrentUser -->|reads request.state.user, set by the auth middleware| User["User"]
-    DBSession -->|SessionLocal()| Session["Session"]
+    DBSession -->|"SessionLocal()"| Session["Session"]
     CurrentOrg -->|loads the organization of that user| Org["Organization"]
     MaintenanceGate -->|PSS.get_bool| Flag["SOLVE_MAINTENANCE_MODE"]
     WorkspaceRole -->|DB lookup + owner bypass| Member["WorkspaceMember"]

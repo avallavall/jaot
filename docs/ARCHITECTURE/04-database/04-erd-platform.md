@@ -22,67 +22,85 @@ erDiagram
 
     PLATFORM_SETTING ||--o{ PLATFORM_SETTING_AUDIT : "history (by key, no FK)"
 
-    ORGANIZATION : string id (pk)
-    ORGANIZATION : string name
+    ORGANIZATION {
+        string id PK
+        string name
+    }
 
-    USER : string id (pk)
-    USER : string email
-    USER : string organization_id (fk)
+    USER {
+        string id PK
+        string email
+        string organization_id FK
+    }
 
-    WORKSPACE : string id (pk)
-    WORKSPACE : string organization_id (fk)
-    WORKSPACE : string name
+    WORKSPACE {
+        string id PK
+        string organization_id FK
+        string name
+    }
 
-    AUDIT_LOG : string id (pk) "aud_*"
-    AUDIT_LOG : string organization_id (fk)
-    AUDIT_LOG : string workspace_id "nullable, no FK"
-    AUDIT_LOG : string actor_id "user id, no FK"
-    AUDIT_LOG : string actor_name
-    AUDIT_LOG : string action
-    AUDIT_LOG : string target_type "nullable"
-    AUDIT_LOG : string target_id "nullable"
-    AUDIT_LOG : json before_state "nullable"
-    AUDIT_LOG : json after_state "nullable"
-    AUDIT_LOG : datetime created_at "indexed"
+    AUDIT_LOG {
+        string id PK "aud_*"
+        string organization_id FK
+        string workspace_id "nullable, no FK"
+        string actor_id "user id, no FK"
+        string actor_name
+        string action
+        string target_type "nullable"
+        string target_id "nullable"
+        json before_state "nullable"
+        json after_state "nullable"
+        datetime created_at "indexed"
+    }
 
-    NOTIFICATION : string id (pk) "ntf_*"
-    NOTIFICATION : string organization_id (fk)
-    NOTIFICATION : string user_id (fk)
-    NOTIFICATION : string type "execution_completed|new_review|..."
-    NOTIFICATION : string title
-    NOTIFICATION : string message
-    NOTIFICATION : string link "nullable"
-    NOTIFICATION : string channel "in_app|email|both"
-    NOTIFICATION : bool is_read
-    NOTIFICATION : datetime created_at
+    NOTIFICATION {
+        string id PK "ntf_*"
+        string organization_id FK
+        string user_id FK
+        string type "execution_completed|new_review|..."
+        string title
+        string message
+        string link "nullable"
+        string channel "in_app|email|both"
+        bool is_read
+        datetime created_at
+    }
 
-    NOTIFICATION_PREFERENCE : string id (pk) "npf_*"
-    NOTIFICATION_PREFERENCE : string user_id (fk)
-    NOTIFICATION_PREFERENCE : string event_type
-    NOTIFICATION_PREFERENCE : string channel
-    NOTIFICATION_PREFERENCE : bool enabled
+    NOTIFICATION_PREFERENCE {
+        string id PK "npf_*"
+        string user_id FK
+        string event_type
+        string channel
+        bool enabled
+    }
 
-    ANALYTICS_EVENT : string id (pk) "ae_*"
-    ANALYTICS_EVENT : string user_id "no FK"
-    ANALYTICS_EVENT : string org_id "no FK"
-    ANALYTICS_EVENT : string event_type "user.signup|solver.solve|marketplace.publish|..."
-    ANALYTICS_EVENT : string country_code "nullable"
-    ANALYTICS_EVENT : json metadata "JSON payload"
-    ANALYTICS_EVENT : datetime created_at "indexed"
+    ANALYTICS_EVENT {
+        string id PK "ae_*"
+        string user_id "no FK"
+        string org_id "no FK"
+        string event_type "user.signup|solver.solve|marketplace.publish|..."
+        string country_code "nullable"
+        json metadata "JSON payload"
+        datetime created_at "indexed"
+    }
 
-    PLATFORM_SETTING : string key (pk) "SOLVE_MAINTENANCE_MODE|instance_max_daily_solves|..."
-    PLATFORM_SETTING : string value "text"
-    PLATFORM_SETTING : string description "nullable"
-    PLATFORM_SETTING : datetime updated_at
-    PLATFORM_SETTING : string updated_by "nullable"
+    PLATFORM_SETTING {
+        string key PK "SOLVE_MAINTENANCE_MODE|instance_max_daily_solves|..."
+        string value "text"
+        string description "nullable"
+        datetime updated_at
+        string updated_by "nullable"
+    }
 
-    PLATFORM_SETTING_AUDIT : int id (pk) "autoincrement"
-    PLATFORM_SETTING_AUDIT : string setting_key "no FK"
-    PLATFORM_SETTING_AUDIT : string old_value "nullable"
-    PLATFORM_SETTING_AUDIT : string new_value "nullable"
-    PLATFORM_SETTING_AUDIT : string changed_by
-    PLATFORM_SETTING_AUDIT : string category "nullable"
-    PLATFORM_SETTING_AUDIT : datetime changed_at
+    PLATFORM_SETTING_AUDIT {
+        int id PK "autoincrement"
+        string setting_key "no FK"
+        string old_value "nullable"
+        string new_value "nullable"
+        string changed_by
+        string category "nullable"
+        datetime changed_at
+    }
 ```
 
 ## Critical points

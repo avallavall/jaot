@@ -25,77 +25,97 @@ erDiagram
 
     MODEL_PROJECT ||--o{ MODEL_EXECUTION : "runs (by id, no FK)"
 
-    ORGANIZATION : string id (pk) "org_*"
-    ORGANIZATION : string name
-    ORGANIZATION : string plan "free|starter|pro|business (a label, limits are instance-wide)"
-    ORGANIZATION : string owner_user_id (fk) "nullable"
-    ORGANIZATION : bool is_active
+    ORGANIZATION {
+        string id PK "org_*"
+        string name
+        string plan "free|starter|pro|business (a label, limits are instance-wide)"
+        string owner_user_id FK "nullable"
+        bool is_active
+    }
 
-    USER : string id (pk) "usr_*"
-    USER : string email (unique)
-    USER : string name "the one name every page shows"
-    USER : string organization_id (fk)
-    USER : string password_hash "nullable for API-key-only"
-    USER : bool email_verified
-    USER : string email_change_nonce "nullable, the latest email-change link"
-    USER : string role "admin|member"
+    USER {
+        string id PK "usr_*"
+        string email UK
+        string name "the one name every page shows"
+        string organization_id FK
+        string password_hash "nullable for API-key-only"
+        bool email_verified
+        string email_change_nonce "nullable, the latest email-change link"
+        string role "admin|member"
+    }
 
-    APIKEY : string id (pk) "key_*"
-    APIKEY : string user_id (fk)
-    APIKEY : string organization_id (fk)
-    APIKEY : string key_hash "SHA-256"
-    APIKEY : datetime expires_at "nullable"
+    APIKEY {
+        string id PK "key_*"
+        string user_id FK
+        string organization_id FK
+        string key_hash "SHA-256"
+        datetime expires_at "nullable"
+    }
 
-    REFRESHTOKEN : string id (pk) "rt_*"
-    REFRESHTOKEN : string user_id (fk)
-    REFRESHTOKEN : string jti (unique)
-    REFRESHTOKEN : datetime expires_at
-    REFRESHTOKEN : bool revoked
+    REFRESHTOKEN {
+        string id PK "rt_*"
+        string user_id FK
+        string jti UK
+        datetime expires_at
+        bool revoked
+    }
 
-    WORKSPACE : string id (pk) "wks_*"
-    WORKSPACE : string organization_id (fk)
-    WORKSPACE : string name
-    WORKSPACE : string description "nullable"
-    WORKSPACE : bool is_active
+    WORKSPACE {
+        string id PK "wks_*"
+        string organization_id FK
+        string name
+        string description "nullable"
+        bool is_active
+    }
 
-    WORKSPACE_MEMBER : string id (pk) "wkm_*"
-    WORKSPACE_MEMBER : string workspace_id (fk)
-    WORKSPACE_MEMBER : string user_id (fk)
-    WORKSPACE_MEMBER : string organization_id (fk)
-    WORKSPACE_MEMBER : string role "admin|editor|solver|viewer"
+    WORKSPACE_MEMBER {
+        string id PK "wkm_*"
+        string workspace_id FK
+        string user_id FK
+        string organization_id FK
+        string role "admin|editor|solver|viewer"
+    }
 
-    WORKSPACE_INVITE : string id (pk) "inv_*"
-    WORKSPACE_INVITE : string workspace_id (fk)
-    WORKSPACE_INVITE : string organization_id (fk)
-    WORKSPACE_INVITE : string role
-    WORKSPACE_INVITE : string method
-    WORKSPACE_INVITE : string token_hash (unique)
-    WORKSPACE_INVITE : datetime expires_at
-    WORKSPACE_INVITE : bool is_revoked
+    WORKSPACE_INVITE {
+        string id PK "inv_*"
+        string workspace_id FK
+        string organization_id FK
+        string role
+        string method
+        string token_hash UK
+        datetime expires_at
+        bool is_revoked
+    }
 
-    WORKSPACE_REMOVAL : string id (pk) "wkr_*"
-    WORKSPACE_REMOVAL : string workspace_id (fk)
-    WORKSPACE_REMOVAL : string user_id (fk)
-    WORKSPACE_REMOVAL : string organization_id (fk)
-    WORKSPACE_REMOVAL : datetime removed_at "an invite created before it is refused"
+    WORKSPACE_REMOVAL {
+        string id PK "wkr_*"
+        string workspace_id FK
+        string user_id FK
+        string organization_id FK
+        datetime removed_at "an invite created before it is refused"
+    }
 
-    MODEL_PROJECT : string id (pk) "mp_*"
-    MODEL_PROJECT : string organization_id (fk)
-    MODEL_PROJECT : string workspace_id (fk) "nullable"
-    MODEL_PROJECT : string name
-    MODEL_PROJECT : string status
+    MODEL_PROJECT {
+        string id PK "mp_*"
+        string organization_id FK
+        string workspace_id FK "nullable"
+        string name
+        string status
+    }
 
-    MODEL_EXECUTION : string id (pk) "exe_*"
-    MODEL_EXECUTION : string organization_id (fk)
-    MODEL_EXECUTION : string executed_by_user_id (fk) "nullable"
-    MODEL_EXECUTION : string model_project_id "nullable, no FK"
-    MODEL_EXECUTION : string model_project_version_id "nullable, no FK"
-    MODEL_EXECUTION : string organization_model_id "legacy opaque id, no FK"
-    MODEL_EXECUTION : string comparison_id (fk) "nullable, a solver-comparison run"
-    MODEL_EXECUTION : string status "pending|running|completed|failed|timeout|cancelled"
-    MODEL_EXECUTION : string solver_name "nullable"
-    MODEL_EXECUTION : string origin "default manual"
-    MODEL_EXECUTION : float objective_value "result"
+    MODEL_EXECUTION {
+        string id PK "exe_*"
+        string organization_id FK
+        string executed_by_user_id FK "nullable"
+        string model_project_id "nullable, no FK"
+        string model_project_version_id "nullable, no FK"
+        string organization_model_id "legacy opaque id, no FK"
+        string comparison_id FK "nullable, a solver-comparison run"
+        string status "pending|running|completed|failed|timeout|cancelled"
+        string solver_name "nullable"
+        string origin "default manual"
+        float objective_value "result"
+    }
 ```
 
 ## Notes

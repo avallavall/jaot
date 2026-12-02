@@ -25,100 +25,124 @@ erDiagram
     LLM_CONVERSATION ||--o{ LLM_MESSAGE : "contains_messages"
     LLM_CONVERSATION ||--o{ CONVERSATION_ATTACHMENT : "has_attachments"
 
-    ORGANIZATION : string id (pk)
-    ORGANIZATION : string name
+    ORGANIZATION {
+        string id PK
+        string name
+    }
 
-    WORKSPACE : string id (pk)
-    WORKSPACE : string organization_id (fk)
-    WORKSPACE : string name
+    WORKSPACE {
+        string id PK
+        string organization_id FK
+        string name
+    }
 
-    USER : string id (pk)
-    USER : string email
-    USER : string organization_id (fk)
+    USER {
+        string id PK
+        string email
+        string organization_id FK
+    }
 
-    MODEL_PROJECT : string id (pk) "mp_*"
-    MODEL_PROJECT : string organization_id (fk)
-    MODEL_PROJECT : string name
+    MODEL_PROJECT {
+        string id PK "mp_*"
+        string organization_id FK
+        string name
+    }
 
-    MODEL_BUILDER_DOCUMENT : string id (pk) "bld_*"
-    MODEL_BUILDER_DOCUMENT : string organization_id (fk)
-    MODEL_BUILDER_DOCUMENT : string created_by (fk to User) "nullable"
-    MODEL_BUILDER_DOCUMENT : string name
-    MODEL_BUILDER_DOCUMENT : json canvas_json "UI visual tree"
-    MODEL_BUILDER_DOCUMENT : json model_json "serialized model"
-    MODEL_BUILDER_DOCUMENT : datetime created_at
+    MODEL_BUILDER_DOCUMENT {
+        string id PK "bld_*"
+        string organization_id FK
+        string created_by FK "to user; nullable"
+        string name
+        json canvas_json "UI visual tree"
+        json model_json "serialized model"
+        datetime created_at
+    }
 
-    MODEL_VERSION : string id (pk) "ver_*"
-    MODEL_VERSION : string document_id (fk)
-    MODEL_VERSION : string organization_id (fk)
-    MODEL_VERSION : json canvas_json "snapshot at version time"
-    MODEL_VERSION : json model_json "snapshot at version time"
-    MODEL_VERSION : int sequence "auto-incrementing"
-    MODEL_VERSION : bool is_named "user gave it a name"
-    MODEL_VERSION : string version_name "nullable"
+    MODEL_VERSION {
+        string id PK "ver_*"
+        string document_id FK
+        string organization_id FK
+        json canvas_json "snapshot at version time"
+        json model_json "snapshot at version time"
+        int sequence "auto-incrementing"
+        bool is_named "user gave it a name"
+        string version_name "nullable"
+    }
 
-    SOLVE_TRIGGER : string id (pk) "trg_*"
-    SOLVE_TRIGGER : string organization_id (fk)
-    SOLVE_TRIGGER : string document_id (fk) "nullable, builder document"
-    SOLVE_TRIGGER : string version_id (fk) "nullable, RESTRICT: version pinned"
-    SOLVE_TRIGGER : string model_project_id (fk) "nullable, studio project"
-    SOLVE_TRIGGER : string model_project_version_id (fk) "nullable, RESTRICT: version pinned"
-    SOLVE_TRIGGER : string workspace_id (fk) "nullable"
-    SOLVE_TRIGGER : string created_by (fk to User) "nullable"
-    SOLVE_TRIGGER : string name
-    SOLVE_TRIGGER : string description "nullable"
-    SOLVE_TRIGGER : string trigger_secret "stored as a hash"
-    SOLVE_TRIGGER : string solver_name "nullable"
-    SOLVE_TRIGGER : string webhook_url
-    SOLVE_TRIGGER : string webhook_secret "nullable"
-    SOLVE_TRIGGER : json override_schema "input field mapping"
-    SOLVE_TRIGGER : bool is_enabled
-    SOLVE_TRIGGER : int total_runs "counter"
+    SOLVE_TRIGGER {
+        string id PK "trg_*"
+        string organization_id FK
+        string document_id FK "nullable, builder document"
+        string version_id FK "nullable, RESTRICT: version pinned"
+        string model_project_id FK "nullable, studio project"
+        string model_project_version_id FK "nullable, RESTRICT: version pinned"
+        string workspace_id FK "nullable"
+        string created_by FK "to user; nullable"
+        string name
+        string description "nullable"
+        string trigger_secret "stored as a hash"
+        string solver_name "nullable"
+        string webhook_url
+        string webhook_secret "nullable"
+        json override_schema "input field mapping"
+        bool is_enabled
+        int total_runs "counter"
+    }
 
-    TRIGGER_RUN : string id (pk) "trun_*"
-    TRIGGER_RUN : string trigger_id (fk)
-    TRIGGER_RUN : string organization_id (fk)
-    TRIGGER_RUN : string execution_id "id of the ModelExecution, no FK"
-    TRIGGER_RUN : string source "default manual"
-    TRIGGER_RUN : string status "pending|running|completed|failed"
-    TRIGGER_RUN : bool webhook_delivered "nullable"
-    TRIGGER_RUN : datetime created_at
-    TRIGGER_RUN : datetime completed_at "nullable"
+    TRIGGER_RUN {
+        string id PK "trun_*"
+        string trigger_id FK
+        string organization_id FK
+        string execution_id "id of the ModelExecution, no FK"
+        string source "default manual"
+        string status "pending|running|completed|failed"
+        bool webhook_delivered "nullable"
+        datetime created_at
+        datetime completed_at "nullable"
+    }
 
-    TRIGGER_SCHEDULE : string id (pk) "tsch_*"
-    TRIGGER_SCHEDULE : string trigger_id (fk) "unique"
-    TRIGGER_SCHEDULE : string organization_id (fk)
-    TRIGGER_SCHEDULE : string cron_expression "0 9 * * MON"
-    TRIGGER_SCHEDULE : string timezone "default UTC"
-    TRIGGER_SCHEDULE : bool is_enabled
-    TRIGGER_SCHEDULE : int consecutive_failures
-    TRIGGER_SCHEDULE : datetime last_run_at "nullable"
-    TRIGGER_SCHEDULE : datetime next_run_at "nullable"
-    TRIGGER_SCHEDULE : int beat_task_id "nullable, the Celery Beat PeriodicTask row"
+    TRIGGER_SCHEDULE {
+        string id PK "tsch_*"
+        string trigger_id FK "unique"
+        string organization_id FK
+        string cron_expression "0 9 * * MON"
+        string timezone "default UTC"
+        bool is_enabled
+        int consecutive_failures
+        datetime last_run_at "nullable"
+        datetime next_run_at "nullable"
+        int beat_task_id "nullable, the Celery Beat PeriodicTask row"
+    }
 
-    LLM_CONVERSATION : string id (pk) "conv_*"
-    LLM_CONVERSATION : string organization_id (fk)
-    LLM_CONVERSATION : string user_id (fk)
-    LLM_CONVERSATION : string model_id "nullable, no FK"
-    LLM_CONVERSATION : string model_project_id "nullable, no FK"
-    LLM_CONVERSATION : datetime expires_at "TTL: 24h default"
-    LLM_CONVERSATION : datetime created_at
+    LLM_CONVERSATION {
+        string id PK "conv_*"
+        string organization_id FK
+        string user_id FK
+        string model_id "nullable, no FK"
+        string model_project_id "nullable, no FK"
+        datetime expires_at "TTL: 24h default"
+        datetime created_at
+    }
 
-    LLM_MESSAGE : string id (pk) "msg_*"
-    LLM_MESSAGE : string conversation_id (fk)
-    LLM_MESSAGE : string role
-    LLM_MESSAGE : string content
-    LLM_MESSAGE : int input_tokens "nullable"
-    LLM_MESSAGE : int output_tokens "nullable"
-    LLM_MESSAGE : decimal cost_eur "nullable"
-    LLM_MESSAGE : datetime created_at
+    LLM_MESSAGE {
+        string id PK "msg_*"
+        string conversation_id FK
+        string role
+        string content
+        int input_tokens "nullable"
+        int output_tokens "nullable"
+        decimal cost_eur "nullable"
+        datetime created_at
+    }
 
-    CONVERSATION_ATTACHMENT : string id (pk) "att_*"
-    CONVERSATION_ATTACHMENT : string conversation_id (fk)
-    CONVERSATION_ATTACHMENT : string filename
-    CONVERSATION_ATTACHMENT : string mime_type
-    CONVERSATION_ATTACHMENT : string extracted_text
-    CONVERSATION_ATTACHMENT : datetime created_at
+    CONVERSATION_ATTACHMENT {
+        string id PK "att_*"
+        string conversation_id FK
+        string filename
+        string mime_type
+        string extracted_text
+        datetime created_at
+    }
 ```
 
 ## Critical points

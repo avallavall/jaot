@@ -33,95 +33,121 @@ erDiagram
 
     LLM_CONVERSATION ||--o{ FORMULATION_RATING : "triggers_feedback"
 
-    ORGANIZATION : string id (pk)
-    ORGANIZATION : string name
-    ORGANIZATION : bool is_verified "author badge"
+    ORGANIZATION {
+        string id PK
+        string name
+        bool is_verified "author badge"
+    }
 
-    USER : string id (pk)
-    USER : string email
-    USER : string slug "public username"
-    USER : string name "shown as the display name"
-    USER : string bio "profile"
+    USER {
+        string id PK
+        string email
+        string slug "public username"
+        string name "shown as the display name"
+        string bio "profile"
+    }
 
-    MODEL_PROJECT : string id (pk) "mp_* (or preserved legacy id)"
-    MODEL_PROJECT : string name
-    MODEL_PROJECT : string organization_id (fk) "author org"
-    MODEL_PROJECT : string source_type "builder|template|marketplace|import|..."
-    MODEL_PROJECT : string source_ref "origin listing/template id (forks)"
-    MODEL_PROJECT : string current_version_id "last commit"
+    MODEL_PROJECT {
+        string id PK "mp_* (or preserved legacy id)"
+        string name
+        string organization_id FK "author org"
+        string source_type "builder|template|marketplace|import|..."
+        string source_ref "origin listing/template id (forks)"
+        string current_version_id "last commit"
+    }
 
-    MODEL_PROJECT_LISTING : string model_project_id (pk/fk) "1:1 with the project"
-    MODEL_PROJECT_LISTING : string name "public name"
-    MODEL_PROJECT_LISTING : string category "finance|logistics|..."
-    MODEL_PROJECT_LISTING : string status "draft|published"
-    MODEL_PROJECT_LISTING : bool is_public
-    MODEL_PROJECT_LISTING : bool is_official "seeded from the template library"
-    MODEL_PROJECT_LISTING : string pinned_version_id "the version the marketplace serves"
-    MODEL_PROJECT_LISTING : string author_organization_id (fk)
-    MODEL_PROJECT_LISTING : string generator_type "nullable — generator facet (officials)"
-    MODEL_PROJECT_LISTING : json input_schema "nullable"
-    MODEL_PROJECT_LISTING : int total_executions
-    MODEL_PROJECT_LISTING : float avg_rating "auto-computed rollup"
+    MODEL_PROJECT_LISTING {
+        string model_project_id PK, FK "1:1 with the project"
+        string name "public name"
+        string category "finance|logistics|..."
+        string status "draft|published"
+        bool is_public
+        bool is_official "seeded from the template library"
+        string pinned_version_id "the version the marketplace serves"
+        string author_organization_id FK
+        string generator_type "nullable — generator facet (officials)"
+        json input_schema "nullable"
+        int total_executions
+        float avg_rating "auto-computed rollup"
+    }
 
-    MODEL_PROJECT_VERSION : string id (pk) "mpv_*"
-    MODEL_PROJECT_VERSION : string model_project_id (fk)
-    MODEL_PROJECT_VERSION : string organization_id (fk)
-    MODEL_PROJECT_VERSION : int sequence "unique per project"
-    MODEL_PROJECT_VERSION : json model_json
-    MODEL_PROJECT_VERSION : string content_hash
-    MODEL_PROJECT_VERSION : string commit_summary
+    MODEL_PROJECT_VERSION {
+        string id PK "mpv_*"
+        string model_project_id FK
+        string organization_id FK
+        int sequence "unique per project"
+        json model_json
+        string content_hash
+        string commit_summary
+    }
 
-    USER_FAVORITE : string id (pk)
-    USER_FAVORITE : string user_id (fk)
-    USER_FAVORITE : string model_project_id (fk)
-    USER_FAVORITE : datetime created_at
+    USER_FAVORITE {
+        string id PK
+        string user_id FK
+        string model_project_id FK
+        datetime created_at
+    }
 
-    RECENT_MODEL : string id (pk)
-    RECENT_MODEL : string user_id (fk)
-    RECENT_MODEL : string model_project_id (fk)
-    RECENT_MODEL : datetime last_accessed
-    RECENT_MODEL : int access_count
+    RECENT_MODEL {
+        string id PK
+        string user_id FK
+        string model_project_id FK
+        datetime last_accessed
+        int access_count
+    }
 
-    MODEL_VIEW_EVENT : string id (pk) "mve_*"
-    MODEL_VIEW_EVENT : string model_project_id (fk)
-    MODEL_VIEW_EVENT : string event_type "impression|view"
-    MODEL_VIEW_EVENT : string viewer_organization_id "nullable (anonymous)"
-    MODEL_VIEW_EVENT : string viewer_country "nullable"
-    MODEL_VIEW_EVENT : datetime created_at
+    MODEL_VIEW_EVENT {
+        string id PK "mve_*"
+        string model_project_id FK
+        string event_type "impression|view"
+        string viewer_organization_id "nullable (anonymous)"
+        string viewer_country "nullable"
+        datetime created_at
+    }
 
-    MODEL_REVIEW : string id (pk)
-    MODEL_REVIEW : string model_project_id (fk)
-    MODEL_REVIEW : string user_id (fk)
-    MODEL_REVIEW : string organization_id (fk)
-    MODEL_REVIEW : int rating "1-5"
-    MODEL_REVIEW : string title "nullable"
-    MODEL_REVIEW : string comment "nullable"
-    MODEL_REVIEW : bool is_visible
-    MODEL_REVIEW : bool is_reported
+    MODEL_REVIEW {
+        string id PK
+        string model_project_id FK
+        string user_id FK
+        string organization_id FK
+        int rating "1-5"
+        string title "nullable"
+        string comment "nullable"
+        bool is_visible
+        bool is_reported
+    }
 
-    MODEL_REVIEW_REPORT : string id (pk) "rrp_*"
-    MODEL_REVIEW_REPORT : string review_id (fk)
-    MODEL_REVIEW_REPORT : string user_id (fk)
-    MODEL_REVIEW_REPORT : string organization_id (fk)
-    MODEL_REVIEW_REPORT : string reason "nullable"
+    MODEL_REVIEW_REPORT {
+        string id PK "rrp_*"
+        string review_id FK
+        string user_id FK
+        string organization_id FK
+        string reason "nullable"
+    }
 
-    FORMULATION_RATING : string id (pk) "frt_*"
-    FORMULATION_RATING : string conversation_id (fk)
-    FORMULATION_RATING : string user_id (fk)
-    FORMULATION_RATING : string organization_id (fk)
-    FORMULATION_RATING : string zone
-    FORMULATION_RATING : string rating
-    FORMULATION_RATING : string comment "nullable"
+    FORMULATION_RATING {
+        string id PK "frt_*"
+        string conversation_id FK
+        string user_id FK
+        string organization_id FK
+        string zone
+        string rating
+        string comment "nullable"
+    }
 
-    VERIFICATION_REQUEST : string id (pk) "vrf_*"
-    VERIFICATION_REQUEST : string organization_id (fk)
-    VERIFICATION_REQUEST : string requested_by (fk)
-    VERIFICATION_REQUEST : string status
-    VERIFICATION_REQUEST : datetime created_at
+    VERIFICATION_REQUEST {
+        string id PK "vrf_*"
+        string organization_id FK
+        string requested_by FK
+        string status
+        datetime created_at
+    }
 
-    LLM_CONVERSATION : string id (pk) "conv_*"
-    LLM_CONVERSATION : string organization_id (fk)
-    LLM_CONVERSATION : string model_project_id "nullable — studio-scoped chats"
+    LLM_CONVERSATION {
+        string id PK "conv_*"
+        string organization_id FK
+        string model_project_id "nullable — studio-scoped chats"
+    }
 ```
 
 ## Critical points

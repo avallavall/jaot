@@ -26,7 +26,7 @@ sequenceDiagram
     API->>PSS: get_all_values(db)
     PSS->>DB: SELECT * FROM platform_settings
     DB-->>PSS: rows
-    PSS->>PSS: registry default for any key with no row; mask secrets as ****
+    PSS->>PSS: registry default for any key with no row, secrets masked as ****
     PSS-->>API: {key: {value, default_value, is_modified, source, ...}}
     API->>Frontend: 200 {settings}
     Frontend->>Frontend: Tabs grouped by operator task, built from the categories the API returned
