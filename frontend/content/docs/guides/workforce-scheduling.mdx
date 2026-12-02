@@ -5,7 +5,7 @@ order: 27
 category: "hr"
 difficulty: "intermediate"
 domain: "Services"
-templateCount: 2
+templateCount: 4
 ---
 
 # Workforce Scheduling
@@ -44,6 +44,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 employees = [f"emp_{i}" for i in range(1, 11)]
 shifts = ["morning", "afternoon", "night"]
 days = ["mon", "tue", "wed", "thu", "fri"]
@@ -64,10 +70,10 @@ for e in employees:
 # Objective: minimize total cost (8-hour shifts)
 objective = {
     "sense": "minimize",
-    "coefficients": {
+    "expression": linear({
         f"{e}_{d}_{s}": cost[e] * 8
         for e in employees for d in days for s in shifts
-    },
+    }),
 }
 
 constraints = []
@@ -77,9 +83,7 @@ for d in days:
     for s in shifts:
         constraints.append({
             "name": f"coverage_{d}_{s}",
-            "coefficients": {f"{e}_{d}_{s}": 1 for e in employees},
-            "sense": ">=",
-            "rhs": 2,
+            "expression": linear({f"{e}_{d}_{s}": 1 for e in employees}) + " >= 2",
         })
 
 # Each employee works at most 1 shift per day
@@ -87,18 +91,14 @@ for e in employees:
     for d in days:
         constraints.append({
             "name": f"one_shift_{e}_{d}",
-            "coefficients": {f"{e}_{d}_{s}": 1 for s in shifts},
-            "sense": "<=",
-            "rhs": 1,
+            "expression": linear({f"{e}_{d}_{s}": 1 for s in shifts}) + " <= 1",
         })
 
 # Each employee works at most 5 shifts per week
 for e in employees:
     constraints.append({
         "name": f"max_shifts_{e}",
-        "coefficients": {f"{e}_{d}_{s}": 1 for d in days for s in shifts},
-        "sense": "<=",
-        "rhs": 5,
+        "expression": linear({f"{e}_{d}_{s}": 1 for d in days for s in shifts}) + " <= 5",
     })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -126,23 +126,15 @@ curl -X POST https://jaot.io/api/v2/solve \
     "variables": [
       {"name": "emp_1_mon_morning", "type": "binary"},
       {"name": "emp_1_mon_afternoon", "type": "binary"},
-      {"name": "emp_1_mon_night", "type": "binary"}
+      {"name": "emp_1_mon_night", "type": "binary"},
+      {"name": "emp_2_mon_morning", "type": "binary"}
     ],
     "objective": {
       "sense": "minimize",
-      "coefficients": {
-        "emp_1_mon_morning": 168,
-        "emp_1_mon_afternoon": 168,
-        "emp_1_mon_night": 168
-      }
+      "expression": "168*emp_1_mon_morning + 168*emp_1_mon_afternoon + 168*emp_1_mon_night + 176*emp_2_mon_morning"
     },
     "constraints": [
-      {
-        "name": "coverage_mon_morning",
-        "coefficients": {"emp_1_mon_morning": 1, "emp_2_mon_morning": 1},
-        "sense": ">=",
-        "rhs": 2
-      }
+      {"name": "coverage_mon_morning", "expression": "emp_1_mon_morning + emp_2_mon_morning >= 2"}
     ]
   }'
 ```
@@ -152,8 +144,10 @@ The solver assigns the lowest-cost employees first while ensuring every shift ha
 
 ## Recommended Templates
 
-- **[Employee Scheduling Optimizer](/builder/templates/employee_scheduling)** -- pre-built template with shift coverage, availability, and fairness constraints
-- **[Assignment Optimizer](/builder/templates/workforce_assignment)** -- general-purpose assignment model adaptable to workforce allocation
+- **[Employee Scheduling](/builder/templates/employee_scheduling)** -- create optimal shift schedules that meet coverage requirements while minimizing labour cost and respecting availability
+- **[Task Assignment](/builder/templates/assignment)** -- assign workers to tasks one-to-one to minimize total cost while ensuring every task is covered
+- **[Workforce Assignment](/builder/templates/workforce_assignment)** -- assign workers to tasks one-to-one to minimize total cost or maximize team efficiency
+- **[Training Program Selection](/builder/templates/training_program_selection)** -- choose which training courses to offer employees to maximize skill coverage within a limited training budget
 
 ## Next Steps
 

@@ -5,7 +5,7 @@ order: 23
 category: "telecom"
 difficulty: "advanced"
 domain: "Technology"
-templateCount: 1
+templateCount: 3
 ---
 
 # Telecom Network Planning
@@ -51,6 +51,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 candidates = 10
 zones = 20
 max_towers = 5
@@ -89,24 +95,20 @@ for j in range(zones):
 # Maximize population covered
 objective = {
     "sense": "maximize",
-    "coefficients": {f"covered_{j}": population[j] for j in range(zones)},
+    "expression": linear({f"covered_{j}": population[j] for j in range(zones)}),
 }
 
 constraints = []
 # Budget constraint
 constraints.append({
     "name": "budget",
-    "coefficients": {f"tower_{i}": tower_cost[i] for i in range(candidates)},
-    "sense": "<=",
-    "rhs": budget,
+    "expression": linear({f"tower_{i}": tower_cost[i] for i in range(candidates)}) + f" <= {budget}",
 })
 
 # Max towers
 constraints.append({
     "name": "max_towers",
-    "coefficients": {f"tower_{i}": 1 for i in range(candidates)},
-    "sense": "<=",
-    "rhs": max_towers,
+    "expression": linear({f"tower_{i}": 1 for i in range(candidates)}) + f" <= {max_towers}",
 })
 
 # Zone coverage: covered_j <= sum of towers that can reach zone j
@@ -117,17 +119,13 @@ for j in range(zones):
         coeff[f"covered_{j}"] = -1
         constraints.append({
             "name": f"coverage_{j}",
-            "coefficients": coeff,
-            "sense": ">=",
-            "rhs": 0,
+            "expression": linear(coeff) + " >= 0",
         })
     else:
         # No tower can cover this zone
         constraints.append({
             "name": f"coverage_{j}",
-            "coefficients": {f"covered_{j}": 1},
-            "sense": "==",
-            "rhs": 0,
+            "expression": linear({f"covered_{j}": 1}) + " == 0",
         })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -157,32 +155,18 @@ for i in range(candidates):
   "variables": [
     {"name": "tower_0", "type": "binary"},
     {"name": "tower_1", "type": "binary"},
+    {"name": "tower_8", "type": "binary"},
     {"name": "covered_0", "type": "binary"},
     {"name": "covered_1", "type": "binary"}
   ],
   "objective": {
     "sense": "maximize",
-    "coefficients": {"covered_0": 12, "covered_1": 8}
+    "expression": "12*covered_0 + 8*covered_1"
   },
   "constraints": [
-    {
-      "name": "budget",
-      "coefficients": {"tower_0": 60, "tower_1": 80},
-      "sense": "<=",
-      "rhs": 500
-    },
-    {
-      "name": "max_towers",
-      "coefficients": {"tower_0": 1, "tower_1": 1},
-      "sense": "<=",
-      "rhs": 5
-    },
-    {
-      "name": "coverage_0",
-      "coefficients": {"tower_0": 1, "tower_8": 1, "covered_0": -1},
-      "sense": ">=",
-      "rhs": 0
-    }
+    {"name": "budget", "expression": "60*tower_0 + 80*tower_1 <= 500"},
+    {"name": "max_towers", "expression": "tower_0 + tower_1 <= 5"},
+    {"name": "coverage_0", "expression": "tower_0 + tower_8 - covered_0 >= 0"}
   ]
 }
 ```
@@ -190,7 +174,10 @@ for i in range(candidates):
 
 ## Templates
 
-Build telecom network models with the **[Custom Optimization](/builder/templates/custom)** template. Define your candidate sites, coverage zones, and budget to find the optimal tower placement strategy.
+- **[Cell Tower Placement](/builder/templates/cell_tower_placement)** -- determine optimal locations for cell towers to maximize population coverage while minimizing infrastructure costs
+- **[Bandwidth Allocation](/builder/templates/bandwidth_allocation)** -- allocate limited bandwidth across services and customers to maximize network utilization and revenue
+- **[Network Redundancy](/builder/templates/network_redundancy)** -- design a minimum-cost redundant network ensuring every node has at least two independent paths
+- **[Custom Problem](/builder/templates/custom)** -- define your own variables, constraints, and objective when none of these fit
 
 ## Next Steps
 

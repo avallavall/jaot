@@ -10,18 +10,18 @@ JAOT provides a library of pre-built optimization templates covering common prob
 
 ## Overview
 
-The template library includes models organized into **34 categories** spanning manufacturing, finance, logistics, energy, healthcare, and more. Each template defines a complete optimization model with variables, constraints, an objective function, and an input schema for your data.
+The template library includes **102 templates** organized into **34 categories** spanning manufacturing, finance, logistics, energy, healthcare, and more. Each template defines a complete optimization model with variables, constraints, an objective function, and an input schema for your data.
 
 ## Browsing Templates
 
-Navigate to **Builder > Templates** to open the gallery. Templates are displayed as cards grouped by category, each showing:
+Open **Templates** in the sidebar, or pick **From template** in the new-model launcher. Both lead to the gallery at `/studio/templates`. Templates are displayed as cards, each showing:
 
-- **Template name** -- a descriptive title (e.g., "Knapsack Problem," "Vehicle Routing")
 - **Category** -- the industry or domain
+- **Template name** -- a descriptive title (e.g., "Item Selection (Knapsack)," "Vehicle Routing (VRP)")
 - **Description** -- a brief summary of what the template optimizes
-- **Input schema** -- what data you need to provide
+- **Use** -- the button that turns the template into a model
 
-You can filter by category or search by name to find a specific template.
+The search box filters the cards by name, description and category.
 
 ## Template Categories
 
@@ -43,15 +43,15 @@ The gallery labels each template with its own category, one of the thirty-four. 
 
 ## Using a Template
 
-1. **Select a template** -- Click on a template card to view its details, including the full description, input schema, and example input data.
+1. **Find a template** -- Search the gallery and read the card.
 
-2. **Review the input schema** -- Each template defines what data it expects. For example, a knapsack template requires items with names, values, and weights, plus a capacity limit.
+2. **Click Use** -- JAOT builds the model from the template's example data, saves it as a new model with a first version, and opens it in the [Model Workspace](/docs/studio/model-workspace). Variables, constraints, and the objective function are already in place.
 
-3. **Load into builder** -- Click **Use Template** to populate the builder canvas with the template's model structure. Variables, constraints, and the objective function are pre-configured.
+3. **Put in your own numbers** -- Edit the model in the Build tab: on the canvas, as JSON, or by asking the assistant.
 
-4. **Provide your data** -- Fill in the input fields with your specific values. The template's input schema tells you exactly what is needed.
+4. **Solve** -- Go to the Solve tab, pick a solver (or leave **Auto**) and run.
 
-5. **Solve** -- Run the optimization with your data. The SCIP solver processes the model and returns the optimal solution.
+The gallery always starts from the example data. To build a template from your own input in one step, send that input to the API (below): each template publishes an input schema that says what it expects. For example, the knapsack template requires items with names, values, and weights, plus a capacity limit.
 
 ### Example: Knapsack Problem
 
@@ -101,7 +101,7 @@ print(f"Selected items: {result['solution']}")
 
 ## Customizing Templates
 
-After loading a template into the builder, you have full control to modify it:
+A model created from a template is an ordinary model, so you have full control to modify it:
 
 - **Add variables** -- Introduce new decision variables with custom types and bounds
 - **Edit constraints** -- Modify expressions, change inequality directions, or adjust right-hand-side values
@@ -109,14 +109,14 @@ After loading a template into the builder, you have full control to modify it:
 - **Modify the objective** -- Change coefficients, add terms, or switch between minimize and maximize
 - **Remove components** -- Delete variables or constraints that do not apply to your use case
 
-All modifications are reflected in real time on the visual canvas.
+Every change is autosaved, and the other lenses of the workspace update to match.
 
 ## Templates via API
 
 Templates are also available through the REST API and MCP, so you can integrate them into automated workflows:
 
 ```bash
-# List all available templates (no auth required)
+# List all available templates (reading templates needs no authentication)
 curl https://jaot.io/api/v2/solve/templates
 
 # Get details for a specific template
@@ -129,6 +129,8 @@ curl -X POST https://jaot.io/api/v2/solve/templates/knapsack/solve \
   -d '{"capacity": 50, "items": [...]}'
 ```
 
+`POST /api/v2/projects/from-template/{template_id}` does what the **Use** button does: it creates a model from the template's example data and returns it.
+
 See the [Solve API reference](/docs/api/solve) for full request and response schemas.
 
 ## Templates vs. AI Assistant
@@ -136,6 +138,7 @@ See the [Solve API reference](/docs/api/solve) for full request and response sch
 | Aspect | Templates | AI Assistant |
 |--------|-----------|--------------|
 | **Speed** | Instant -- model is pre-built | Requires a conversation to generate |
+| **AI budget** | Uses none | Counts against the monthly AI budget, unless your organization brings its own key |
 | **Customization** | Modify after loading | Fully custom from the start |
 | **Best for** | Standard problem types with known structure | Novel problems, unique constraints, domain-specific requirements |
 

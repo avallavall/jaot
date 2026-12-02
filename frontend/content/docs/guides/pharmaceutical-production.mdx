@@ -5,7 +5,7 @@ order: 22
 category: "pharmaceutical"
 difficulty: "advanced"
 domain: "Healthcare & Pharma"
-templateCount: 1
+templateCount: 3
 ---
 
 # Pharmaceutical Production
@@ -51,6 +51,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 batches = 6
 lines = 3
 
@@ -77,52 +83,44 @@ for b in range(batches):
 # Continuous: start time of batch b
 for b in range(batches):
     variables.append({
-        "name": f"start_{b}", "type": "continuous", "lb": 0, "ub": 200,
+        "name": f"start_{b}", "type": "continuous", "lower_bound": 0, "upper_bound": 200,
     })
 
 # Makespan variable
 variables.append({
-    "name": "makespan", "type": "continuous", "lb": 0,
+    "name": "makespan", "type": "continuous", "lower_bound": 0,
 })
 
 # Minimize makespan
-objective = {"sense": "minimize", "coefficients": {"makespan": 1}}
+objective = {"sense": "minimize", "expression": "makespan"}
 
 constraints = []
 # Each batch assigned to exactly one line
 for b in range(batches):
     constraints.append({
         "name": f"assign_once_{b}",
-        "coefficients": {f"assign_{b}_{l}": 1 for l in range(lines)},
-        "sense": "==",
-        "rhs": 1,
+        "expression": linear({f"assign_{b}_{l}": 1 for l in range(lines)}) + " == 1",
     })
 
 # Line capacity: at most 2 batches per line (simplified)
 for l in range(lines):
     constraints.append({
         "name": f"line_cap_{l}",
-        "coefficients": {f"assign_{b}_{l}": 1 for b in range(batches)},
-        "sense": "<=",
-        "rhs": 2,
+        "expression": linear({f"assign_{b}_{l}": 1 for b in range(batches)}) + " <= 2",
     })
 
 # Makespan >= completion of every batch
 for b in range(batches):
     constraints.append({
         "name": f"makespan_b{b}",
-        "coefficients": {"makespan": 1, f"start_{b}": -1},
-        "sense": ">=",
-        "rhs": proc_time[b],
+        "expression": linear({"makespan": 1, f"start_{b}": -1}) + f" >= {proc_time[b]}",
     })
 
 # Shelf life: completion <= shelf_life
 for b in range(batches):
     constraints.append({
         "name": f"shelf_{b}",
-        "coefficients": {f"start_{b}": 1},
-        "sense": "<=",
-        "rhs": shelf_life[b] - proc_time[b],
+        "expression": linear({f"start_{b}": 1}) + f" <= {shelf_life[b] - proc_time[b]}",
     })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -152,32 +150,17 @@ for b in range(batches):
     {"name": "assign_0_0", "type": "binary"},
     {"name": "assign_0_1", "type": "binary"},
     {"name": "assign_0_2", "type": "binary"},
-    {"name": "start_0", "type": "continuous", "lb": 0, "ub": 200},
-    {"name": "makespan", "type": "continuous", "lb": 0}
+    {"name": "start_0", "type": "continuous", "lower_bound": 0, "upper_bound": 200},
+    {"name": "makespan", "type": "continuous", "lower_bound": 0}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {"makespan": 1}
+    "expression": "makespan"
   },
   "constraints": [
-    {
-      "name": "assign_once_0",
-      "coefficients": {"assign_0_0": 1, "assign_0_1": 1, "assign_0_2": 1},
-      "sense": "==",
-      "rhs": 1
-    },
-    {
-      "name": "makespan_b0",
-      "coefficients": {"makespan": 1, "start_0": -1},
-      "sense": ">=",
-      "rhs": 8
-    },
-    {
-      "name": "shelf_0",
-      "coefficients": {"start_0": 1},
-      "sense": "<=",
-      "rhs": 40
-    }
+    {"name": "assign_once_0", "expression": "assign_0_0 + assign_0_1 + assign_0_2 == 1"},
+    {"name": "makespan_b0", "expression": "makespan - start_0 >= 8"},
+    {"name": "shelf_0", "expression": "start_0 <= 40"}
   ]
 }
 ```
@@ -187,8 +170,10 @@ for b in range(batches):
 
 Build pharmaceutical scheduling models with these templates:
 
-- **[Production Planning Optimizer](/builder/templates/production_planning)** -- Adapt general production scheduling for pharmaceutical batch processes
-- **[Custom Optimization](/builder/templates/custom)** -- Full flexibility for GMP-compliant scheduling with changeover and shelf-life constraints
+- **[Trial Scheduling](/builder/templates/drug_trial_scheduling)** -- Schedule clinical trial phases across sites and time periods to minimize time-to-market while respecting regulatory and resource constraints
+- **[Batch Planning](/builder/templates/production_batch_planning)** -- Plan production batches of multiple drug products to meet demand while minimizing setup costs and waste
+- **[Drug Distribution](/builder/templates/drug_distribution)** -- Route pharmaceutical shipments from warehouses to pharmacies and hospitals to minimize logistics cost with temperature constraints
+- **[Custom Problem](/builder/templates/custom)** -- Full flexibility for GMP-compliant scheduling with changeover and shelf-life constraints
 
 ## Next Steps
 

@@ -35,7 +35,7 @@ A solver that cannot express the model still gets a row. The row carries `solver
 
 Queue one problem against several solvers.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Request Body
 
@@ -66,7 +66,7 @@ launch = httpx.post(
     f"{API_URL}/solvers/compare",
     headers=headers,
     json={
-        "project_id": "prj_a1b2c3d4",
+        "project_id": "mp_a1b2c3d4",
         "solver_names": ["scip", "highs", "cbc", "glpk", "jaos"],
         "settings": {"time_limit_seconds": 120},
     },
@@ -87,7 +87,7 @@ curl -X POST https://jaot.io/api/v2/solvers/compare \
   -H "Authorization: Bearer ok_live_your_key_here" \
   -H "Content-Type: application/json" \
   -d '{
-    "project_id": "prj_a1b2c3d4",
+    "project_id": "mp_a1b2c3d4",
     "solver_names": ["scip", "highs", "cbc", "glpk", "jaos"],
     "settings": {"time_limit_seconds": 120}
   }'
@@ -101,7 +101,7 @@ const launch = await fetch("https://jaot.io/api/v2/solvers/compare", {
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
-    project_id: "prj_a1b2c3d4",
+    project_id: "mp_a1b2c3d4",
     solver_names: ["scip", "highs", "cbc", "glpk", "jaos"],
     settings: { time_limit_seconds: 120 },
   }),
@@ -120,7 +120,7 @@ const { id } = await launch.json();
   "problem_name": "Line balancing",
   "batch_id": null,
   "source_kind": "model_project",
-  "model_project_id": "prj_a1b2c3d4",
+  "model_project_id": "mp_a1b2c3d4",
   "model_project_version_id": null,
   "settings": {
     "time_limit_seconds": 120,
@@ -192,7 +192,7 @@ When two or more solvers finish with `optimal` or `feasible`, the response carri
 
 List this organization's comparisons, newest first.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Query Parameters
 
@@ -225,7 +225,7 @@ List this organization's comparisons, newest first.
 
 One comparison and its table, whatever state it is in. This is the endpoint to poll.
 
-**Authentication:** Requires API key or JWT token. Returns 404 for a comparison belonging to another organization.
+**Authentication:** Requires an API key or a session cookie. Returns 404 for a comparison belonging to another organization.
 
 The response is the same `ComparisonDetail` shape the launch returned, with the rows filled in as solvers finish.
 
@@ -235,7 +235,7 @@ The response is the same `ComparisonDetail` shape the launch returned, with the 
 
 Stop a comparison before its next solver starts.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 A solve already inside a solver cannot be interrupted from outside, so the run in flight finishes and the worker stops before the next one. Rows that never got their turn are marked `cancelled`. Cancelling refunds no quota — the slots were charged at launch.
 
@@ -247,7 +247,7 @@ Cancelling a comparison that is already `completed`, `failed` or `cancelled` doe
 
 Queue a matrix: one model project's JModel source, compiled against several datasets, each row run by every solver.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Request Body
 
@@ -278,8 +278,8 @@ launch = httpx.post(
     f"{API_URL}/solvers/compare/batches",
     headers=headers,
     json={
-        "project_id": "prj_a1b2c3d4",
-        "dataset_ids": ["dst_january", "dst_february", "dst_march"],
+        "project_id": "mp_a1b2c3d4",
+        "dataset_ids": ["mpd_january", "mpd_february", "mpd_march"],
         "solver_names": ["scip", "highs", "cbc", "glpk", "jaos"],
         "settings": {"time_limit_seconds": 120},
     },
@@ -301,8 +301,8 @@ curl -X POST https://jaot.io/api/v2/solvers/compare/batches \
   -H "Authorization: Bearer ok_live_your_key_here" \
   -H "Content-Type: application/json" \
   -d '{
-    "project_id": "prj_a1b2c3d4",
-    "dataset_ids": ["dst_january", "dst_february", "dst_march"],
+    "project_id": "mp_a1b2c3d4",
+    "dataset_ids": ["mpd_january", "mpd_february", "mpd_march"],
     "solver_names": ["scip", "highs", "cbc", "glpk", "jaos"]
   }'
 ```
@@ -315,8 +315,8 @@ const launch = await fetch("https://jaot.io/api/v2/solvers/compare/batches", {
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
-    project_id: "prj_a1b2c3d4",
-    dataset_ids: ["dst_january", "dst_february", "dst_march"],
+    project_id: "mp_a1b2c3d4",
+    dataset_ids: ["mpd_january", "mpd_february", "mpd_march"],
     solver_names: ["scip", "highs", "cbc", "glpk", "jaos"],
   }),
 });
@@ -331,7 +331,7 @@ const { batch_id } = await launch.json();
 {
   "batch_id": "cmb_44e1b0a9",
   "status": "pending",
-  "project_id": "prj_a1b2c3d4",
+  "project_id": "mp_a1b2c3d4",
   "project_name": "Line balancing",
   "model_project_version_id": null,
   "settings": {"time_limit_seconds": 120, "gap_tolerance": 0.0001, "threads": 4},
@@ -340,7 +340,7 @@ const { batch_id } = await launch.json();
   "rows": [
     {
       "comparison_id": "cmp_11aa22bb",
-      "dataset_id": "dst_january",
+      "dataset_id": "mpd_january",
       "dataset_name": "January",
       "status": "pending",
       "problem_class": null,
@@ -352,7 +352,7 @@ const { batch_id } = await launch.json();
         {"solver_name": "highs", "status": "pending", "solver_status": null},
         {"solver_name": "cbc", "status": "pending", "solver_status": null},
         {"solver_name": "glpk", "status": "pending", "solver_status": null},
-    {"solver_name": "jaos", "status": "pending", "solver_status": null}
+        {"solver_name": "jaos", "status": "pending", "solver_status": null}
       ]
     }
   ],
@@ -373,7 +373,7 @@ The matrix has no stored status of its own. `status` is derived from its rows: `
 
 List this organization's matrices, newest first.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Query Parameters
 
@@ -391,7 +391,7 @@ List this organization's matrices, newest first.
     {
       "batch_id": "cmb_44e1b0a9",
       "status": "completed",
-      "project_id": "prj_a1b2c3d4",
+      "project_id": "mp_a1b2c3d4",
       "project_name": "Line balancing",
       "dataset_count": 3,
       "solver_names": ["scip", "highs", "cbc", "glpk", "jaos"],
@@ -409,7 +409,7 @@ List this organization's matrices, newest first.
 
 One matrix, whatever state it is in. This is the endpoint to poll.
 
-**Authentication:** Requires API key or JWT token. Returns 404 for a matrix belonging to another organization.
+**Authentication:** Requires an API key or a session cookie. Returns 404 for a matrix belonging to another organization.
 
 ---
 
@@ -417,7 +417,7 @@ One matrix, whatever state it is in. This is the endpoint to poll.
 
 Stop every row that has not finished.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 Same rule as a single comparison: the run in flight finishes, nothing after it starts, and no quota is refunded.
 
@@ -425,12 +425,12 @@ Same rule as a single comparison: the run in flight finishes, nothing after it s
 
 ## Errors
 
-| HTTP Code | Error | Description |
+| HTTP Code | `detail.error` | Description |
 |-----------|-------|-------------|
-| 401 | `unauthorized` | Missing or invalid API key |
+| 401 | -- | Missing or invalid API key |
 | 403 | `variable_limit_exceeded` | The compiled model is past this instance's variable cap |
 | 403 | `daily_solve_quota_exceeded` | The comparison needs more solves than the daily limit leaves |
-| 404 | `not_found` | Comparison, matrix, project, version or dataset not found in your organization |
+| 404 | -- | Comparison, matrix, project, version or dataset not found in your organization |
 | 422 | `no_solver_can_run_this_model` | None of the named solvers can express the model. `reasons` names each one's reason. |
 | 422 | `model_cannot_be_compared` | The stored project model is not a problem this platform can solve. `problems` lists up to three reasons. |
 | 422 | `project_has_no_jmodel_source` | A matrix was asked for on a model with no JModel source |
@@ -438,7 +438,7 @@ Same rule as a single comparison: the run in flight finishes, nothing after it s
 | 429 | `rate_limit_exceeded` | Organization request rate limit |
 | 503 | `enqueue_failed` | The broker refused the job. The comparison exists and says so; retry shortly. |
 
-A `403` on the quota is charged before it is raised: `check_rate_limit` spends one slot per call and takes no cost argument, so a comparison rejected on its last solver has already spent the slots of the ones before it. This is written down as debt D-30 rather than hidden.
+A `403` on the quota costs nothing: all the slots a comparison needs are taken in one call, so a request the quota cannot cover is refused before any slot is spent.
 
 ## MCP
 

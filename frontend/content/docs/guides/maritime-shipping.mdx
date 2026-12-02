@@ -5,7 +5,7 @@ order: 13
 category: "maritime"
 difficulty: "advanced"
 domain: "Logistics"
-templateCount: 1
+templateCount: 3
 ---
 
 # Maritime Shipping
@@ -73,75 +73,32 @@ response = httpx.post(f"{API_URL}/solve", headers=headers, json={
     ],
     "objective": {
         "sense": "minimize",
-        "coefficients": {
-            "vessel1_singapore": 45000, "vessel1_shanghai": 38000,
-            "vessel1_busan": 32000, "vessel1_rotterdam": 65000,
-            "vessel1_hamburg": 68000,
-            "vessel2_singapore": 52000, "vessel2_shanghai": 42000,
-            "vessel2_busan": 36000, "vessel2_rotterdam": 58000,
-            "vessel2_hamburg": 61000,
-            "vessel3_singapore": 48000, "vessel3_shanghai": 40000,
-            "vessel3_busan": 34000, "vessel3_rotterdam": 72000,
-            "vessel3_hamburg": 75000,
-        },
+        "expression": "45000*vessel1_singapore + 38000*vessel1_shanghai + 32000*vessel1_busan + 65000*vessel1_rotterdam + 68000*vessel1_hamburg + 52000*vessel2_singapore + 42000*vessel2_shanghai + 36000*vessel2_busan + 58000*vessel2_rotterdam + 61000*vessel2_hamburg + 48000*vessel3_singapore + 40000*vessel3_shanghai + 34000*vessel3_busan + 72000*vessel3_rotterdam + 75000*vessel3_hamburg",
     },
     "constraints": [
         {
             "name": "singapore_served",
-            "coefficients": {
-                "vessel1_singapore": 1, "vessel2_singapore": 1,
-                "vessel3_singapore": 1
-            },
-            "sense": ">=",
-            "rhs": 1,
+            "expression": "vessel1_singapore + vessel2_singapore + vessel3_singapore >= 1",
         },
         {
             "name": "shanghai_served",
-            "coefficients": {
-                "vessel1_shanghai": 1, "vessel2_shanghai": 1,
-                "vessel3_shanghai": 1
-            },
-            "sense": ">=",
-            "rhs": 1,
+            "expression": "vessel1_shanghai + vessel2_shanghai + vessel3_shanghai >= 1",
         },
         {
             "name": "rotterdam_served",
-            "coefficients": {
-                "vessel1_rotterdam": 1, "vessel2_rotterdam": 1,
-                "vessel3_rotterdam": 1
-            },
-            "sense": ">=",
-            "rhs": 1,
+            "expression": "vessel1_rotterdam + vessel2_rotterdam + vessel3_rotterdam >= 1",
         },
         {
             "name": "vessel1_max_ports",
-            "coefficients": {
-                "vessel1_singapore": 1, "vessel1_shanghai": 1,
-                "vessel1_busan": 1, "vessel1_rotterdam": 1,
-                "vessel1_hamburg": 1
-            },
-            "sense": "<=",
-            "rhs": 3,
+            "expression": "vessel1_singapore + vessel1_shanghai + vessel1_busan + vessel1_rotterdam + vessel1_hamburg <= 3",
         },
         {
             "name": "vessel2_max_ports",
-            "coefficients": {
-                "vessel2_singapore": 1, "vessel2_shanghai": 1,
-                "vessel2_busan": 1, "vessel2_rotterdam": 1,
-                "vessel2_hamburg": 1
-            },
-            "sense": "<=",
-            "rhs": 3,
+            "expression": "vessel2_singapore + vessel2_shanghai + vessel2_busan + vessel2_rotterdam + vessel2_hamburg <= 3",
         },
         {
             "name": "vessel3_max_ports",
-            "coefficients": {
-                "vessel3_singapore": 1, "vessel3_shanghai": 1,
-                "vessel3_busan": 1, "vessel3_rotterdam": 1,
-                "vessel3_hamburg": 1
-            },
-            "sense": "<=",
-            "rhs": 3,
+            "expression": "vessel3_singapore + vessel3_shanghai + vessel3_busan + vessel3_rotterdam + vessel3_hamburg <= 3",
         },
     ],
 })
@@ -173,76 +130,15 @@ for var in result["variables"]:
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "vessel1_singapore": 45000, "vessel1_shanghai": 38000,
-      "vessel1_busan": 32000, "vessel1_rotterdam": 65000,
-      "vessel1_hamburg": 68000,
-      "vessel2_singapore": 52000, "vessel2_shanghai": 42000,
-      "vessel2_busan": 36000, "vessel2_rotterdam": 58000,
-      "vessel2_hamburg": 61000,
-      "vessel3_singapore": 48000, "vessel3_shanghai": 40000,
-      "vessel3_busan": 34000, "vessel3_rotterdam": 72000,
-      "vessel3_hamburg": 75000
-    }
+    "expression": "45000*vessel1_singapore + 38000*vessel1_shanghai + 32000*vessel1_busan + 65000*vessel1_rotterdam + 68000*vessel1_hamburg + 52000*vessel2_singapore + 42000*vessel2_shanghai + 36000*vessel2_busan + 58000*vessel2_rotterdam + 61000*vessel2_hamburg + 48000*vessel3_singapore + 40000*vessel3_shanghai + 34000*vessel3_busan + 72000*vessel3_rotterdam + 75000*vessel3_hamburg"
   },
   "constraints": [
-    {
-      "name": "singapore_served",
-      "coefficients": {
-        "vessel1_singapore": 1, "vessel2_singapore": 1,
-        "vessel3_singapore": 1
-      },
-      "sense": ">=",
-      "rhs": 1
-    },
-    {
-      "name": "shanghai_served",
-      "coefficients": {
-        "vessel1_shanghai": 1, "vessel2_shanghai": 1,
-        "vessel3_shanghai": 1
-      },
-      "sense": ">=",
-      "rhs": 1
-    },
-    {
-      "name": "rotterdam_served",
-      "coefficients": {
-        "vessel1_rotterdam": 1, "vessel2_rotterdam": 1,
-        "vessel3_rotterdam": 1
-      },
-      "sense": ">=",
-      "rhs": 1
-    },
-    {
-      "name": "vessel1_max_ports",
-      "coefficients": {
-        "vessel1_singapore": 1, "vessel1_shanghai": 1,
-        "vessel1_busan": 1, "vessel1_rotterdam": 1,
-        "vessel1_hamburg": 1
-      },
-      "sense": "<=",
-      "rhs": 3
-    },
-    {
-      "name": "vessel2_max_ports",
-      "coefficients": {
-        "vessel2_singapore": 1, "vessel2_shanghai": 1,
-        "vessel2_busan": 1, "vessel2_rotterdam": 1,
-        "vessel2_hamburg": 1
-      },
-      "sense": "<=",
-      "rhs": 3
-    },
-    {
-      "name": "vessel3_max_ports",
-      "coefficients": {
-        "vessel3_singapore": 1, "vessel3_shanghai": 1,
-        "vessel3_busan": 1, "vessel3_rotterdam": 1,
-        "vessel3_hamburg": 1
-      },
-      "sense": "<=",
-      "rhs": 3
-    }
+    {"name": "singapore_served", "expression": "vessel1_singapore + vessel2_singapore + vessel3_singapore >= 1"},
+    {"name": "shanghai_served", "expression": "vessel1_shanghai + vessel2_shanghai + vessel3_shanghai >= 1"},
+    {"name": "rotterdam_served", "expression": "vessel1_rotterdam + vessel2_rotterdam + vessel3_rotterdam >= 1"},
+    {"name": "vessel1_max_ports", "expression": "vessel1_singapore + vessel1_shanghai + vessel1_busan + vessel1_rotterdam + vessel1_hamburg <= 3"},
+    {"name": "vessel2_max_ports", "expression": "vessel2_singapore + vessel2_shanghai + vessel2_busan + vessel2_rotterdam + vessel2_hamburg <= 3"},
+    {"name": "vessel3_max_ports", "expression": "vessel3_singapore + vessel3_shanghai + vessel3_busan + vessel3_rotterdam + vessel3_hamburg <= 3"}
   ]
 }
 ```
@@ -250,7 +146,10 @@ for var in result["variables"]:
 
 ## Templates
 
-- **[Custom Optimization](/builder/templates/custom)** -- build a maritime scheduling model with your fleet data, port network, and cargo requirements
+- **[Vessel Scheduling](/builder/templates/vessel_scheduling)** -- schedule cargo vessels across ports and time windows to maximize utilization and minimize voyage costs
+- **[Container Loading](/builder/templates/container_loading)** -- pack cargo items into shipping containers to maximize space utilization while respecting weight limits and stacking rules
+- **[Berth Allocation](/builder/templates/port_berth_allocation)** -- assign arriving vessels to port berths to minimize total waiting and handling time
+- **[Custom Problem](/builder/templates/custom)** -- build a maritime scheduling model with your fleet data, port network, and cargo requirements
 
 ## Next Steps
 

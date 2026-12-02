@@ -5,7 +5,7 @@ order: 5
 category: "textile"
 difficulty: "intermediate"
 domain: "Manufacturing"
-templateCount: 1
+templateCount: 2
 ---
 
 # Textile Manufacturing
@@ -50,42 +50,31 @@ headers = {"Authorization": "Bearer ok_live_your_key_here"}
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
     "variables": [
         # pattern_X = number of times to use cutting pattern X
-        {"name": "pattern_a", "type": "integer", "lb": 0},
-        {"name": "pattern_b", "type": "integer", "lb": 0},
-        {"name": "pattern_c", "type": "integer", "lb": 0},
-        {"name": "pattern_d", "type": "integer", "lb": 0},
+        {"name": "pattern_a", "type": "integer", "lower_bound": 0},
+        {"name": "pattern_b", "type": "integer", "lower_bound": 0},
+        {"name": "pattern_c", "type": "integer", "lower_bound": 0},
+        {"name": "pattern_d", "type": "integer", "lower_bound": 0},
     ],
     "objective": {
         "sense": "minimize",
-        "coefficients": {
-            "pattern_a": 1, "pattern_b": 1,
-            "pattern_c": 1, "pattern_d": 1,
-        },
+        "expression": "pattern_a + pattern_b + pattern_c + pattern_d",
     },
     "constraints": [
         {
             "name": "small_shirts_demand",
-            "coefficients": {"pattern_a": 4, "pattern_b": 2, "pattern_c": 0, "pattern_d": 1},
-            "sense": ">=",
-            "rhs": 200,
+            "expression": "4*pattern_a + 2*pattern_b + pattern_d >= 200",
         },
         {
             "name": "medium_shirts_demand",
-            "coefficients": {"pattern_a": 3, "pattern_b": 0, "pattern_c": 4, "pattern_d": 2},
-            "sense": ">=",
-            "rhs": 350,
+            "expression": "3*pattern_a + 4*pattern_c + 2*pattern_d >= 350",
         },
         {
             "name": "large_shirts_demand",
-            "coefficients": {"pattern_a": 0, "pattern_b": 3, "pattern_c": 2, "pattern_d": 3},
-            "sense": ">=",
-            "rhs": 250,
+            "expression": "3*pattern_b + 2*pattern_c + 3*pattern_d >= 250",
         },
         {
             "name": "xl_shirts_demand",
-            "coefficients": {"pattern_a": 1, "pattern_b": 2, "pattern_c": 1, "pattern_d": 1},
-            "sense": ">=",
-            "rhs": 150,
+            "expression": "pattern_a + 2*pattern_b + pattern_c + pattern_d >= 150",
         },
     ],
 })
@@ -99,43 +88,20 @@ for var in result["variables"]:
 ```json
 {
   "variables": [
-    {"name": "pattern_a", "type": "integer", "lb": 0},
-    {"name": "pattern_b", "type": "integer", "lb": 0},
-    {"name": "pattern_c", "type": "integer", "lb": 0},
-    {"name": "pattern_d", "type": "integer", "lb": 0}
+    {"name": "pattern_a", "type": "integer", "lower_bound": 0},
+    {"name": "pattern_b", "type": "integer", "lower_bound": 0},
+    {"name": "pattern_c", "type": "integer", "lower_bound": 0},
+    {"name": "pattern_d", "type": "integer", "lower_bound": 0}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "pattern_a": 1, "pattern_b": 1,
-      "pattern_c": 1, "pattern_d": 1
-    }
+    "expression": "pattern_a + pattern_b + pattern_c + pattern_d"
   },
   "constraints": [
-    {
-      "name": "small_shirts_demand",
-      "coefficients": {"pattern_a": 4, "pattern_b": 2, "pattern_c": 0, "pattern_d": 1},
-      "sense": ">=",
-      "rhs": 200
-    },
-    {
-      "name": "medium_shirts_demand",
-      "coefficients": {"pattern_a": 3, "pattern_b": 0, "pattern_c": 4, "pattern_d": 2},
-      "sense": ">=",
-      "rhs": 350
-    },
-    {
-      "name": "large_shirts_demand",
-      "coefficients": {"pattern_a": 0, "pattern_b": 3, "pattern_c": 2, "pattern_d": 3},
-      "sense": ">=",
-      "rhs": 250
-    },
-    {
-      "name": "xl_shirts_demand",
-      "coefficients": {"pattern_a": 1, "pattern_b": 2, "pattern_c": 1, "pattern_d": 1},
-      "sense": ">=",
-      "rhs": 150
-    }
+    {"name": "small_shirts_demand", "expression": "4*pattern_a + 2*pattern_b + pattern_d >= 200"},
+    {"name": "medium_shirts_demand", "expression": "3*pattern_a + 4*pattern_c + 2*pattern_d >= 350"},
+    {"name": "large_shirts_demand", "expression": "3*pattern_b + 2*pattern_c + 3*pattern_d >= 250"},
+    {"name": "xl_shirts_demand", "expression": "pattern_a + 2*pattern_b + pattern_c + pattern_d >= 150"}
   ]
 }
 ```
@@ -143,8 +109,8 @@ for var in result["variables"]:
 
 ## Templates
 
-- **[Bin Packing Optimizer](/builder/templates/bin_packing)** -- apply cutting stock optimization to minimize fabric waste across patterns
-- **[Production Planning Optimizer](/builder/templates/production_planning)** -- schedule garment production runs across sewing lines and shifts
+- **[Fabric Cutting](/builder/templates/fabric_cutting)** -- minimize fabric waste by optimizing cutting patterns for garment pieces across fabric rolls
+- **[Dye Batch Scheduling](/builder/templates/dye_batch_scheduling)** -- book every dyeing batch onto a machine that can take it, so the batches spend as little time waiting as possible
 
 ## Next Steps
 

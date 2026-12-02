@@ -6,24 +6,28 @@ order: 2
 
 # Usage Limits
 
-JAOT is free to use. Instead of credits or billing, the platform protects itself
-with per-organization rate limits and resource caps — all configurable by the
-instance administrator via the admin panel (`platform_settings`).
+JAOT is free to use. The platform protects itself with rate limits and resource
+caps — configurable by the instance administrator in the admin panel
+(`platform_settings`), except where this page says otherwise.
 
 ## Rate Limits
 
-API requests are rate-limited per organization to ensure fair usage across all
-tenants.
+Requests that start a solve are rate-limited per organization to ensure fair
+usage across all tenants.
 
 ### The limits, and what each one counts
 
-One limit covers every endpoint. The rows below it are separate guards on the
-sign-in and account endpoints, and they count something other than the
+The first limit covers every endpoint that starts a solve: `POST /api/v2/solve`
+and its async, multi-objective, template, import and infeasibility-analysis
+variants, a model or project solve, a dataset solve, and a solver comparison.
+The rows below it are separate guards, and they count something other than the
 organization.
 
 | What is limited | Per minute | Per day | Counted per | Setting |
 |-----------------|-----------|---------|-------------|---------|
-| Every API request | 120 | 50,000 | organization | `instance_rate_limit_per_minute`, `instance_rate_limit_per_day` |
+| Starting a solve | 120 | 50,000 | organization | `instance_rate_limit_per_minute`, `instance_rate_limit_per_day` |
+| Calling an endpoint that needs no authentication | 60 | 5,000 | client IP address | fixed, not a setting |
+| Calling the AI assistant | 300 | 5,000 | organization | `LLM_RATE_LIMIT_PER_MINUTE`, `LLM_RATE_LIMIT_PER_DAY` |
 | Signing in | 30 | 300 | client IP address | `AUTH_LOGIN_RATE_LIMIT_PER_MINUTE`, `AUTH_LOGIN_RATE_LIMIT_PER_DAY` |
 | Signing up | 10 | 50 | client IP address | `AUTH_SIGNUP_RATE_LIMIT_PER_MINUTE`, `AUTH_SIGNUP_RATE_LIMIT_PER_DAY` |
 | Asking for a password reset | -- | 3 per hour | email address | `AUTH_PASSWORD_RESET_RATE_LIMIT_PER_HOUR` |
@@ -34,23 +38,33 @@ The sign-in budget is shared by everyone behind the same connection, because it
 counts the network address rather than the account: it is there to slow down
 somebody guessing passwords.
 
-### Rate Limit Headers
+### When a Limit Is Exceeded
 
-Every API response includes rate limit headers:
+The API returns `429 Too Many Requests`. The body says which limit was hit and
+how many seconds to wait:
 
+```json
+{
+  "detail": {
+    "error": "rate_limit_exceeded",
+    "message": "You have exceeded your rate limit of 120 requests/minute",
+    "limit": 120,
+    "remaining": 0,
+    "reset_at": 1771495560,
+    "retry_after": 42
+  }
+}
 ```
-X-RateLimit-Limit: 120
-X-RateLimit-Remaining: 118
-X-RateLimit-Reset: 1719849600
-```
 
-When a limit is exceeded the API returns `429 Too Many Requests`; retry after
-the window shown in `X-RateLimit-Reset`.
+`reset_at` is a Unix time. The API sends no `X-RateLimit-*` headers; the numbers
+are in the body. The AI assistant endpoints also send `Retry-After`. A limit set
+to `0` is switched off.
 
 ## Solve Quotas and Caps
 
-Every cap ships **off**: `0` means no ceiling. An operator running a public
-instance sets real numbers; a private one usually leaves them alone.
+Every cap but the schedule interval ships **off**: `0` means no ceiling. An
+operator running a public instance sets real numbers; a private one usually
+leaves them alone.
 
 | Cap | Default | Setting |
 |-----|---------|---------|
@@ -58,9 +72,13 @@ instance sets real numbers; a private one usually leaves them alone.
 | Ceiling on one solve | 0 (no ceiling) | `instance_max_solve_time_seconds` |
 | Variables in one problem | 0 (no ceiling) | `instance_max_variables` |
 | Cron schedules | 0 (no ceiling) | `instance_max_cron_schedules` |
+| Shortest interval between two runs of a schedule | 60 minutes | `instance_min_cron_interval_minutes` |
 | Request body size | 0 (no ceiling) | `MAX_REQUEST_BODY_MB` in the environment |
 
-A solve asking for longer than the ceiling is clamped to it, not refused.
+A solve asking for longer than the ceiling is clamped to it, not refused. A
+problem with more variables than the cap, or a solve past the daily quota,
+answers **403**; `detail.error` is `variable_limit_exceeded` or
+`daily_solve_quota_exceeded`.
 
 A solve that exceeds its time limit is stopped by the solver first, then by the
 worker's kill switch; abandoned runs are reconciled by a background sweep, so
@@ -74,13 +92,13 @@ history never shows phantom "running" entries.
 
 The ceiling is on keys that are **live**, not on keys ever created: revoking one
 frees a slot immediately, and an expired key occupies none. Past the limit,
-`POST /api/v2/keys` answers **409** and names the number. The cap is per user, so
+`POST /api/v2/keys/` answers **409** and names the number. The cap is per user, so
 a colleague filling their own quota never stops you creating a key. Set the
 setting to `0` to remove the ceiling.
 
 ## AI Assistant Budget
 
 The AI assistant is governed by a monthly EUR budget
-(`LLM_MONTHLY_BUDGET_EUR`) on the instance's own API key. Organizations that
+(`LLM_MONTHLY_BUDGET_EUR`, 50 by default) on the instance's own API key. Organizations that
 configure their own Anthropic key (BYOK) are exempt from the budget — their
 usage costs the platform nothing.

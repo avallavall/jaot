@@ -5,7 +5,7 @@ order: 2
 category: "manufacturing"
 difficulty: "intermediate"
 domain: "Manufacturing"
-templateCount: 3
+templateCount: 4
 ---
 
 # Production Planning
@@ -49,32 +49,26 @@ headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
     "variables": [
-        {"name": "desks", "type": "integer", "lb": 0},
-        {"name": "chairs", "type": "integer", "lb": 0},
-        {"name": "bookshelves", "type": "integer", "lb": 0},
+        {"name": "desks", "type": "integer", "lower_bound": 0},
+        {"name": "chairs", "type": "integer", "lower_bound": 0},
+        {"name": "bookshelves", "type": "integer", "lower_bound": 0},
     ],
     "objective": {
         "sense": "maximize",
-        "coefficients": {"desks": 120, "chairs": 55, "bookshelves": 85},
+        "expression": "120*desks + 55*chairs + 85*bookshelves",
     },
     "constraints": [
         {
             "name": "cnc_machine_hours",
-            "coefficients": {"desks": 4, "chairs": 2, "bookshelves": 3},
-            "sense": "<=",
-            "rhs": 160,
+            "expression": "4*desks + 2*chairs + 3*bookshelves <= 160",
         },
         {
             "name": "assembly_labor_hours",
-            "coefficients": {"desks": 3, "chairs": 1.5, "bookshelves": 2},
-            "sense": "<=",
-            "rhs": 120,
+            "expression": "3*desks + 1.5*chairs + 2*bookshelves <= 120",
         },
         {
             "name": "lumber_board_feet",
-            "coefficients": {"desks": 8, "chairs": 3, "bookshelves": 6},
-            "sense": "<=",
-            "rhs": 500,
+            "expression": "8*desks + 3*chairs + 6*bookshelves <= 500",
         },
     ],
 })
@@ -87,33 +81,18 @@ for var in result["variables"]:
 ```json
 {
   "variables": [
-    {"name": "desks", "type": "integer", "lb": 0},
-    {"name": "chairs", "type": "integer", "lb": 0},
-    {"name": "bookshelves", "type": "integer", "lb": 0}
+    {"name": "desks", "type": "integer", "lower_bound": 0},
+    {"name": "chairs", "type": "integer", "lower_bound": 0},
+    {"name": "bookshelves", "type": "integer", "lower_bound": 0}
   ],
   "objective": {
     "sense": "maximize",
-    "coefficients": {"desks": 120, "chairs": 55, "bookshelves": 85}
+    "expression": "120*desks + 55*chairs + 85*bookshelves"
   },
   "constraints": [
-    {
-      "name": "cnc_machine_hours",
-      "coefficients": {"desks": 4, "chairs": 2, "bookshelves": 3},
-      "sense": "<=",
-      "rhs": 160
-    },
-    {
-      "name": "assembly_labor_hours",
-      "coefficients": {"desks": 3, "chairs": 1.5, "bookshelves": 2},
-      "sense": "<=",
-      "rhs": 120
-    },
-    {
-      "name": "lumber_board_feet",
-      "coefficients": {"desks": 8, "chairs": 3, "bookshelves": 6},
-      "sense": "<=",
-      "rhs": 500
-    }
+    {"name": "cnc_machine_hours", "expression": "4*desks + 2*chairs + 3*bookshelves <= 160"},
+    {"name": "assembly_labor_hours", "expression": "3*desks + 1.5*chairs + 2*bookshelves <= 120"},
+    {"name": "lumber_board_feet", "expression": "8*desks + 3*chairs + 6*bookshelves <= 500"}
   ]
 }
 ```
@@ -121,11 +100,14 @@ for var in result["variables"]:
 
 ## Templates
 
-- **[Production Planning Optimizer](/builder/templates/production_planning)** -- pre-configured model for multi-product scheduling with resource constraints
-- **[Custom Optimization](/builder/templates/custom)** -- build a model tailored to your specific production environment
+- **[Production Planning](/builder/templates/production_planning)** -- determine optimal production quantities for multiple products to maximize profit under resource constraints
+- **[Job Shop Scheduling](/builder/templates/job_shop_scheduling)** -- schedule every operation of every order on the machine it needs, so the last one finishes as early as possible
+- **[Quality Control Sampling](/builder/templates/quality_control_sampling)** -- choose how many items to sample from each production batch to meet defect-detection targets at minimum inspection cost
+- **[Raw Material Purchasing](/builder/templates/raw_material_purchasing)** -- decide how much of each raw material to buy from which supplier to meet production needs at lowest total cost
+- **[Custom Problem](/builder/templates/custom)** -- build a model tailored to your specific production environment
 
 ## Next Steps
 
-- **[Cutting & Packing](/docs/guides/cutting-and-packing)** -- Minimize material waste in cutting and packing operations `intermediate`
+- **[Cutting & Packing](/docs/guides/cutting-and-packing)** -- Minimize material waste in cutting and packing operations `advanced`
 - **[Supply Chain Planning](/docs/guides/supply-chain-planning)** -- Coordinate procurement, production, and distribution across your value chain `advanced`
 - **[Food & Beverage Production](/docs/guides/food-and-beverage)** -- Apply production planning principles to recipe formulation and batch scheduling `intermediate`

@@ -12,15 +12,16 @@ Everything in the workspace is a view of **one canonical model**. Whichever way 
 
 ## Creating a model
 
-From **My Models**, choose **New Model** to open the launcher. Every starting point creates a first-class model you can version and reuse:
+From **My Models**, choose **New model** (or **New Model** in the sidebar) to open the launcher. Every starting point creates a first-class model you can version and reuse:
 
-- **Blank** — start from an empty model.
 - **Describe with AI** — write what you want to optimize and let the assistant draft it.
-- **Visual** — lay the model out on the canvas.
+- **Visual canvas** — lay the model out on the canvas.
 - **Editor** — write the model as JSON text.
-- **From a template** — pick one of the 102 curated templates; it is materialized into a new model.
-- **From the marketplace** — open a published model with **Use in studio**.
+- **Write JModel** — write an indexed formulation in the JModel language.
 - **Import a file** — bring in an `MPS`, `LP`, `CIP`, or `JSON` model.
+- **From template** — pick one of the 102 curated templates; it is materialized into a new model.
+- **From marketplace** — open a published model with **Use in studio**.
+- **Blank model** — start from an empty model.
 
 Templates, marketplace models, and imports all seed a real model that lands in the workspace — born with a first version — instead of a one-off solve you lose afterwards.
 
@@ -32,10 +33,10 @@ The workspace has four top-level tabs, and a model-at-a-glance rail (variables b
 
 The Build tab holds four authoring **lenses** for the same model:
 
-- **[Canvas](/docs/studio/visual-canvas)** — a visual graph of variables, constraints, and the objective. (Very large models skip the canvas automatically and are edited from the other lenses.)
-- **Assistant** — the AI builder, scoped to this model. Describe the model in natural language, then keep chatting to refine it ("add a variable y", "make x integer", "tighten the budget to 100"). Each reply updates the same model and autosaves. You can attach a spec or CSV to ground the formulation.
-- **[Editor](/docs/studio/json-editor)** — the model as JSON text. A valid edit reflects on the canvas and autosaves; malformed JSON shows an inline error and blocks solving until it is fixed, so you never act on a model you only think you changed.
-- **[JModel](/docs/studio/jmodel-dsl)** — a declarative modeling language: sets, params, and indexed families that compile into the flat model. The lens that unlocks datasets and scenarios. (Instance-gated.)
+- **[Canvas](/docs/studio/visual-canvas)** — a visual graph of variables, constraints, and the objective. (Models above 800 variables and constraints skip the canvas and the JSON lens automatically.)
+- **Assistant** — the AI builder, scoped to this model. Describe the model in natural language, then keep chatting to refine it ("add a variable y", "make x integer", "tighten the budget to 100"). Each reply updates the same model and autosaves. You can attach a PDF, CSV or TXT file to ground the formulation.
+- **[JSON](/docs/studio/json-editor)** — the model as JSON text. A valid edit reflects on the canvas and autosaves; malformed JSON shows an inline error and blocks solving until it is fixed, so you never act on a model you only think you changed.
+- **[JModel](/docs/studio/jmodel-dsl)** — a declarative modeling language: sets, params, and indexed families that compile into the flat model. The lens that unlocks datasets and scenarios.
 
 ### Data
 
@@ -47,7 +48,9 @@ The Analyze tab summarizes the model — objective sense, a constraint operator 
 
 ### Solve
 
-Pick a solver (or **Auto**, which routes by problem class) and run. Solving streams in real time as **Live Solve**: a convergence chart of the primal incumbent against the dual bound (the gap closing), plus gap %, nodes, incumbents, and elapsed time. When it finishes, the panel shows the result and which solver actually ran.
+Pick a solver (or **Auto**, which routes by problem class) and run. The list holds the solvers installed on the server: SCIP, HiGHS, CBC, GLPK and JAOS ship with JAOT, and Hexaly appears only where the operator installed it. With SCIP and JAOS the solve streams its figures in real time: best objective, gap %, nodes, incumbents, and elapsed time. The other solvers report only the final result, and the panel says so while they run. When the solve finishes, the panel shows the result and which solver actually ran, and **View results** opens the result summary.
+
+Below the solver picker, the Solve tab also holds the [Scenarios](/docs/studio/datasets-scenarios) section, the [Solver matrix](/docs/studio/comparing-solvers) and **Runs of this model**.
 
 A running solve is **durable**: it lives on the server, not in your browser, so it survives switching tabs, reloading, duplicating the tab, moving to another device, or losing power. Reopen the model and a still-running solve re-attaches; a finished one shows as the last run.
 
@@ -74,6 +77,8 @@ restore, a dataset change, a publish and a solve are all refused until the model
 is active again. Reading is unrestricted — the archived list has to be able to
 show what is in it.
 
+Archiving a published model also withdraws it from the marketplace; publish it again when you want it back there.
+
 Restoring is one step and puts everything back. Deleting for good is a separate,
 irreversible second step and is only offered once a model is already archived.
 
@@ -83,4 +88,4 @@ When a model is worth sharing, publish it to the marketplace from the **Analyze*
 
 ## Running history
 
-Each model keeps its own run history, and the global executions page lists every solve across the platform with its origin, model name, and result — so a studio run is always traceable back to the model it came from.
+Each model keeps its own run history (**Runs of this model**, at the bottom of the Solve tab). The **Executions** page lists every solve of your organization with its origin, model name, solver and result, so a studio run is always traceable back to the model it came from. You can search it by model name or execution ID, filter by status, origin and solver, and sort by result, time or date. **Analytics** summarizes the same runs over a period, with a **By solver** table.

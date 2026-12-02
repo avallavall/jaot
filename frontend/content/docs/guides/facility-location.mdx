@@ -5,7 +5,7 @@ order: 15
 category: "facility_location"
 difficulty: "intermediate"
 domain: "Logistics"
-templateCount: 2
+templateCount: 3
 ---
 
 # Facility Location
@@ -51,6 +51,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 candidates = 8
 zones = 10
 max_open = 3
@@ -83,7 +89,7 @@ for i in range(candidates):
         variables.append({
             "name": f"flow_{i}_{j}",
             "type": "continuous",
-            "lb": 0,
+            "lower_bound": 0,
         })
 
 # Objective: minimize fixed + transport costs
@@ -93,16 +99,14 @@ for i in range(candidates):
     for j in range(zones):
         coefficients[f"flow_{i}_{j}"] = transport[i][j]
 
-objective = {"sense": "minimize", "coefficients": coefficients}
+objective = {"sense": "minimize", "expression": linear(coefficients)}
 
 constraints = []
 # Each zone's demand must be met
 for j in range(zones):
     constraints.append({
         "name": f"demand_{j}",
-        "coefficients": {f"flow_{i}_{j}": 1 for i in range(candidates)},
-        "sense": ">=",
-        "rhs": demand[j],
+        "expression": linear({f"flow_{i}_{j}": 1 for i in range(candidates)}) + f" >= {demand[j]}",
     })
 
 # Capacity: flow from facility i cannot exceed capacity if open
@@ -111,17 +115,13 @@ for i in range(candidates):
     coeff[f"open_{i}"] = -capacity[i]
     constraints.append({
         "name": f"capacity_{i}",
-        "coefficients": coeff,
-        "sense": "<=",
-        "rhs": 0,
+        "expression": linear(coeff) + " <= 0",
     })
 
 # At most max_open facilities
 constraints.append({
     "name": "max_facilities",
-    "coefficients": {f"open_{i}": 1 for i in range(candidates)},
-    "sense": "<=",
-    "rhs": max_open,
+    "expression": linear({f"open_{i}": 1 for i in range(candidates)}) + f" <= {max_open}",
 })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -143,36 +143,21 @@ for i in range(candidates):
   "variables": [
     {"name": "open_0", "type": "binary"},
     {"name": "open_1", "type": "binary"},
-    {"name": "flow_0_0", "type": "continuous", "lb": 0},
-    {"name": "flow_0_1", "type": "continuous", "lb": 0}
+    {"name": "flow_0_0", "type": "continuous", "lower_bound": 0},
+    {"name": "flow_0_1", "type": "continuous", "lower_bound": 0},
+    {"name": "flow_1_0", "type": "continuous", "lower_bound": 0},
+    {"name": "flow_1_1", "type": "continuous", "lower_bound": 0}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "open_0": 120, "open_1": 150,
-      "flow_0_0": 4, "flow_0_1": 8,
-      "flow_1_0": 7, "flow_1_1": 3
-    }
+    "expression": "120*open_0 + 150*open_1 + 4*flow_0_0 + 8*flow_0_1 + 7*flow_1_0 + 3*flow_1_1"
   },
   "constraints": [
-    {
-      "name": "demand_0",
-      "coefficients": {"flow_0_0": 1, "flow_1_0": 1},
-      "sense": ">=",
-      "rhs": 80
-    },
-    {
-      "name": "capacity_0",
-      "coefficients": {"flow_0_0": 1, "flow_0_1": 1, "open_0": -500},
-      "sense": "<=",
-      "rhs": 0
-    },
-    {
-      "name": "max_facilities",
-      "coefficients": {"open_0": 1, "open_1": 1},
-      "sense": "<=",
-      "rhs": 3
-    }
+    {"name": "demand_0", "expression": "flow_0_0 + flow_1_0 >= 80"},
+    {"name": "demand_1", "expression": "flow_0_1 + flow_1_1 >= 120"},
+    {"name": "capacity_0", "expression": "flow_0_0 + flow_0_1 - 500*open_0 <= 0"},
+    {"name": "capacity_1", "expression": "flow_1_0 + flow_1_1 - 600*open_1 <= 0"},
+    {"name": "max_facilities", "expression": "open_0 + open_1 <= 3"}
   ]
 }
 ```
@@ -182,8 +167,10 @@ for i in range(candidates):
 
 Get started with facility location models using these templates:
 
-- **[Custom Optimization](/builder/templates/custom)** -- Build a facility location model with your own candidate sites and demand data
-- **[Budget Allocation Optimizer](/builder/templates/budget_allocation)** -- Adapt budget allocation for facility investment decisions
+- **[Warehouse Location](/builder/templates/warehouse_location)** -- Choose which candidate warehouse sites to open to minimize total fixed plus shipping cost while covering all customers
+- **[Service Center Placement](/builder/templates/service_center_placement)** -- Select service center locations to minimize average customer travel time while staying within a budget for new openings
+- **[Capacitated Facility Location](/builder/templates/capacitated_facility_location)** -- Open facilities and assign customers under strict capacity limits to minimize total network cost
+- **[Custom Problem](/builder/templates/custom)** -- Build a facility location model with your own candidate sites and demand data
 
 ## Next Steps
 

@@ -47,6 +47,8 @@ Browse the public marketplace. This endpoint is public and does not require auth
 | `total` | integer | Total matching models |
 | `page` | integer | Current page number |
 | `page_size` | integer | Page size |
+| `total_pages` | integer | Number of pages |
+| `categories` | array | Category names, for building a filter |
 
 ### Examples
 
@@ -101,7 +103,7 @@ Fork a published marketplace model into a new model project of your organization
 
 Either way you get a fresh, fully editable project — born with a v1 commit — that you can modify, version, and solve like any other.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Request Body (optional)
 
@@ -116,7 +118,7 @@ Either way you get a fresh, fully editable project — born with a v1 commit —
 import httpx
 
 response = httpx.post(
-    "https://jaot.io/api/v2/projects/from-marketplace/b9c1d2e3-abcd-1234-5678-f0a1b2c3d4e5",
+    "https://jaot.io/api/v2/projects/from-marketplace/mp_4b8e1f2a9c3d5e70",
     headers={"Authorization": "Bearer ok_live_your_key_here"},
     json={"user_input": {"capacity": 80}},  # optional
 )
@@ -125,7 +127,7 @@ print(f"Forked into project: {project['id']}")
 ```
 
 ```bash
-curl -X POST https://jaot.io/api/v2/projects/from-marketplace/b9c1d2e3-abcd-1234-5678-f0a1b2c3d4e5 \
+curl -X POST https://jaot.io/api/v2/projects/from-marketplace/mp_4b8e1f2a9c3d5e70 \
   -H "Authorization: Bearer ok_live_your_key_here" \
   -H "Content-Type: application/json" \
   -d '{"user_input": {"capacity": 80}}'
@@ -133,7 +135,7 @@ curl -X POST https://jaot.io/api/v2/projects/from-marketplace/b9c1d2e3-abcd-1234
 
 ```javascript
 const response = await fetch(
-  "https://jaot.io/api/v2/projects/from-marketplace/b9c1d2e3-abcd-1234-5678-f0a1b2c3d4e5",
+  "https://jaot.io/api/v2/projects/from-marketplace/mp_4b8e1f2a9c3d5e70",
   {
     method: "POST",
     headers: {
@@ -162,13 +164,13 @@ console.log(`Forked: ${project.id}`);
 
 Create a new blank model project.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Request Body
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `name` | string | Yes | Project name |
+| `name` | string | No | Project name (default `"Untitled Project"`, at most 255 characters) |
 | `description` | string | No | Project description |
 | `workspace_id` | string | No | Workspace to attach the project to |
 
@@ -193,7 +195,7 @@ List your organization's model projects (newest-updated first). The list is org-
 | `q` | string | -- | Search in name/description |
 | `mine` | boolean | false | Only projects created by the current user |
 | `skip` | integer | 0 | Pagination offset |
-| `limit` | integer | 50 | Page size |
+| `limit` | integer | 50 | Page size (max 500) |
 
 ## GET /api/v2/projects/\{project_id\}
 

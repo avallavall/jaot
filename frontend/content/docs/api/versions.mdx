@@ -50,7 +50,7 @@ curl -X POST "https://jaot.io/api/v2/projects/mp_abc123/commit" \
 GET /api/v2/projects/{project_id}/versions
 ```
 
-Newest first. Supports `skip` and `limit` (default 50). Summaries omit the full model snapshot — fetch one for the whole thing:
+Newest first. Supports `skip` and `limit` (default 50, max 500). Summaries omit the full model snapshot — fetch one for the whole thing:
 
 ```
 GET /api/v2/projects/{project_id}/versions/{version_id}
@@ -62,7 +62,7 @@ GET /api/v2/projects/{project_id}/versions/{version_id}
 GET /api/v2/projects/{project_id}/versions/{a}/diff/{b}
 ```
 
-Returns a structural diff: variables/constraints added, removed, and changed, plus objective changes — the same diff the workspace's version history renders, and the grounded input for the AI "explain these changes" feature.
+Returns a structural diff: `entries` lists each variable or constraint that was added, removed or changed (`kind`, `name`, `change`, `detail`), and `objective_changed` says whether the objective differs — the same diff the workspace's version history renders, and the grounded input for the AI "explain these changes" feature.
 
 ## Restore a version
 
@@ -92,7 +92,7 @@ When you pin a trigger to a version, that version is automatically promoted to n
 ## List versions
 
 ```
-GET /api/v2/builder/{document_id}/versions
+GET /api/v2/builder/{document_id}/versions/
 ```
 
 Returns the version history for a builder document, newest first. Response omits the full `canvas_json` for performance -- use the single-version endpoint to retrieve it.
@@ -104,14 +104,14 @@ Returns the version history for a builder document, newest first. Response omits
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `skip` | int | 0 | Number of versions to skip |
-| `limit` | int | 50 | Maximum versions to return |
+| `limit` | int | 50 | Maximum versions to return (max 500) |
 
 <CodeTabs>
 ```python
 import requests
 
 response = requests.get(
-    "https://jaot.io/api/v2/builder/doc_abc123/versions",
+    "https://jaot.io/api/v2/builder/bld_abc123/versions/",
     headers={"Authorization": "Bearer ok_live_..."},
     params={"limit": 10}
 )
@@ -123,13 +123,13 @@ for v in versions:
 ```
 
 ```bash
-curl "https://jaot.io/api/v2/builder/doc_abc123/versions?limit=10" \
+curl "https://jaot.io/api/v2/builder/bld_abc123/versions/?limit=10" \
   -H "Authorization: Bearer ok_live_..."
 ```
 
 ```javascript
 const response = await fetch(
-  "https://jaot.io/api/v2/builder/doc_abc123/versions?limit=10",
+  "https://jaot.io/api/v2/builder/bld_abc123/versions/?limit=10",
   { headers: { "Authorization": "Bearer ok_live_..." } }
 );
 
@@ -146,7 +146,7 @@ versions.forEach((v) => {
 [
   {
     "id": "ver_def456",
-    "document_id": "doc_abc123",
+    "document_id": "bld_abc123",
     "organization_id": "org_b7e4d1a0",
     "sequence": 12,
     "is_named": true,
@@ -157,7 +157,7 @@ versions.forEach((v) => {
   },
   {
     "id": "ver_ghi789",
-    "document_id": "doc_abc123",
+    "document_id": "bld_abc123",
     "organization_id": "org_b7e4d1a0",
     "sequence": 11,
     "is_named": false,
@@ -197,7 +197,7 @@ Returns a single version including the full `canvas_json` snapshot.
 <CodeTabs>
 ```python
 response = requests.get(
-    "https://jaot.io/api/v2/builder/doc_abc123/versions/ver_def456",
+    "https://jaot.io/api/v2/builder/bld_abc123/versions/ver_def456",
     headers={"Authorization": "Bearer ok_live_..."},
 )
 version = response.json()
@@ -205,13 +205,13 @@ print(f"{version['version_name']}: {version['change_summary']}")
 ```
 
 ```bash
-curl https://jaot.io/api/v2/builder/doc_abc123/versions/ver_def456 \
+curl https://jaot.io/api/v2/builder/bld_abc123/versions/ver_def456 \
   -H "Authorization: Bearer ok_live_..."
 ```
 
 ```javascript
 const response = await fetch(
-  "https://jaot.io/api/v2/builder/doc_abc123/versions/ver_def456",
+  "https://jaot.io/api/v2/builder/bld_abc123/versions/ver_def456",
   { headers: { "Authorization": "Bearer ok_live_..." } }
 );
 const version = await response.json();
@@ -224,7 +224,7 @@ console.log(`${version.version_name}: ${version.change_summary}`);
 ```json
 {
   "id": "ver_def456",
-  "document_id": "doc_abc123",
+  "document_id": "bld_abc123",
   "organization_id": "org_b7e4d1a0",
   "sequence": 12,
   "is_named": true,
@@ -242,7 +242,7 @@ console.log(`${version.version_name}: ${version.change_summary}`);
 ## Create a checkpoint
 
 ```
-POST /api/v2/builder/{document_id}/versions
+POST /api/v2/builder/{document_id}/versions/
 ```
 
 Snapshot the current canvas state as an unnamed checkpoint. If the canvas is unchanged since the last checkpoint, the existing version is returned without creating a duplicate.
@@ -258,7 +258,7 @@ Snapshot the current canvas state as an unnamed checkpoint. If the canvas is unc
 <CodeTabs>
 ```python
 response = requests.post(
-    "https://jaot.io/api/v2/builder/doc_abc123/versions",
+    "https://jaot.io/api/v2/builder/bld_abc123/versions/",
     headers={"Authorization": "Bearer ok_live_..."},
     json={
         "canvas_json": {
@@ -275,7 +275,7 @@ print(f"Checkpoint created: {version['id']} (sequence #{version['sequence']})")
 ```
 
 ```bash
-curl -X POST https://jaot.io/api/v2/builder/doc_abc123/versions \
+curl -X POST https://jaot.io/api/v2/builder/bld_abc123/versions/ \
   -H "Authorization: Bearer ok_live_..." \
   -H "Content-Type: application/json" \
   -d '{"canvas_json": {"nodes": [], "edges": []}}'
@@ -283,7 +283,7 @@ curl -X POST https://jaot.io/api/v2/builder/doc_abc123/versions \
 
 ```javascript
 const response = await fetch(
-  "https://jaot.io/api/v2/builder/doc_abc123/versions",
+  "https://jaot.io/api/v2/builder/bld_abc123/versions/",
   {
     method: "POST",
     headers: {
@@ -308,11 +308,14 @@ console.log(`Checkpoint: ${version.id} (sequence #${version.sequence})`);
 ```json
 {
   "id": "ver_new123",
-  "document_id": "doc_abc123",
+  "document_id": "bld_abc123",
+  "organization_id": "org_b7e4d1a0",
   "sequence": 13,
   "is_named": false,
   "version_name": null,
+  "version_description": null,
   "canvas_json": { "nodes": [...], "edges": [...] },
+  "model_json": null,
   "change_summary": "Added 1 node",
   "created_at": "2026-02-19T09:00:00Z"
 }
@@ -340,7 +343,7 @@ Assign a name and optional description to an existing checkpoint. Named versions
 <CodeTabs>
 ```python
 response = requests.patch(
-    "https://jaot.io/api/v2/builder/doc_abc123/versions/ver_ghi789",
+    "https://jaot.io/api/v2/builder/bld_abc123/versions/ver_ghi789",
     headers={"Authorization": "Bearer ok_live_..."},
     json={
         "version_name": "Before Q1 changes",
@@ -354,7 +357,7 @@ print(f"Promoted: {version['version_name']} (is_named={version['is_named']})")
 
 ```bash
 curl -X PATCH \
-  https://jaot.io/api/v2/builder/doc_abc123/versions/ver_ghi789 \
+  https://jaot.io/api/v2/builder/bld_abc123/versions/ver_ghi789 \
   -H "Authorization: Bearer ok_live_..." \
   -H "Content-Type: application/json" \
   -d '{"version_name": "Before Q1 changes"}'
@@ -362,7 +365,7 @@ curl -X PATCH \
 
 ```javascript
 const response = await fetch(
-  "https://jaot.io/api/v2/builder/doc_abc123/versions/ver_ghi789",
+  "https://jaot.io/api/v2/builder/bld_abc123/versions/ver_ghi789",
   {
     method: "PATCH",
     headers: {
@@ -401,7 +404,7 @@ Restore the document canvas to a previous version. Before applying the restore, 
 <CodeTabs>
 ```python
 response = requests.post(
-    "https://jaot.io/api/v2/builder/doc_abc123/versions/ver_def456/restore",
+    "https://jaot.io/api/v2/builder/bld_abc123/versions/ver_def456/restore",
     headers={"Authorization": "Bearer ok_live_..."},
     json={
         "current_canvas_json": current_canvas  # your current canvas state
@@ -415,7 +418,7 @@ print(f"Document updated: {result['document']['id']}")
 
 ```bash
 curl -X POST \
-  https://jaot.io/api/v2/builder/doc_abc123/versions/ver_def456/restore \
+  https://jaot.io/api/v2/builder/bld_abc123/versions/ver_def456/restore \
   -H "Authorization: Bearer ok_live_..." \
   -H "Content-Type: application/json" \
   -d '{"current_canvas_json": {"nodes": [], "edges": []}}'
@@ -423,7 +426,7 @@ curl -X POST \
 
 ```javascript
 const response = await fetch(
-  "https://jaot.io/api/v2/builder/doc_abc123/versions/ver_def456/restore",
+  "https://jaot.io/api/v2/builder/bld_abc123/versions/ver_def456/restore",
   {
     method: "POST",
     headers: {
@@ -446,7 +449,7 @@ console.log(`Restored! Safety checkpoint: ${result.checkpoint_id}`);
 {
   "checkpoint_id": "ver_safety_abc",
   "document": {
-    "id": "doc_abc123",
+    "id": "bld_abc123",
     "organization_id": "org_b7e4d1a0",
     "name": "Warehouse Optimizer",
     "canvas_json": { "nodes": [...], "edges": [...] },

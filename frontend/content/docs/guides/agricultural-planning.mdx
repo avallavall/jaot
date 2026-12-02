@@ -5,7 +5,7 @@ order: 30
 category: "agriculture"
 difficulty: "beginner"
 domain: "Natural Resources"
-templateCount: 2
+templateCount: 3
 ---
 
 # Agricultural Planning
@@ -44,6 +44,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 fields = [f"field_{i}" for i in range(1, 7)]
 seasons = ["spring", "summer", "fall"]
 crops = ["wheat", "corn", "soybeans"]
@@ -64,10 +70,10 @@ variables = [
 # Maximize total revenue
 objective = {
     "sense": "maximize",
-    "coefficients": {
+    "expression": linear({
         f"{f}_{s}_{c}": revenue[c]
         for f in fields for s in seasons for c in crops
-    },
+    }),
 }
 
 constraints = []
@@ -77,21 +83,17 @@ for f in fields:
     for s in seasons:
         constraints.append({
             "name": f"one_crop_{f}_{s}",
-            "coefficients": {f"{f}_{s}_{c}": 1 for c in crops},
-            "sense": "==",
-            "rhs": 1,
+            "expression": linear({f"{f}_{s}_{c}": 1 for c in crops}) + " == 1",
         })
 
 # Water supply limit per season
 for s in seasons:
     constraints.append({
         "name": f"water_{s}",
-        "coefficients": {
+        "expression": linear({
             f"{f}_{s}_{c}": water_need[c]
             for f in fields for c in crops
-        },
-        "sense": "<=",
-        "rhs": water_supply,
+        }) + f" <= {water_supply}",
     })
 
 # Rotation: no wheat after wheat in the same field
@@ -100,12 +102,10 @@ for f in fields:
         s1, s2 = seasons[i], seasons[i + 1]
         constraints.append({
             "name": f"rotation_{f}_{s1}_{s2}",
-            "coefficients": {
+            "expression": linear({
                 f"{f}_{s1}_wheat": 1,
                 f"{f}_{s2}_wheat": 1,
-            },
-            "sense": "<=",
-            "rhs": 1,
+            }) + " <= 1",
         })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -136,33 +136,11 @@ curl -X POST https://jaot.io/api/v2/solve \
     ],
     "objective": {
       "sense": "maximize",
-      "coefficients": {
-        "field_1_spring_wheat": 800,
-        "field_1_spring_corn": 1200,
-        "field_1_spring_soybeans": 900
-      }
+      "expression": "800*field_1_spring_wheat + 1200*field_1_spring_corn + 900*field_1_spring_soybeans"
     },
     "constraints": [
-      {
-        "name": "one_crop_field_1_spring",
-        "coefficients": {
-          "field_1_spring_wheat": 1,
-          "field_1_spring_corn": 1,
-          "field_1_spring_soybeans": 1
-        },
-        "sense": "==",
-        "rhs": 1
-      },
-      {
-        "name": "water_spring",
-        "coefficients": {
-          "field_1_spring_wheat": 3,
-          "field_1_spring_corn": 5,
-          "field_1_spring_soybeans": 2
-        },
-        "sense": "<=",
-        "rhs": 20
-      }
+      {"name": "one_crop_field_1_spring", "expression": "field_1_spring_wheat + field_1_spring_corn + field_1_spring_soybeans == 1"},
+      {"name": "water_spring", "expression": "3*field_1_spring_wheat + 5*field_1_spring_corn + 2*field_1_spring_soybeans <= 20"}
     ]
   }'
 ```
@@ -172,8 +150,10 @@ The solver assigns high-revenue corn where water permits, fills the rest with so
 
 ## Recommended Templates
 
-- **[Fertilizer Mix Optimizer](/builder/templates/fertilizer_mixing)** -- find the least-cost fertilizer blend that meets crop nutrient requirements
-- **[Custom Optimization](/builder/templates/custom)** -- build a fully custom model for complex agronomic rules
+- **[Fertilizer Mixing](/builder/templates/fertilizer_mixing)** -- blend raw materials into a fertilizer mix that meets nutrient targets (N-P-K) at minimum cost
+- **[Crop Rotation](/builder/templates/crop_rotation)** -- select which crops to grow in each field and season to maximize profit while maintaining soil health
+- **[Irrigation Scheduling](/builder/templates/irrigation_scheduling)** -- schedule water distribution across fields and time slots to minimize water usage while meeting crop requirements
+- **[Custom Problem](/builder/templates/custom)** -- build a fully custom model for complex agronomic rules
 
 ## Next Steps
 

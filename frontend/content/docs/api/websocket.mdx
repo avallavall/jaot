@@ -6,9 +6,9 @@ order: 12
 
 # WebSocket Protocol
 
-JAOT provides a WebSocket endpoint for real-time execution monitoring. Connect to receive live progress updates -- iteration count, objective value, MIP gap -- as the solver works on your problem. This is ideal for building progress bars, live dashboards, and responsive UIs.
+JAOT provides a WebSocket endpoint for real-time execution monitoring. Connect to receive live updates -- the stage the solve is in, and each better solution the solver finds, with its objective and gap -- as the solver works on your problem. Use it to build progress displays and live dashboards.
 
-> **Info:** WebSocket monitoring is optional. If your environment does not support WebSockets, use `GET /api/v2/solve/async/{task_id}` for simple HTTP polling instead. See the [Executions](/docs/api/executions) page for polling details.
+> **Info:** WebSocket monitoring is optional. If your environment does not support WebSockets, use `GET /api/v2/solve/async/{task_id}` for simple HTTP polling instead. See [Fallback: HTTP polling](#fallback-http-polling) below.
 
 ---
 
@@ -25,18 +25,40 @@ ws://localhost:8001/api/v2/ws/executions/{execution_id}
 ```
 
 The `execution_id` can be either:
-- A Celery task ID returned from `POST /api/v2/solve/async`
-- A `ModelExecution` database ID (e.g., `exe_abc123`)
+- The `task_id` returned from `POST /api/v2/solve/async`. This is what the `ws_url` of that response uses, and it is the ID that receives every message described on this page.
+- An execution ID (e.g., `exe_3f9a1c2b7d4e5f60`). For a solve started with `POST /api/v2/solve/async`, a socket opened with this ID receives the opening snapshot and the final message only.
+
+---
+
+## Authentication
+
+The socket takes the same credentials as the HTTP API. Send one of:
+
+| Credential | How |
+|------------|-----|
+| API key, in the query string | `?token=ok_live_your_key_here` |
+| API key, in a header | `Authorization: Bearer ok_live_your_key_here` |
+| The web app's session | The `jaot_access_token` cookie, which a browser sends by itself on the same origin |
+
+Browsers cannot set headers on a WebSocket, so a browser client uses the cookie or the `token` parameter.
+
+The server refuses a connection before it opens. The client sees a failed handshake and no message:
+
+| Close code | Reason |
+|------------|--------|
+| 4001 | Missing or invalid credentials |
+| 4003 | The execution belongs to another organization or to a workspace you cannot open, or the `Origin` header is not an allowed origin of this server |
+| 4004 | Execution not found |
 
 ---
 
 ## Connection flow
 
 1. **Start an async solve** -- `POST /api/v2/solve/async` returns a `task_id` and `ws_url`
-2. **Connect WebSocket** -- open a connection to the `ws_url`
-3. **Receive initial status** -- server sends the current execution state immediately
-4. **Receive progress updates** -- server pushes updates every ~5 seconds while the solver runs
-5. **Receive final result** -- server sends `completed`, `failed`, or `cancelled` and closes the connection
+2. **Connect WebSocket** -- open a connection to the `ws_url`, with your credentials
+3. **Receive the snapshot** -- the server sends the current state of the execution immediately
+4. **Receive progress updates** -- the server sends a message at each stage of the solve and each time the solver finds a better solution
+5. **Receive the final result** -- the server sends `completed`, `failed`, or `cancelled` with the stored result and closes the connection
 
 ```
 Client                                Server
@@ -49,11 +71,13 @@ Client                                Server
   |                                     |
   |  WebSocket connect                  |
   |------------------------------------>|
-  |  {"type":"status","status":"pending"}|
+  |  {"type":"snapshot","status":       |
+  |   "pending"}                        |
   |<------------------------------------|
   |  {"type":"progress","progress":0.2} |
   |<------------------------------------|
-  |  {"type":"progress","progress":0.6} |
+  |  {"type":"solve_progress",          |
+  |   "objective":1234.5}               |
   |<------------------------------------|
   |  {"type":"completed","result":{...}}|
   |<------------------------------------|
@@ -70,12 +94,14 @@ All messages are JSON objects with a `type` field.
 
 | Type | Description | Terminal |
 |------|-------------|----------|
-| `status` | Initial status on connection | No |
-| `progress` | Periodic solve progress update | No |
-| `completed` | Solve finished successfully | Yes |
-| `failed` | Solve encountered an error | Yes |
+| `snapshot` | State of the execution at the moment you connect | No |
+| `progress` | The solve entered a stage | No |
+| `solve_progress` | The solver found a better solution | No |
+| `completed` | Solve finished | Yes, once it carries `result` |
+| `failed` | Solve encountered an error | Yes, once it carries `result` |
 | `cancelled` | Solve was cancelled | Yes |
-| `error` | Connection error (e.g., invalid execution ID) | Yes |
+
+`completed` and `failed` can arrive twice: first a short notice from the worker, without a `result` key, then within about 5 seconds the final message with `result` and `error`, after which the server closes the connection. Treat the message that has a `result` key, or the close of the connection, as the end.
 
 ### Client-to-server messages
 
@@ -83,17 +109,17 @@ All messages are JSON objects with a `type` field.
 |---------|-------------|
 | `"ping"` | Keepalive. Server responds with `"pong"` |
 
-Send ping messages every 30 seconds to prevent connection timeout on long-running solves.
+Send ping messages every 30 seconds to prevent connection timeout on long-running solves. `"pong"` is plain text, not JSON.
 
 ---
 
-## Status message
+## Snapshot message
 
-Sent immediately after connection. Provides the current state of the execution.
+Sent immediately after connection. Provides the current state of the execution. If the solve already finished, the snapshot carries its result.
 
 ```json
 {
-  "type": "status",
+  "type": "snapshot",
   "execution_id": "abc-123",
   "status": "pending",
   "progress_data": null
@@ -102,45 +128,74 @@ Sent immediately after connection. Provides the current state of the execution.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `type` | string | Always `"status"` |
-| `execution_id` | string | The execution being monitored |
-| `status` | string | Current status: `pending`, `running`, `completed`, `failed` |
-| `progress_data` | object | Latest progress data (null if not yet running) |
+| `type` | string | Always `"snapshot"` |
+| `execution_id` | string | The ID you connected with |
+| `status` | string | Current status: `pending`, `running`, `completed`, `failed`, `cancelled` |
+| `progress_data` | object | Latest stored progress data (usually null) |
+| `result` | object | Present when `status` is `completed`: the stored result |
+| `objective_value` | number | Present when the execution has an objective |
+| `solver_status` | string | Present when the solver reached a verdict (e.g. `optimal`) |
+| `error` | string | Present when `status` is `failed` |
 
 ---
 
 ## Progress message
 
-Sent approximately every 5 seconds while the solver is running. Contains real-time solver metrics.
+Sent when the solve enters a stage: `starting`, `parsing`, then `solving`.
 
 ```json
 {
   "type": "progress",
   "execution_id": "abc-123",
-  "status": "running",
-  "progress": 0.45,
-  "message": "Iteration 234: obj=1234.56, gap=2.3%",
-  "iteration": 234,
-  "objective_value": 1234.56,
-  "gap": 0.023,
-  "timestamp": "2026-02-19T10:05:30Z"
+  "progress": 0.2,
+  "status": "solving",
+  "message": "Solving optimization problem...",
+  "timestamp": "2026-02-19T10:05:30.123456+00:00"
 }
 ```
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `progress` | float | Estimated completion (0.0 to 1.0) |
+| `progress` | float | Stage marker from 0.0 to 1.0. It is not an estimate of the time left |
+| `status` | string | The stage: `starting`, `parsing`, `solving` |
 | `message` | string | Human-readable status message |
-| `iteration` | int | Current solver iteration count |
-| `objective_value` | float | Best objective value found so far |
-| `gap` | float | Current MIP gap (0 = proven optimal) |
-| `timestamp` | string | ISO 8601 timestamp of this update |
+| `timestamp` | string | ISO 8601 timestamp of this update (UTC) |
+
+---
+
+## Solve progress message
+
+Sent each time the solver finds a better solution. Only solvers that report progress send it: check `capabilities.progress` in [`GET /api/v2/solvers/available`](/docs/api/solve).
+
+```json
+{
+  "type": "solve_progress",
+  "execution_id": "abc-123",
+  "elapsed_seconds": 1.8,
+  "iteration": 3,
+  "node": 41,
+  "objective": 1234.56,
+  "primal_bound": 1234.56,
+  "dual_bound": 1210.0,
+  "gap": 0.02
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `elapsed_seconds` | float | Time since the solve started |
+| `iteration` | int | Number of this update |
+| `node` | int | Branch-and-bound node, when the solver reports it |
+| `objective` | float | Objective of the solution just found |
+| `primal_bound` | float | Best objective found so far |
+| `dual_bound` | float | Best bound proven so far (may be null) |
+| `gap` | float | Current MIP gap (0 = proven optimal; may be null) |
 
 ---
 
 ## Completed message
 
-Sent when the solve finishes successfully. Contains the full solution. The server closes the connection after sending this message.
+Sent when the solve finishes. The final one carries the stored result, and the server closes the connection after sending it.
 
 ```json
 {
@@ -148,11 +203,29 @@ Sent when the solve finishes successfully. Contains the full solution. The serve
   "execution_id": "abc-123",
   "status": "completed",
   "result": {
-    "status": "optimal",
-    "objective_value": 3500.0,
-    "solution": {"widgets": 30, "gadgets": 60},
-    "solve_time_seconds": 12.3
-  }
+    "solver_status": "optimal",
+    "objective_value": 3550.0,
+    "model": {"widgets": 15.0, "gadgets": 70.0},
+    "solve_time_seconds": 12.3,
+    "gap": 0.0
+  },
+  "error": null
+}
+```
+
+`result` is the execution's stored `result_data`: the variable-value map is `model` and the solver's verdict is `solver_status`. The [Executions](/docs/api/executions) page lists all its keys.
+
+The earlier notice from the worker has no `result`:
+
+```json
+{
+  "type": "completed",
+  "execution_id": "abc-123",
+  "progress": 1.0,
+  "status": "completed",
+  "message": "Model found!",
+  "timestamp": "2026-02-19T10:05:42.654321+00:00",
+  "metrics": {"gap": 0.0, "incumbent": 3550.0}
 }
 ```
 
@@ -160,16 +233,19 @@ Sent when the solve finishes successfully. Contains the full solution. The serve
 
 ## Failed message
 
-Sent when the solve encounters an error. The server closes the connection after sending this message.
+Sent when the solve encounters an error. The server closes the connection after the final one.
 
 ```json
 {
   "type": "failed",
   "execution_id": "abc-123",
   "status": "failed",
-  "error": "Solver error: problem is infeasible"
+  "result": null,
+  "error": "Solve exceeded the worker time limit and was terminated."
 }
 ```
+
+An infeasible model is not a failure: it ends as `completed`, with `"solver_status": "infeasible"` in the result.
 
 ---
 
@@ -182,20 +258,8 @@ Sent when the task is cancelled via `POST /api/v2/solve/async/{task_id}/cancel`.
   "type": "cancelled",
   "execution_id": "abc-123",
   "status": "cancelled",
-  "result": null
-}
-```
-
----
-
-## Error message
-
-Sent when the execution ID is not found. The server closes the connection immediately.
-
-```json
-{
-  "type": "error",
-  "message": "Execution abc-123 not found"
+  "result": null,
+  "error": null
 }
 ```
 
@@ -232,34 +296,43 @@ async def solve_with_realtime_progress(problem: dict):
             task_id = data["task_id"]
             print(f"Solve started: {task_id}")
 
-        # 2. Connect WebSocket for real-time updates
+        # 2. Connect WebSocket for real-time updates (same API key)
         ws_url = f"{WS_BASE}/api/v2/ws/executions/{task_id}"
-        async with session.ws_connect(ws_url) as ws:
+        async with session.ws_connect(
+            ws_url, headers={"Authorization": f"Bearer {API_KEY}"}
+        ) as ws:
             async for msg in ws:
                 if msg.type == aiohttp.WSMsgType.TEXT:
+                    if msg.data == "pong":
+                        continue
                     data = json.loads(msg.data)
                     msg_type = data.get("type")
 
-                    if msg_type == "status":
+                    if msg_type == "snapshot":
                         print(f"Initial status: {data['status']}")
 
                     elif msg_type == "progress":
-                        pct = data.get("progress", 0) * 100
-                        obj = data.get("objective_value", "?")
-                        gap = data.get("gap", "?")
-                        print(f"Progress: {pct:.0f}% | Objective: {obj} | Gap: {gap}")
+                        print(f"Stage: {data.get('status')} ({data.get('message')})")
 
-                    elif msg_type == "completed":
+                    elif msg_type == "solve_progress":
+                        print(f"Objective: {data['objective']} | Gap: {data.get('gap')}")
+
+                    # The first "completed" is a notice; the final one has "result"
+                    elif msg_type == "completed" and data.get("result"):
                         result = data["result"]
-                        print(f"\nSolve completed!")
-                        print(f"Status: {result['status']}")
+                        print("\nSolve completed!")
+                        print(f"Status: {result['solver_status']}")
                         print(f"Objective: {result['objective_value']}")
-                        print(f"Solution: {result['solution']}")
+                        print(f"Solution: {result['model']}")
                         print(f"Time: {result['solve_time_seconds']}s")
                         break
 
-                    elif msg_type == "failed":
+                    elif msg_type == "failed" and "result" in data:
                         print(f"Solve failed: {data['error']}")
+                        break
+
+                    elif msg_type == "cancelled":
+                        print("Solve cancelled")
                         break
 
                 elif msg.type == aiohttp.WSMsgType.ERROR:
@@ -297,18 +370,19 @@ TASK_ID=$(curl -s -X POST https://jaot.io/api/v2/solve/async \
 # 2. Connect WebSocket (requires wscat: npm install -g wscat)
 # Note: cURL cannot maintain WebSocket connections.
 # Use wscat for command-line WebSocket testing.
-wscat -c "wss://jaot.io/api/v2/ws/executions/$TASK_ID"
+wscat -c "wss://jaot.io/api/v2/ws/executions/$TASK_ID" \
+  -H "Authorization: Bearer ok_live_..."
 ```
 
 ```javascript
+// Runs in a page of the JAOT web app: the session cookie authenticates
+// both the request and the socket.
 async function solveAndStream(problem) {
   // 1. Start async solve
   const response = await fetch("/api/v2/solve/async", {
     method: "POST",
-    headers: {
-      "Authorization": "Bearer ok_live_...",
-      "Content-Type": "application/json"
-    },
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(problem)
   });
   const { task_id, ws_url } = await response.json();
@@ -319,29 +393,34 @@ async function solveAndStream(problem) {
 
   // 3. Handle messages
   ws.onmessage = (event) => {
+    if (event.data === "pong") return;
     const msg = JSON.parse(event.data);
 
     switch (msg.type) {
-      case "status":
+      case "snapshot":
         console.log("Initial status:", msg.status);
         break;
 
       case "progress":
-        const pct = (msg.progress * 100).toFixed(0);
-        console.log(`Progress: ${pct}% | Objective: ${msg.objective_value}`);
-        // Update your UI progress bar
-        updateProgressBar(msg.progress);
-        updateObjectiveDisplay(msg.objective_value, msg.gap);
+        console.log(`Stage: ${msg.status} (${msg.message})`);
+        break;
+
+      case "solve_progress":
+        console.log(`Objective: ${msg.objective} | Gap: ${msg.gap}`);
+        updateObjectiveDisplay(msg.objective, msg.gap);
         break;
 
       case "completed":
-        console.log("Solution:", msg.result.solution);
+        // The first "completed" is a notice; the final one has "result"
+        if (!msg.result) break;
+        console.log("Solution:", msg.result.model);
         console.log("Objective:", msg.result.objective_value);
         displayResults(msg.result);
         ws.close();
         break;
 
       case "failed":
+        if (!("result" in msg)) break;
         console.error("Solve failed:", msg.error);
         displayError(msg.error);
         ws.close();
@@ -374,7 +453,7 @@ async function solveAndStream(problem) {
 
 ### Connection drops
 
-WebSocket connections can drop due to network issues, server restarts, or timeouts. Handle disconnections gracefully:
+WebSocket connections can drop due to network issues, server restarts, or timeouts. Handle disconnections gracefully. Reconnecting is safe: the snapshot the server sends first tells you where the execution stands, and it carries the result if the solve finished while you were away.
 
 <CodeTabs>
 ```python
@@ -382,35 +461,43 @@ import asyncio
 import aiohttp
 import json
 
-async def resilient_monitor(task_id: str, max_retries: int = 3):
+async def resilient_monitor(task_id: str, api_key: str, max_retries: int = 3):
     ws_url = f"wss://jaot.io/api/v2/ws/executions/{task_id}"
+    headers = {"Authorization": f"Bearer {api_key}"}
     retries = 0
 
     while retries < max_retries:
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.ws_connect(ws_url) as ws:
+                async with session.ws_connect(ws_url, headers=headers) as ws:
                     retries = 0  # Reset on successful connect
                     async for msg in ws:
-                        if msg.type == aiohttp.WSMsgType.TEXT:
-                            data = json.loads(msg.data)
-                            if data["type"] in ("completed", "failed", "cancelled"):
-                                return data  # Terminal state -- done
-                            print(f"Progress: {data.get('progress', 0):.0%}")
+                        if msg.type != aiohttp.WSMsgType.TEXT or msg.data == "pong":
+                            continue
+                        data = json.loads(msg.data)
+                        if data["type"] == "snapshot":
+                            if data["status"] in ("completed", "failed", "cancelled"):
+                                return data  # Finished before we connected
+                        elif data["type"] == "cancelled" or (
+                            data["type"] in ("completed", "failed") and "result" in data
+                        ):
+                            return data  # Terminal state -- done
         except (aiohttp.ClientError, ConnectionError) as e:
             retries += 1
             wait = min(2 ** retries, 30)  # Exponential backoff, max 30s
             print(f"Connection lost ({e}). Reconnecting in {wait}s...")
             await asyncio.sleep(wait)
 
-    # Fallback to HTTP polling
+    # Fallback to HTTP polling (run the blocking helper in a thread)
     print("WebSocket reconnection failed. Falling back to HTTP polling.")
-    return await poll_for_result(task_id)
+    return await asyncio.to_thread(poll_for_result, task_id, api_key)
 ```
 
 ```javascript
+// Runs in a page of the JAOT web app (the session cookie authenticates)
 function resilientMonitor(taskId, maxRetries = 3) {
   let retries = 0;
+  let done = false;
 
   function connect() {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -423,15 +510,22 @@ function resilientMonitor(taskId, maxRetries = 3) {
     };
 
     ws.onmessage = (event) => {
+      if (event.data === "pong") return;
       const msg = JSON.parse(event.data);
-      if (["completed", "failed", "cancelled"].includes(msg.type)) {
+      const finished =
+        msg.type === "snapshot"
+          ? ["completed", "failed", "cancelled"].includes(msg.status)
+          : msg.type === "cancelled" ||
+            (["completed", "failed"].includes(msg.type) && "result" in msg);
+      if (finished) {
+        done = true;
         console.log("Terminal state:", msg);
-        return;
+        ws.close();
       }
-      console.log(`Progress: ${(msg.progress * 100).toFixed(0)}%`);
     };
 
     ws.onclose = () => {
+      if (done) return;
       if (retries < maxRetries) {
         retries++;
         const wait = Math.min(2 ** retries, 30) * 1000;
@@ -439,7 +533,6 @@ function resilientMonitor(taskId, maxRetries = 3) {
         setTimeout(connect, wait);
       } else {
         console.log("Reconnection failed. Falling back to HTTP polling.");
-        pollForResult(taskId);
       }
     };
   }
@@ -482,12 +575,14 @@ def poll_for_result(task_id: str, api_key: str, interval: float = 3.0):
         status = data["status"]
 
         if status == "completed":
-            return data["result"]
+            # The outer "result" is the worker's envelope; the solution is inside it
+            return data["result"]["result"]
         elif status == "failed":
             raise Exception(f"Solve failed: {data.get('error')}")
+        elif status == "cancelled":
+            raise Exception("Solve cancelled")
         elif status == "running":
-            progress = data.get("progress", 0)
-            print(f"Running... {progress:.0%}")
+            print(f"Running... {data.get('message', '')}")
 
         time.sleep(interval)
 ```
@@ -499,8 +594,8 @@ while true; do
     -H "Authorization: Bearer ok_live_...")
   STATUS=$(echo "$RESULT" | jq -r '.status')
   echo "Status: $STATUS"
-  if [ "$STATUS" = "completed" ] || [ "$STATUS" = "failed" ]; then
-    echo "$RESULT" | jq '.result'
+  if [ "$STATUS" = "completed" ] || [ "$STATUS" = "failed" ] || [ "$STATUS" = "cancelled" ]; then
+    echo "$RESULT" | jq '.result.result // .error'
     break
   fi
   sleep 3
@@ -516,10 +611,12 @@ async function pollForResult(taskId, apiKey, interval = 3000) {
     const response = await fetch(url, { headers });
     const data = await response.json();
 
-    if (data.status === "completed") return data.result;
+    // The outer "result" is the worker's envelope; the solution is inside it
+    if (data.status === "completed") return data.result.result;
     if (data.status === "failed") throw new Error(`Solve failed: ${data.error}`);
+    if (data.status === "cancelled") throw new Error("Solve cancelled");
     if (data.status === "running") {
-      console.log(`Running... ${(data.progress * 100).toFixed(0)}%`);
+      console.log(`Running... ${data.message ?? ""}`);
     }
 
     await new Promise((resolve) => setTimeout(resolve, interval));

@@ -5,7 +5,7 @@ order: 35
 category: "general"
 difficulty: "beginner"
 domain: "General"
-templateCount: 5
+templateCount: 3
 ---
 
 # Getting Started with Optimization
@@ -46,6 +46,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 projects = {
     "project_alpha": {"return_rate": 0.12, "min_invest": 50},
     "project_beta": {"return_rate": 0.08, "min_invest": 75},
@@ -60,8 +66,8 @@ variables = [
     {
         "name": p,
         "type": "continuous",
-        "lb": projects[p]["min_invest"],
-        "ub": total_budget,
+        "lower_bound": projects[p]["min_invest"],
+        "upper_bound": total_budget,
     }
     for p in projects
 ]
@@ -69,15 +75,13 @@ variables = [
 # Maximize total expected return
 objective = {
     "sense": "maximize",
-    "coefficients": {p: projects[p]["return_rate"] for p in projects},
+    "expression": linear({p: projects[p]["return_rate"] for p in projects}),
 }
 
 constraints = [
     {
         "name": "total_budget",
-        "coefficients": {p: 1 for p in projects},
-        "sense": "<=",
-        "rhs": total_budget,
+        "expression": linear({p: 1 for p in projects}) + f" <= {total_budget}",
     },
 ]
 
@@ -102,32 +106,17 @@ curl -X POST https://jaot.io/api/v2/solve \
   -H "Content-Type: application/json" \
   -d '{
     "variables": [
-      {"name": "project_alpha", "type": "continuous", "lb": 50, "ub": 500},
-      {"name": "project_beta", "type": "continuous", "lb": 75, "ub": 500},
-      {"name": "project_gamma", "type": "continuous", "lb": 40, "ub": 500},
-      {"name": "project_delta", "type": "continuous", "lb": 60, "ub": 500}
+      {"name": "project_alpha", "type": "continuous", "lower_bound": 50, "upper_bound": 500},
+      {"name": "project_beta", "type": "continuous", "lower_bound": 75, "upper_bound": 500},
+      {"name": "project_gamma", "type": "continuous", "lower_bound": 40, "upper_bound": 500},
+      {"name": "project_delta", "type": "continuous", "lower_bound": 60, "upper_bound": 500}
     ],
     "objective": {
       "sense": "maximize",
-      "coefficients": {
-        "project_alpha": 0.12,
-        "project_beta": 0.08,
-        "project_gamma": 0.15,
-        "project_delta": 0.10
-      }
+      "expression": "0.12*project_alpha + 0.08*project_beta + 0.15*project_gamma + 0.1*project_delta"
     },
     "constraints": [
-      {
-        "name": "total_budget",
-        "coefficients": {
-          "project_alpha": 1,
-          "project_beta": 1,
-          "project_gamma": 1,
-          "project_delta": 1
-        },
-        "sense": "<=",
-        "rhs": 500
-      }
+      {"name": "total_budget", "expression": "project_alpha + project_beta + project_gamma + project_delta <= 500"}
     ]
   }'
 ```
@@ -137,8 +126,9 @@ The solver allocates the most capital to the highest-return project (gamma at 15
 
 ## Recommended Templates
 
-- **[Custom Optimization](/builder/templates/custom)** -- start from scratch with full control over variables, constraints, and objectives
-- **[Custom Optimization](/builder/templates/custom)** -- start from a blank model and define your own variables, constraints, and objective
+- **[Custom Problem](/builder/templates/custom)** -- define your own optimization problem with custom variables, constraints, and an objective function
+- **[Multi-Objective Demo](/builder/templates/multi_objective_demo)** -- explore trade-offs between competing objectives using weighted-sum scalarization
+- **[Constraint Satisfaction](/builder/templates/constraint_satisfaction_demo)** -- find any feasible solution that satisfies all constraints, with no optimization objective
 
 ## Next Steps
 

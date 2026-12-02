@@ -5,7 +5,7 @@ order: 25
 category: "advertising_media"
 difficulty: "beginner"
 domain: "Technology"
-templateCount: 1
+templateCount: 2
 ---
 
 # Advertising & Media Planning
@@ -51,6 +51,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 channels = ["tv", "social", "search", "display", "email"]
 budget = 100000  # total budget
 
@@ -66,36 +72,32 @@ for i, ch in enumerate(channels):
     variables.append({
         "name": ch,
         "type": "continuous",
-        "lb": min_spend[i],
-        "ub": max_spend[i],
+        "lower_bound": min_spend[i],
+        "upper_bound": max_spend[i],
     })
 
 # Maximize total reach (reach per $K * $K spent)
 # Coefficients are per-dollar reach: reach_per_k / 1000
 objective = {
     "sense": "maximize",
-    "coefficients": {
+    "expression": linear({
         ch: reach_per_k[i] / 1000
         for i, ch in enumerate(channels)
-    },
+    }),
 }
 
 constraints = []
 # Total budget constraint
 constraints.append({
     "name": "total_budget",
-    "coefficients": {ch: 1 for ch in channels},
-    "sense": "<=",
-    "rhs": budget,
+    "expression": linear({ch: 1 for ch in channels}) + f" <= {budget}",
 })
 
 # Digital channels must be at least 40% of budget
 digital = ["social", "search", "display", "email"]
 constraints.append({
     "name": "digital_minimum",
-    "coefficients": {ch: 1 for ch in digital},
-    "sense": ">=",
-    "rhs": budget * 0.40,
+    "expression": linear({ch: 1 for ch in digital}) + f" >= {budget * 0.40}",
 })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -119,37 +121,19 @@ for i, ch in enumerate(channels):
 ```json
 {
   "variables": [
-    {"name": "tv", "type": "continuous", "lb": 10000, "ub": 40000},
-    {"name": "social", "type": "continuous", "lb": 5000, "ub": 30000},
-    {"name": "search", "type": "continuous", "lb": 5000, "ub": 25000},
-    {"name": "display", "type": "continuous", "lb": 0, "ub": 20000},
-    {"name": "email", "type": "continuous", "lb": 2000, "ub": 15000}
+    {"name": "tv", "type": "continuous", "lower_bound": 10000, "upper_bound": 40000},
+    {"name": "social", "type": "continuous", "lower_bound": 5000, "upper_bound": 30000},
+    {"name": "search", "type": "continuous", "lower_bound": 5000, "upper_bound": 25000},
+    {"name": "display", "type": "continuous", "lower_bound": 0, "upper_bound": 20000},
+    {"name": "email", "type": "continuous", "lower_bound": 2000, "upper_bound": 15000}
   ],
   "objective": {
     "sense": "maximize",
-    "coefficients": {
-      "tv": 0.015, "social": 0.025, "search": 0.020,
-      "display": 0.012, "email": 0.030
-    }
+    "expression": "0.015*tv + 0.025*social + 0.02*search + 0.012*display + 0.03*email"
   },
   "constraints": [
-    {
-      "name": "total_budget",
-      "coefficients": {
-        "tv": 1, "social": 1, "search": 1,
-        "display": 1, "email": 1
-      },
-      "sense": "<=",
-      "rhs": 100000
-    },
-    {
-      "name": "digital_minimum",
-      "coefficients": {
-        "social": 1, "search": 1, "display": 1, "email": 1
-      },
-      "sense": ">=",
-      "rhs": 40000
-    }
+    {"name": "total_budget", "expression": "tv + social + search + display + email <= 100000"},
+    {"name": "digital_minimum", "expression": "social + search + display + email >= 40000"}
   ]
 }
 ```
@@ -157,7 +141,8 @@ for i, ch in enumerate(channels):
 
 ## Templates
 
-Build media planning models with the **[Budget Allocation Optimizer](/builder/templates/budget_allocation)** template. It is pre-configured for distributing budgets across categories with minimum/maximum constraints -- perfect for advertising channel allocation.
+- **[Ad Budget Allocation](/builder/templates/ad_campaign_budget)** -- allocate an advertising budget across channels and campaigns to maximize reach and conversions
+- **[Media Mix](/builder/templates/media_mix_optimization)** -- find the optimal media spending mix across platforms to maximize ROI given diminishing returns and cross-channel effects
 
 ## Next Steps
 

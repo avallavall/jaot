@@ -5,7 +5,7 @@ order: 7
 category: "construction"
 difficulty: "intermediate"
 domain: "Manufacturing"
-templateCount: 1
+templateCount: 3
 ---
 
 # Construction Project Planning
@@ -50,60 +50,46 @@ headers = {"Authorization": "Bearer ok_live_your_key_here"}
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
     "variables": [
         # start_X = start day of task X
-        {"name": "start_excavation", "type": "continuous", "lb": 0},
-        {"name": "start_foundation", "type": "continuous", "lb": 0},
-        {"name": "start_framing", "type": "continuous", "lb": 0},
-        {"name": "start_electrical", "type": "continuous", "lb": 0},
-        {"name": "start_plumbing", "type": "continuous", "lb": 0},
-        {"name": "start_finishing", "type": "continuous", "lb": 0},
-        {"name": "project_end", "type": "continuous", "lb": 0},
+        {"name": "start_excavation", "type": "continuous", "lower_bound": 0},
+        {"name": "start_foundation", "type": "continuous", "lower_bound": 0},
+        {"name": "start_framing", "type": "continuous", "lower_bound": 0},
+        {"name": "start_electrical", "type": "continuous", "lower_bound": 0},
+        {"name": "start_plumbing", "type": "continuous", "lower_bound": 0},
+        {"name": "start_finishing", "type": "continuous", "lower_bound": 0},
+        {"name": "project_end", "type": "continuous", "lower_bound": 0},
     ],
     "objective": {
         "sense": "minimize",
-        "coefficients": {"project_end": 1},
+        "expression": "project_end",
     },
     "constraints": [
         {
             "name": "foundation_after_excavation",
-            "coefficients": {"start_foundation": 1, "start_excavation": -1},
-            "sense": ">=",
-            "rhs": 5,
+            "expression": "start_foundation - start_excavation >= 5",
         },
         {
             "name": "framing_after_foundation",
-            "coefficients": {"start_framing": 1, "start_foundation": -1},
-            "sense": ">=",
-            "rhs": 10,
+            "expression": "start_framing - start_foundation >= 10",
         },
         {
             "name": "electrical_after_framing",
-            "coefficients": {"start_electrical": 1, "start_framing": -1},
-            "sense": ">=",
-            "rhs": 15,
+            "expression": "start_electrical - start_framing >= 15",
         },
         {
             "name": "plumbing_after_framing",
-            "coefficients": {"start_plumbing": 1, "start_framing": -1},
-            "sense": ">=",
-            "rhs": 15,
+            "expression": "start_plumbing - start_framing >= 15",
         },
         {
             "name": "finishing_after_electrical",
-            "coefficients": {"start_finishing": 1, "start_electrical": -1},
-            "sense": ">=",
-            "rhs": 8,
+            "expression": "start_finishing - start_electrical >= 8",
         },
         {
             "name": "finishing_after_plumbing",
-            "coefficients": {"start_finishing": 1, "start_plumbing": -1},
-            "sense": ">=",
-            "rhs": 6,
+            "expression": "start_finishing - start_plumbing >= 6",
         },
         {
             "name": "end_after_finishing",
-            "coefficients": {"project_end": 1, "start_finishing": -1},
-            "sense": ">=",
-            "rhs": 12,
+            "expression": "project_end - start_finishing >= 12",
         },
     ],
 })
@@ -116,61 +102,26 @@ for var in result["variables"]:
 ```json
 {
   "variables": [
-    {"name": "start_excavation", "type": "continuous", "lb": 0},
-    {"name": "start_foundation", "type": "continuous", "lb": 0},
-    {"name": "start_framing", "type": "continuous", "lb": 0},
-    {"name": "start_electrical", "type": "continuous", "lb": 0},
-    {"name": "start_plumbing", "type": "continuous", "lb": 0},
-    {"name": "start_finishing", "type": "continuous", "lb": 0},
-    {"name": "project_end", "type": "continuous", "lb": 0}
+    {"name": "start_excavation", "type": "continuous", "lower_bound": 0},
+    {"name": "start_foundation", "type": "continuous", "lower_bound": 0},
+    {"name": "start_framing", "type": "continuous", "lower_bound": 0},
+    {"name": "start_electrical", "type": "continuous", "lower_bound": 0},
+    {"name": "start_plumbing", "type": "continuous", "lower_bound": 0},
+    {"name": "start_finishing", "type": "continuous", "lower_bound": 0},
+    {"name": "project_end", "type": "continuous", "lower_bound": 0}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {"project_end": 1}
+    "expression": "project_end"
   },
   "constraints": [
-    {
-      "name": "foundation_after_excavation",
-      "coefficients": {"start_foundation": 1, "start_excavation": -1},
-      "sense": ">=",
-      "rhs": 5
-    },
-    {
-      "name": "framing_after_foundation",
-      "coefficients": {"start_framing": 1, "start_foundation": -1},
-      "sense": ">=",
-      "rhs": 10
-    },
-    {
-      "name": "electrical_after_framing",
-      "coefficients": {"start_electrical": 1, "start_framing": -1},
-      "sense": ">=",
-      "rhs": 15
-    },
-    {
-      "name": "plumbing_after_framing",
-      "coefficients": {"start_plumbing": 1, "start_framing": -1},
-      "sense": ">=",
-      "rhs": 15
-    },
-    {
-      "name": "finishing_after_electrical",
-      "coefficients": {"start_finishing": 1, "start_electrical": -1},
-      "sense": ">=",
-      "rhs": 8
-    },
-    {
-      "name": "finishing_after_plumbing",
-      "coefficients": {"start_finishing": 1, "start_plumbing": -1},
-      "sense": ">=",
-      "rhs": 6
-    },
-    {
-      "name": "end_after_finishing",
-      "coefficients": {"project_end": 1, "start_finishing": -1},
-      "sense": ">=",
-      "rhs": 12
-    }
+    {"name": "foundation_after_excavation", "expression": "start_foundation - start_excavation >= 5"},
+    {"name": "framing_after_foundation", "expression": "start_framing - start_foundation >= 10"},
+    {"name": "electrical_after_framing", "expression": "start_electrical - start_framing >= 15"},
+    {"name": "plumbing_after_framing", "expression": "start_plumbing - start_framing >= 15"},
+    {"name": "finishing_after_electrical", "expression": "start_finishing - start_electrical >= 8"},
+    {"name": "finishing_after_plumbing", "expression": "start_finishing - start_plumbing >= 6"},
+    {"name": "end_after_finishing", "expression": "project_end - start_finishing >= 12"}
   ]
 }
 ```
@@ -178,7 +129,10 @@ for var in result["variables"]:
 
 ## Templates
 
-- **[Custom Optimization](/builder/templates/custom)** -- build a project scheduling model with task dependencies, crew assignments, and deadline constraints
+- **[Project Scheduling](/builder/templates/project_scheduling)** -- schedule construction activities across trades to minimize project duration while respecting dependencies and resource limits
+- **[Equipment Allocation](/builder/templates/equipment_allocation)** -- allocate heavy equipment to construction sites to minimize rental costs and idle time
+- **[Material Procurement](/builder/templates/material_procurement)** -- select suppliers and order quantities for building materials to minimize total procurement cost with delivery constraints
+- **[Custom Problem](/builder/templates/custom)** -- build a project scheduling model with task dependencies, crew assignments, and deadline constraints
 
 ## Next Steps
 

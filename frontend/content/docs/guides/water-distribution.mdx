@@ -5,7 +5,7 @@ order: 20
 category: "water_management"
 difficulty: "intermediate"
 domain: "Energy & Environment"
-templateCount: 1
+templateCount: 3
 ---
 
 # Water Distribution Networks
@@ -51,6 +51,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 sources = 2
 plants = 3
 zones = 6
@@ -77,13 +83,13 @@ variables = []
 for s in range(sources):
     for p in range(plants):
         variables.append({
-            "name": f"sp_{s}_{p}", "type": "continuous", "lb": 0,
+            "name": f"sp_{s}_{p}", "type": "continuous", "lower_bound": 0,
         })
 # Plant -> Zone flows
 for p in range(plants):
     for z in range(zones):
         variables.append({
-            "name": f"pz_{p}_{z}", "type": "continuous", "lb": 0,
+            "name": f"pz_{p}_{z}", "type": "continuous", "lower_bound": 0,
         })
 
 # Total cost = pumping (source->plant) + treatment + pumping (plant->zone)
@@ -95,25 +101,21 @@ for p in range(plants):
     for z in range(zones):
         coefficients[f"pz_{p}_{z}"] = plant_cost[p] + pz_pump[p][z]
 
-objective = {"sense": "minimize", "coefficients": coefficients}
+objective = {"sense": "minimize", "expression": linear(coefficients)}
 
 constraints = []
 # Source capacity
 for s in range(sources):
     constraints.append({
         "name": f"source_cap_{s}",
-        "coefficients": {f"sp_{s}_{p}": 1 for p in range(plants)},
-        "sense": "<=",
-        "rhs": source_cap[s],
+        "expression": linear({f"sp_{s}_{p}": 1 for p in range(plants)}) + f" <= {source_cap[s]}",
     })
 
 # Plant capacity
 for p in range(plants):
     constraints.append({
         "name": f"plant_cap_{p}",
-        "coefficients": {f"sp_{s}_{p}": 1 for s in range(sources)},
-        "sense": "<=",
-        "rhs": plant_cap[p],
+        "expression": linear({f"sp_{s}_{p}": 1 for s in range(sources)}) + f" <= {plant_cap[p]}",
     })
 
 # Plant flow balance: inflow = outflow
@@ -125,18 +127,14 @@ for p in range(plants):
         coeff[f"pz_{p}_{z}"] = -1
     constraints.append({
         "name": f"plant_balance_{p}",
-        "coefficients": coeff,
-        "sense": "==",
-        "rhs": 0,
+        "expression": linear(coeff) + " == 0",
     })
 
 # Zone demand satisfaction
 for z in range(zones):
     constraints.append({
         "name": f"demand_{z}",
-        "coefficients": {f"pz_{p}_{z}": 1 for p in range(plants)},
-        "sense": ">=",
-        "rhs": zone_demand[z],
+        "expression": linear({f"pz_{p}_{z}": 1 for p in range(plants)}) + f" >= {zone_demand[z]}",
     })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -164,41 +162,27 @@ for z in range(zones):
 ```json
 {
   "variables": [
-    {"name": "sp_0_0", "type": "continuous", "lb": 0},
-    {"name": "sp_0_1", "type": "continuous", "lb": 0},
-    {"name": "pz_0_0", "type": "continuous", "lb": 0},
-    {"name": "pz_0_1", "type": "continuous", "lb": 0}
+    {"name": "sp_0_0", "type": "continuous", "lower_bound": 0},
+    {"name": "sp_0_1", "type": "continuous", "lower_bound": 0},
+    {"name": "sp_0_2", "type": "continuous", "lower_bound": 0},
+    {"name": "sp_1_0", "type": "continuous", "lower_bound": 0},
+    {"name": "pz_0_0", "type": "continuous", "lower_bound": 0},
+    {"name": "pz_0_1", "type": "continuous", "lower_bound": 0},
+    {"name": "pz_0_2", "type": "continuous", "lower_bound": 0},
+    {"name": "pz_0_3", "type": "continuous", "lower_bound": 0},
+    {"name": "pz_0_4", "type": "continuous", "lower_bound": 0},
+    {"name": "pz_0_5", "type": "continuous", "lower_bound": 0},
+    {"name": "pz_1_0", "type": "continuous", "lower_bound": 0},
+    {"name": "pz_2_0", "type": "continuous", "lower_bound": 0}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "sp_0_0": 3, "sp_0_1": 5,
-      "pz_0_0": 10, "pz_0_1": 12
-    }
+    "expression": "3*sp_0_0 + 5*sp_0_1 + 10*pz_0_0 + 12*pz_0_1"
   },
   "constraints": [
-    {
-      "name": "source_cap_0",
-      "coefficients": {"sp_0_0": 1, "sp_0_1": 1, "sp_0_2": 1},
-      "sense": "<=",
-      "rhs": 50
-    },
-    {
-      "name": "plant_balance_0",
-      "coefficients": {
-        "sp_0_0": 1, "sp_1_0": 1,
-        "pz_0_0": -1, "pz_0_1": -1, "pz_0_2": -1,
-        "pz_0_3": -1, "pz_0_4": -1, "pz_0_5": -1
-      },
-      "sense": "==",
-      "rhs": 0
-    },
-    {
-      "name": "demand_0",
-      "coefficients": {"pz_0_0": 1, "pz_1_0": 1, "pz_2_0": 1},
-      "sense": ">=",
-      "rhs": 12
-    }
+    {"name": "source_cap_0", "expression": "sp_0_0 + sp_0_1 + sp_0_2 <= 50"},
+    {"name": "plant_balance_0", "expression": "sp_0_0 + sp_1_0 - pz_0_0 - pz_0_1 - pz_0_2 - pz_0_3 - pz_0_4 - pz_0_5 == 0"},
+    {"name": "demand_0", "expression": "pz_0_0 + pz_1_0 + pz_2_0 >= 12"}
   ]
 }
 ```
@@ -206,7 +190,10 @@ for z in range(zones):
 
 ## Templates
 
-Build water network models with the **[Custom Optimization](/builder/templates/custom)** template. Define your sources, treatment plants, and distribution zones to create an optimal flow plan.
+- **[Water Distribution](/builder/templates/water_distribution_network)** -- optimize water flow through a pipe network to meet demand at all nodes while minimizing pumping costs
+- **[Reservoir Operation](/builder/templates/reservoir_operation)** -- plan water releases from a reservoir over multiple periods to balance irrigation, power generation, and flood control
+- **[Wastewater Treatment](/builder/templates/wastewater_treatment_allocation)** -- route wastewater flows to treatment plants to minimize processing cost while meeting environmental discharge standards
+- **[Custom Problem](/builder/templates/custom)** -- define your own variables, constraints, and objective when none of these fit
 
 ## Next Steps
 

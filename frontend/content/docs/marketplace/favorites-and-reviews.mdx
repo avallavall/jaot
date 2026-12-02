@@ -12,7 +12,7 @@ The marketplace is collaborative: favorites help you keep track of models worth 
 
 Every model card and detail page has a heart toggle — **Add to favorites** / **Remove from favorites**. Favorites are personal (per user) and require signing in.
 
-Your favorites live at **Favorites** in the sidebar (`/solve/favorites`), together with your **recently viewed** models. From either list you can jump back to the model's detail page or fork it straight into your studio with **Use in studio**.
+Your favorites live at **Favorites** in the sidebar (`/solve/favorites`). The page has two tabs: **Favorites**, and **Recent** for the models you ran lately. From either list you can jump back to the model's detail page (**Details**) or fork it straight into your studio with **Use in studio**.
 
 ## Reviews
 
@@ -25,7 +25,7 @@ To keep ratings honest, JAOT only accepts a review from an organization that has
 1. Your organization must have forked it (**Use in studio**), and
 2. at least one of those forks must have a **completed solve**.
 
-Until both are true, the review form returns an error explaining what's missing. One review per user per model; you can delete your own review at any time.
+Until both are true, the detail page says what is missing instead of opening the review form. You cannot review a model your own organization published. One review per user per model; you can delete your own review over the API (`DELETE /api/v2/models/reviews/{review_id}`).
 
 ### Writing a review
 
@@ -33,7 +33,7 @@ On the model detail page, open **Write a Review**, pick a rating, and optionally
 
 ### Moderation
 
-Anyone can **report** a review; reported reviews are checked by the platform admins. Authors cannot delete other people's reviews.
+Any signed-in user can **report** a review, with a reason; reported reviews are checked by the platform admins. Authors cannot delete other people's reviews.
 
 ## For authors
 

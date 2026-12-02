@@ -5,7 +5,7 @@ order: 33
 category: "government"
 difficulty: "beginner"
 domain: "Public Sector"
-templateCount: 1
+templateCount: 3
 ---
 
 # Government Resource Allocation
@@ -44,6 +44,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 programs = {
     "public_safety": {"impact_per_million": 85, "min_funding": 1.0},
     "education": {"impact_per_million": 92, "min_funding": 1.5},
@@ -61,8 +67,8 @@ variables = [
     {
         "name": p,
         "type": "continuous",
-        "lb": programs[p]["min_funding"],
-        "ub": total_budget * max_share,
+        "lower_bound": programs[p]["min_funding"],
+        "upper_bound": total_budget * max_share,
     }
     for p in programs
 ]
@@ -70,16 +76,14 @@ variables = [
 # Maximize total community impact
 objective = {
     "sense": "maximize",
-    "coefficients": {p: programs[p]["impact_per_million"] for p in programs},
+    "expression": linear({p: programs[p]["impact_per_million"] for p in programs}),
 }
 
 constraints = [
     # Total budget constraint
     {
         "name": "total_budget",
-        "coefficients": {p: 1 for p in programs},
-        "sense": "<=",
-        "rhs": total_budget,
+        "expression": linear({p: 1 for p in programs}) + f" <= {total_budget}",
     },
 ]
 
@@ -103,31 +107,19 @@ curl -X POST https://jaot.io/api/v2/solve \
   -H "Content-Type: application/json" \
   -d '{
     "variables": [
-      {"name": "public_safety", "type": "continuous", "lb": 1.0, "ub": 3.0},
-      {"name": "education", "type": "continuous", "lb": 1.5, "ub": 3.0},
-      {"name": "healthcare", "type": "continuous", "lb": 1.2, "ub": 3.0},
-      {"name": "infrastructure", "type": "continuous", "lb": 0.8, "ub": 3.0},
-      {"name": "parks_recreation", "type": "continuous", "lb": 0.5, "ub": 3.0},
-      {"name": "social_services", "type": "continuous", "lb": 1.0, "ub": 3.0}
+      {"name": "public_safety", "type": "continuous", "lower_bound": 1, "upper_bound": 3},
+      {"name": "education", "type": "continuous", "lower_bound": 1.5, "upper_bound": 3},
+      {"name": "healthcare", "type": "continuous", "lower_bound": 1.2, "upper_bound": 3},
+      {"name": "infrastructure", "type": "continuous", "lower_bound": 0.8, "upper_bound": 3},
+      {"name": "parks_recreation", "type": "continuous", "lower_bound": 0.5, "upper_bound": 3},
+      {"name": "social_services", "type": "continuous", "lower_bound": 1, "upper_bound": 3}
     ],
     "objective": {
       "sense": "maximize",
-      "coefficients": {
-        "public_safety": 85, "education": 92,
-        "healthcare": 88, "infrastructure": 70,
-        "parks_recreation": 65, "social_services": 78
-      }
+      "expression": "85*public_safety + 92*education + 88*healthcare + 70*infrastructure + 65*parks_recreation + 78*social_services"
     },
     "constraints": [
-      {
-        "name": "total_budget",
-        "coefficients": {
-          "public_safety": 1, "education": 1, "healthcare": 1,
-          "infrastructure": 1, "parks_recreation": 1, "social_services": 1
-        },
-        "sense": "<=",
-        "rhs": 10.0
-      }
+      {"name": "total_budget", "expression": "public_safety + education + healthcare + infrastructure + parks_recreation + social_services <= 10"}
     ]
   }'
 ```
@@ -137,8 +129,10 @@ The solver directs more funding to high-impact programs (education, healthcare) 
 
 ## Recommended Templates
 
-- **[Budget Allocation Optimizer](/builder/templates/budget_allocation)** -- pre-built template for distributing budgets across categories with floor and ceiling constraints
-- **[Custom Optimization](/builder/templates/custom)** -- build a fully custom model for complex policy rules and multi-objective tradeoffs
+- **[Facility Location](/builder/templates/public_facility_location)** -- determine optimal locations for public facilities (schools, hospitals, fire stations) to maximize population coverage equity
+- **[Emergency Response](/builder/templates/emergency_response_allocation)** -- allocate emergency response units to zones to ensure every area is covered within response time targets
+- **[Budget Allocation](/builder/templates/public_budget_allocation)** -- allocate a government budget across programs and departments to maximize public benefit within fiscal constraints
+- **[Custom Problem](/builder/templates/custom)** -- build a fully custom model for complex policy rules and multi-objective tradeoffs
 
 ## Next Steps
 

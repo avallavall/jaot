@@ -16,14 +16,14 @@ JAOT speaks the standard optimization file formats. You can import an existing m
 | **LP** | Yes | Yes | CPLEX-style LP files |
 | **CIP** | Yes | Yes | SCIP's constraint integer programming format |
 | **JSON** | Yes | Yes | JAOT's native `OptimizationProblem` schema |
-| **CSV** | Yes (data) | Yes (solution) | Import tabular data into a problem; export a solution table |
+| **CSV** | Datasets only | Yes (solution) | Import values into a [dataset](/docs/studio/datasets-scenarios); export a solution table |
 | **SOL** | -- | Yes | Solver solution file for a finished execution |
 
 ## Importing a model
 
-From the studio launcher (**New Model**), pick **Import a file** and choose an `MPS`, `LP`, `CIP`, or `JSON` file. The file is parsed into a model project and the workspace opens on it — from that point it behaves like any model you built by hand: analyze it, solve it, commit versions, publish it.
+From the studio launcher (**New Model**), pick **Import a file** and choose an `MPS`, `LP`, `CIP`, or `JSON` file. Gzip-compressed `.mps.gz` and `.lp.gz` files are accepted too. The file is parsed into a model project and the workspace opens on it — from that point it behaves like any model you built by hand: analyze it, solve it, commit versions, publish it.
 
-A very large import (tens of thousands of variables) skips the [visual canvas](/docs/studio/visual-canvas) automatically; Analyze and Solve work normally and the model stays editable through the [JSON editor](/docs/studio/json-editor).
+An import above 800 variables and constraints skips the [visual canvas](/docs/studio/visual-canvas) and the [JSON lens](/docs/studio/json-editor) automatically. Analyze and Solve work normally, and **Derive draft** in the [JModel lens](/docs/studio/jmodel-dsl) can rebuild an indexed formulation you can edit.
 
 Datasets have their own import path (`.dat` / `.json` / `.csv`) — see [Datasets & Scenarios](/docs/studio/datasets-scenarios).
 
@@ -52,7 +52,7 @@ curl -X POST "https://jaot.io/api/v2/solve/export/model/lp" \
   -d @problem.json -o model.lp
 
 # Export a finished execution's solution as CSV
-curl "https://jaot.io/api/v2/solve/export/exec_abc123/csv" \
+curl "https://jaot.io/api/v2/solve/export/exe_abc123/csv" \
   -H "Authorization: Bearer ok_live_..." -o solution.csv
 ```
 

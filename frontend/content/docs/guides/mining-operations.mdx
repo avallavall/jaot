@@ -5,7 +5,7 @@ order: 31
 category: "mining"
 difficulty: "advanced"
 domain: "Natural Resources"
-templateCount: 1
+templateCount: 3
 ---
 
 # Mining Operations
@@ -44,6 +44,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 blocks = {
     "B1": {"tonnes": 200, "grade": 2.5, "cost": 40},
     "B2": {"tonnes": 150, "grade": 1.8, "cost": 35},
@@ -73,14 +79,14 @@ variables = [
 # Revenue = tonnes * grade/100 * 1000 * price, discounted
 objective = {
     "sense": "maximize",
-    "coefficients": {
+    "expression": linear({
         f"{b}_t{t}": round(
             (blocks[b]["tonnes"] * blocks[b]["grade"] / 100 * 1000 * copper_price
              - blocks[b]["tonnes"] * blocks[b]["cost"])
             / (1 + discount_rate) ** (t - 1), 2
         )
         for b in blocks for t in periods
-    },
+    }),
 }
 
 constraints = []
@@ -89,20 +95,16 @@ constraints = []
 for b in blocks:
     constraints.append({
         "name": f"once_{b}",
-        "coefficients": {f"{b}_t{t}": 1 for t in periods},
-        "sense": "<=",
-        "rhs": 1,
+        "expression": linear({f"{b}_t{t}": 1 for t in periods}) + " <= 1",
     })
 
 # Plant capacity per period
 for t in periods:
     constraints.append({
         "name": f"capacity_t{t}",
-        "coefficients": {
+        "expression": linear({
             f"{b}_t{t}": blocks[b]['tonnes'] for b in blocks
-        },
-        "sense": "<=",
-        "rhs": plant_capacity,
+        }) + f" <= {plant_capacity}",
     })
 
 # Precedence: B3 requires B1 extracted in same or earlier period
@@ -110,12 +112,10 @@ for t in periods:
 for t in periods:
     constraints.append({
         "name": f"precedence_B1_B3_t{t}",
-        "coefficients": {
+        "expression": linear({
             f"B3_t{t}": 1,
             **{f"B1_t{tp}": -1 for tp in periods if tp <= t},
-        },
-        "sense": "<=",
-        "rhs": 0,
+        }) + " <= 0",
     })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -146,24 +146,11 @@ curl -X POST https://jaot.io/api/v2/solve \
     ],
     "objective": {
       "sense": "maximize",
-      "coefficients": {
-        "B1_t1": 3600, "B1_t2": 3272.73,
-        "B2_t1": 1770, "B3_t2": 3381.82
-      }
+      "expression": "3600*B1_t1 + 3272.73*B1_t2 + 1770*B2_t1 + 3381.82*B3_t2"
     },
     "constraints": [
-      {
-        "name": "once_B1",
-        "coefficients": {"B1_t1": 1, "B1_t2": 1},
-        "sense": "<=",
-        "rhs": 1
-      },
-      {
-        "name": "capacity_t1",
-        "coefficients": {"B1_t1": 200, "B2_t1": 150},
-        "sense": "<=",
-        "rhs": 500
-      }
+      {"name": "once_B1", "expression": "B1_t1 + B1_t2 <= 1"},
+      {"name": "capacity_t1", "expression": "200*B1_t1 + 150*B2_t1 <= 500"}
     ]
   }'
 ```
@@ -173,7 +160,10 @@ The solver sequences extraction to process the highest-NPV blocks first while re
 
 ## Recommended Templates
 
-- **[Custom Optimization](/builder/templates/custom)** -- build a fully custom mine scheduling model with block precedence and blending constraints
+- **[Mine Production Schedule](/builder/templates/mine_production_scheduling)** -- schedule extraction blocks across time periods to maximize net present value while meeting blending and capacity constraints
+- **[Ore Blending](/builder/templates/ore_blending)** -- blend ore from multiple sources to meet quality specifications at minimum cost
+- **[Fleet Dispatch](/builder/templates/fleet_dispatch_mining)** -- route ore and waste from every shovel to the tips that can take it, moving the most tonnes an hour
+- **[Custom Problem](/builder/templates/custom)** -- build a fully custom mine scheduling model with block precedence and blending constraints
 
 ## Next Steps
 

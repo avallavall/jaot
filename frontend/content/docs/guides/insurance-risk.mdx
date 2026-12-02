@@ -5,7 +5,7 @@ order: 9
 category: "insurance"
 difficulty: "advanced"
 domain: "Finance"
-templateCount: 1
+templateCount: 2
 ---
 
 # Insurance Risk Modeling
@@ -53,50 +53,32 @@ headers = {"Authorization": "Bearer ok_live_your_key_here"}
 # Allocate $50M in reserves across 5 insurance lines
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
     "variables": [
-        {"name": "auto_reserve_M", "type": "continuous", "lb": 5, "ub": 20},
-        {"name": "property_reserve_M", "type": "continuous", "lb": 5, "ub": 25},
-        {"name": "liability_reserve_M", "type": "continuous", "lb": 3, "ub": 15},
-        {"name": "health_reserve_M", "type": "continuous", "lb": 4, "ub": 18},
-        {"name": "specialty_reserve_M", "type": "continuous", "lb": 1, "ub": 10},
+        {"name": "auto_reserve_M", "type": "continuous", "lower_bound": 5, "upper_bound": 20},
+        {"name": "property_reserve_M", "type": "continuous", "lower_bound": 5, "upper_bound": 25},
+        {"name": "liability_reserve_M", "type": "continuous", "lower_bound": 3, "upper_bound": 15},
+        {"name": "health_reserve_M", "type": "continuous", "lower_bound": 4, "upper_bound": 18},
+        {"name": "specialty_reserve_M", "type": "continuous", "lower_bound": 1, "upper_bound": 10},
     ],
     "objective": {
         "sense": "maximize",
-        "coefficients": {
-            "auto_reserve_M": 0.12,
-            "property_reserve_M": 0.08,
-            "liability_reserve_M": 0.15,
-            "health_reserve_M": 0.10,
-            "specialty_reserve_M": 0.18,
-        },
+        "expression": "0.12*auto_reserve_M + 0.08*property_reserve_M + 0.15*liability_reserve_M + 0.1*health_reserve_M + 0.18*specialty_reserve_M",
     },
     "constraints": [
         {
             "name": "total_reserves",
-            "coefficients": {
-                "auto_reserve_M": 1, "property_reserve_M": 1,
-                "liability_reserve_M": 1, "health_reserve_M": 1,
-                "specialty_reserve_M": 1
-            },
-            "sense": "==",
-            "rhs": 50,
+            "expression": "auto_reserve_M + property_reserve_M + liability_reserve_M + health_reserve_M + specialty_reserve_M == 50",
         },
         {
             "name": "catastrophe_exposure_limit",
-            "coefficients": {"property_reserve_M": 1, "auto_reserve_M": 0.3},
-            "sense": "<=",
-            "rhs": 28,
+            "expression": "property_reserve_M + 0.3*auto_reserve_M <= 28",
         },
         {
             "name": "regulatory_min_property",
-            "coefficients": {"property_reserve_M": 1},
-            "sense": ">=",
-            "rhs": 8,
+            "expression": "property_reserve_M >= 8",
         },
         {
             "name": "regulatory_min_health",
-            "coefficients": {"health_reserve_M": 1},
-            "sense": ">=",
-            "rhs": 6,
+            "expression": "health_reserve_M >= 6",
         },
     ],
 })
@@ -109,51 +91,21 @@ for var in result["variables"]:
 ```json
 {
   "variables": [
-    {"name": "auto_reserve_M", "type": "continuous", "lb": 5, "ub": 20},
-    {"name": "property_reserve_M", "type": "continuous", "lb": 5, "ub": 25},
-    {"name": "liability_reserve_M", "type": "continuous", "lb": 3, "ub": 15},
-    {"name": "health_reserve_M", "type": "continuous", "lb": 4, "ub": 18},
-    {"name": "specialty_reserve_M", "type": "continuous", "lb": 1, "ub": 10}
+    {"name": "auto_reserve_M", "type": "continuous", "lower_bound": 5, "upper_bound": 20},
+    {"name": "property_reserve_M", "type": "continuous", "lower_bound": 5, "upper_bound": 25},
+    {"name": "liability_reserve_M", "type": "continuous", "lower_bound": 3, "upper_bound": 15},
+    {"name": "health_reserve_M", "type": "continuous", "lower_bound": 4, "upper_bound": 18},
+    {"name": "specialty_reserve_M", "type": "continuous", "lower_bound": 1, "upper_bound": 10}
   ],
   "objective": {
     "sense": "maximize",
-    "coefficients": {
-      "auto_reserve_M": 0.12,
-      "property_reserve_M": 0.08,
-      "liability_reserve_M": 0.15,
-      "health_reserve_M": 0.10,
-      "specialty_reserve_M": 0.18
-    }
+    "expression": "0.12*auto_reserve_M + 0.08*property_reserve_M + 0.15*liability_reserve_M + 0.1*health_reserve_M + 0.18*specialty_reserve_M"
   },
   "constraints": [
-    {
-      "name": "total_reserves",
-      "coefficients": {
-        "auto_reserve_M": 1, "property_reserve_M": 1,
-        "liability_reserve_M": 1, "health_reserve_M": 1,
-        "specialty_reserve_M": 1
-      },
-      "sense": "==",
-      "rhs": 50
-    },
-    {
-      "name": "catastrophe_exposure_limit",
-      "coefficients": {"property_reserve_M": 1, "auto_reserve_M": 0.3},
-      "sense": "<=",
-      "rhs": 28
-    },
-    {
-      "name": "regulatory_min_property",
-      "coefficients": {"property_reserve_M": 1},
-      "sense": ">=",
-      "rhs": 8
-    },
-    {
-      "name": "regulatory_min_health",
-      "coefficients": {"health_reserve_M": 1},
-      "sense": ">=",
-      "rhs": 6
-    }
+    {"name": "total_reserves", "expression": "auto_reserve_M + property_reserve_M + liability_reserve_M + health_reserve_M + specialty_reserve_M == 50"},
+    {"name": "catastrophe_exposure_limit", "expression": "property_reserve_M + 0.3*auto_reserve_M <= 28"},
+    {"name": "regulatory_min_property", "expression": "property_reserve_M >= 8"},
+    {"name": "regulatory_min_health", "expression": "health_reserve_M >= 6"}
   ]
 }
 ```
@@ -161,8 +113,9 @@ for var in result["variables"]:
 
 ## Templates
 
-- **[Budget Allocation Optimizer](/builder/templates/budget_allocation)** -- adapt budget allocation to insurance reserve distribution with regulatory constraints
-- **[Custom Optimization](/builder/templates/custom)** -- build a risk allocation model for your specific portfolio and regulatory environment
+- **[Risk Pool Optimization](/builder/templates/risk_pool_optimization)** -- construct an optimal insurance portfolio by selecting policies that maximize premium income while controlling aggregate risk exposure
+- **[Adjuster Assignment](/builder/templates/claims_adjuster_assignment)** -- assign insurance claims to adjusters based on expertise, workload, and geography to minimize processing time
+- **[Custom Problem](/builder/templates/custom)** -- build a risk allocation model for your specific portfolio and regulatory environment
 
 ## Next Steps
 

@@ -5,7 +5,7 @@ order: 4
 category: "food_beverage"
 difficulty: "intermediate"
 domain: "Manufacturing"
-templateCount: 1
+templateCount: 3
 ---
 
 # Food & Beverage Production
@@ -50,49 +50,28 @@ headers = {"Authorization": "Bearer ok_live_your_key_here"}
 # Minimize cost of a protein bar recipe (per 100g batch)
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
     "variables": [
-        {"name": "oats_grams", "type": "continuous", "lb": 0, "ub": 60},
-        {"name": "whey_protein_grams", "type": "continuous", "lb": 0, "ub": 40},
-        {"name": "honey_grams", "type": "continuous", "lb": 0, "ub": 25},
-        {"name": "almonds_grams", "type": "continuous", "lb": 0, "ub": 30},
-        {"name": "cocoa_butter_grams", "type": "continuous", "lb": 0, "ub": 15},
+        {"name": "oats_grams", "type": "continuous", "lower_bound": 0, "upper_bound": 60},
+        {"name": "whey_protein_grams", "type": "continuous", "lower_bound": 0, "upper_bound": 40},
+        {"name": "honey_grams", "type": "continuous", "lower_bound": 0, "upper_bound": 25},
+        {"name": "almonds_grams", "type": "continuous", "lower_bound": 0, "upper_bound": 30},
+        {"name": "cocoa_butter_grams", "type": "continuous", "lower_bound": 0, "upper_bound": 15},
     ],
     "objective": {
         "sense": "minimize",
-        "coefficients": {
-            "oats_grams": 0.0012,
-            "whey_protein_grams": 0.008,
-            "honey_grams": 0.005,
-            "almonds_grams": 0.006,
-            "cocoa_butter_grams": 0.009,
-        },
+        "expression": "0.0012*oats_grams + 0.008*whey_protein_grams + 0.005*honey_grams + 0.006*almonds_grams + 0.009*cocoa_butter_grams",
     },
     "constraints": [
         {
             "name": "total_weight",
-            "coefficients": {
-                "oats_grams": 1, "whey_protein_grams": 1,
-                "honey_grams": 1, "almonds_grams": 1, "cocoa_butter_grams": 1
-            },
-            "sense": "==",
-            "rhs": 100,
+            "expression": "oats_grams + whey_protein_grams + honey_grams + almonds_grams + cocoa_butter_grams == 100",
         },
         {
             "name": "min_protein",
-            "coefficients": {
-                "oats_grams": 0.13, "whey_protein_grams": 0.80,
-                "honey_grams": 0.003, "almonds_grams": 0.21, "cocoa_butter_grams": 0.0
-            },
-            "sense": ">=",
-            "rhs": 20,
+            "expression": "0.13*oats_grams + 0.8*whey_protein_grams + 0.003*honey_grams + 0.21*almonds_grams >= 20",
         },
         {
             "name": "max_fat",
-            "coefficients": {
-                "oats_grams": 0.07, "whey_protein_grams": 0.01,
-                "honey_grams": 0.0, "almonds_grams": 0.49, "cocoa_butter_grams": 0.57
-            },
-            "sense": "<=",
-            "rhs": 12,
+            "expression": "0.07*oats_grams + 0.01*whey_protein_grams + 0.49*almonds_grams + 0.57*cocoa_butter_grams <= 12",
         },
     ],
 })
@@ -106,50 +85,20 @@ for var in result["variables"]:
 ```json
 {
   "variables": [
-    {"name": "oats_grams", "type": "continuous", "lb": 0, "ub": 60},
-    {"name": "whey_protein_grams", "type": "continuous", "lb": 0, "ub": 40},
-    {"name": "honey_grams", "type": "continuous", "lb": 0, "ub": 25},
-    {"name": "almonds_grams", "type": "continuous", "lb": 0, "ub": 30},
-    {"name": "cocoa_butter_grams", "type": "continuous", "lb": 0, "ub": 15}
+    {"name": "oats_grams", "type": "continuous", "lower_bound": 0, "upper_bound": 60},
+    {"name": "whey_protein_grams", "type": "continuous", "lower_bound": 0, "upper_bound": 40},
+    {"name": "honey_grams", "type": "continuous", "lower_bound": 0, "upper_bound": 25},
+    {"name": "almonds_grams", "type": "continuous", "lower_bound": 0, "upper_bound": 30},
+    {"name": "cocoa_butter_grams", "type": "continuous", "lower_bound": 0, "upper_bound": 15}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "oats_grams": 0.0012,
-      "whey_protein_grams": 0.008,
-      "honey_grams": 0.005,
-      "almonds_grams": 0.006,
-      "cocoa_butter_grams": 0.009
-    }
+    "expression": "0.0012*oats_grams + 0.008*whey_protein_grams + 0.005*honey_grams + 0.006*almonds_grams + 0.009*cocoa_butter_grams"
   },
   "constraints": [
-    {
-      "name": "total_weight",
-      "coefficients": {
-        "oats_grams": 1, "whey_protein_grams": 1,
-        "honey_grams": 1, "almonds_grams": 1, "cocoa_butter_grams": 1
-      },
-      "sense": "==",
-      "rhs": 100
-    },
-    {
-      "name": "min_protein",
-      "coefficients": {
-        "oats_grams": 0.13, "whey_protein_grams": 0.80,
-        "honey_grams": 0.003, "almonds_grams": 0.21, "cocoa_butter_grams": 0.0
-      },
-      "sense": ">=",
-      "rhs": 20
-    },
-    {
-      "name": "max_fat",
-      "coefficients": {
-        "oats_grams": 0.07, "whey_protein_grams": 0.01,
-        "honey_grams": 0.0, "almonds_grams": 0.49, "cocoa_butter_grams": 0.57
-      },
-      "sense": "<=",
-      "rhs": 12
-    }
+    {"name": "total_weight", "expression": "oats_grams + whey_protein_grams + honey_grams + almonds_grams + cocoa_butter_grams == 100"},
+    {"name": "min_protein", "expression": "0.13*oats_grams + 0.8*whey_protein_grams + 0.003*honey_grams + 0.21*almonds_grams >= 20"},
+    {"name": "max_fat", "expression": "0.07*oats_grams + 0.01*whey_protein_grams + 0.49*almonds_grams + 0.57*cocoa_butter_grams <= 12"}
   ]
 }
 ```
@@ -157,8 +106,9 @@ for var in result["variables"]:
 
 ## Templates
 
-- **[Recipe Optimization](/builder/templates/recipe_optimization)** -- minimize ingredient costs while meeting nutritional targets
-- **[Production Planning Optimizer](/builder/templates/production_planning)** -- schedule food production runs across lines to maximize throughput
+- **[Recipe Optimization](/builder/templates/recipe_optimization)** -- optimize ingredient proportions in food recipes to minimize cost while meeting nutritional and taste specifications
+- **[Production Line Scheduling](/builder/templates/production_line_scheduling)** -- assign food production orders to lines so every order is produced within each line's available hours
+- **[Ingredient Sourcing](/builder/templates/ingredient_sourcing)** -- select suppliers and order quantities for food ingredients to minimize procurement cost while ensuring quality and delivery reliability
 
 ## Next Steps
 

@@ -5,7 +5,7 @@ order: 3
 category: "cutting_packing"
 difficulty: "advanced"
 domain: "Manufacturing"
-templateCount: 2
+templateCount: 3
 ---
 
 # Cutting & Packing
@@ -70,30 +70,20 @@ response = httpx.post(f"{API_URL}/solve", headers=headers, json={
     ],
     "objective": {
         "sense": "minimize",
-        "coefficients": {"use_bin1": 1, "use_bin2": 1},
+        "expression": "use_bin1 + use_bin2",
     },
     "constraints": [
         {
             "name": "item1_assigned",
-            "coefficients": {"item1_bin1": 1, "item1_bin2": 1},
-            "sense": "==",
-            "rhs": 1,
+            "expression": "item1_bin1 + item1_bin2 == 1",
         },
         {
             "name": "item2_assigned",
-            "coefficients": {"item2_bin1": 1, "item2_bin2": 1},
-            "sense": "==",
-            "rhs": 1,
+            "expression": "item2_bin1 + item2_bin2 == 1",
         },
         {
             "name": "bin1_capacity",
-            "coefficients": {
-                "item1_bin1": 35, "item2_bin1": 25,
-                "item3_bin1": 40, "item4_bin1": 20,
-                "item5_bin1": 30, "use_bin1": -100
-            },
-            "sense": "<=",
-            "rhs": 0,
+            "expression": "35*item1_bin1 + 25*item2_bin1 + 40*item3_bin1 + 20*item4_bin1 + 30*item5_bin1 - 100*use_bin1 <= 0",
         },
     ],
 })
@@ -119,31 +109,12 @@ print(f"Bins used: {result['objective_value']:.0f}")
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {"use_bin1": 1, "use_bin2": 1}
+    "expression": "use_bin1 + use_bin2"
   },
   "constraints": [
-    {
-      "name": "item1_assigned",
-      "coefficients": {"item1_bin1": 1, "item1_bin2": 1},
-      "sense": "==",
-      "rhs": 1
-    },
-    {
-      "name": "item2_assigned",
-      "coefficients": {"item2_bin1": 1, "item2_bin2": 1},
-      "sense": "==",
-      "rhs": 1
-    },
-    {
-      "name": "bin1_capacity",
-      "coefficients": {
-        "item1_bin1": 35, "item2_bin1": 25,
-        "item3_bin1": 40, "item4_bin1": 20,
-        "item5_bin1": 30, "use_bin1": -100
-      },
-      "sense": "<=",
-      "rhs": 0
-    }
+    {"name": "item1_assigned", "expression": "item1_bin1 + item1_bin2 == 1"},
+    {"name": "item2_assigned", "expression": "item2_bin1 + item2_bin2 == 1"},
+    {"name": "bin1_capacity", "expression": "35*item1_bin1 + 25*item2_bin1 + 40*item3_bin1 + 20*item4_bin1 + 30*item5_bin1 - 100*use_bin1 <= 0"}
   ]
 }
 ```
@@ -151,8 +122,10 @@ print(f"Bins used: {result['objective_value']:.0f}")
 
 ## Templates
 
-- **[Bin Packing Optimizer](/builder/templates/bin_packing)** -- pack items into the fewest containers while respecting capacity and compatibility constraints
-- **[Custom Optimization](/builder/templates/custom)** -- build a cutting or packing model customized to your material and dimension requirements
+- **[1D Cutting Stock](/builder/templates/one_d_cutting_stock)** -- cut standard-length stock material into customer orders to minimize total waste
+- **[2D Panel Cutting](/builder/templates/two_d_cutting)** -- cut rectangular pieces from standard sheets to minimize the number of sheets used
+- **[Strip Packing](/builder/templates/strip_packing)** -- pack rectangular items into a strip of fixed width to minimize the total height used
+- **[Custom Problem](/builder/templates/custom)** -- build a cutting or packing model customized to your material and dimension requirements
 
 ## Next Steps
 

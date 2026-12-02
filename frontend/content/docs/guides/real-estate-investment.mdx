@@ -5,7 +5,7 @@ order: 10
 category: "real_estate"
 difficulty: "intermediate"
 domain: "Finance"
-templateCount: 1
+templateCount: 3
 ---
 
 # Real Estate Investment
@@ -60,44 +60,20 @@ response = httpx.post(f"{API_URL}/solve", headers=headers, json={
     ],
     "objective": {
         "sense": "maximize",
-        "coefficients": {
-            "downtown_office": 180000,
-            "suburban_apartments": 155000,
-            "retail_plaza": 120000,
-            "industrial_warehouse": 95000,
-            "mixed_use_tower": 250000,
-            "student_housing": 110000,
-            "medical_office": 140000,
-        },
+        "expression": "180000*downtown_office + 155000*suburban_apartments + 120000*retail_plaza + 95000*industrial_warehouse + 250000*mixed_use_tower + 110000*student_housing + 140000*medical_office",
     },
     "constraints": [
         {
             "name": "total_budget",
-            "coefficients": {
-                "downtown_office": 2800000, "suburban_apartments": 2200000,
-                "retail_plaza": 1500000, "industrial_warehouse": 900000,
-                "mixed_use_tower": 4500000, "student_housing": 1800000,
-                "medical_office": 2100000
-            },
-            "sense": "<=",
-            "rhs": 10000000,
+            "expression": "2800000*downtown_office + 2200000*suburban_apartments + 1500000*retail_plaza + 900000*industrial_warehouse + 4500000*mixed_use_tower + 1800000*student_housing + 2100000*medical_office <= 10000000",
         },
         {
             "name": "max_office_exposure",
-            "coefficients": {"downtown_office": 1, "medical_office": 1},
-            "sense": "<=",
-            "rhs": 1,
+            "expression": "downtown_office + medical_office <= 1",
         },
         {
             "name": "min_properties",
-            "coefficients": {
-                "downtown_office": 1, "suburban_apartments": 1,
-                "retail_plaza": 1, "industrial_warehouse": 1,
-                "mixed_use_tower": 1, "student_housing": 1,
-                "medical_office": 1
-            },
-            "sense": ">=",
-            "rhs": 3,
+            "expression": "downtown_office + suburban_apartments + retail_plaza + industrial_warehouse + mixed_use_tower + student_housing + medical_office >= 3",
         },
     ],
 })
@@ -121,45 +97,12 @@ for var in result["variables"]:
   ],
   "objective": {
     "sense": "maximize",
-    "coefficients": {
-      "downtown_office": 180000,
-      "suburban_apartments": 155000,
-      "retail_plaza": 120000,
-      "industrial_warehouse": 95000,
-      "mixed_use_tower": 250000,
-      "student_housing": 110000,
-      "medical_office": 140000
-    }
+    "expression": "180000*downtown_office + 155000*suburban_apartments + 120000*retail_plaza + 95000*industrial_warehouse + 250000*mixed_use_tower + 110000*student_housing + 140000*medical_office"
   },
   "constraints": [
-    {
-      "name": "total_budget",
-      "coefficients": {
-        "downtown_office": 2800000, "suburban_apartments": 2200000,
-        "retail_plaza": 1500000, "industrial_warehouse": 900000,
-        "mixed_use_tower": 4500000, "student_housing": 1800000,
-        "medical_office": 2100000
-      },
-      "sense": "<=",
-      "rhs": 10000000
-    },
-    {
-      "name": "max_office_exposure",
-      "coefficients": {"downtown_office": 1, "medical_office": 1},
-      "sense": "<=",
-      "rhs": 1
-    },
-    {
-      "name": "min_properties",
-      "coefficients": {
-        "downtown_office": 1, "suburban_apartments": 1,
-        "retail_plaza": 1, "industrial_warehouse": 1,
-        "mixed_use_tower": 1, "student_housing": 1,
-        "medical_office": 1
-      },
-      "sense": ">=",
-      "rhs": 3
-    }
+    {"name": "total_budget", "expression": "2800000*downtown_office + 2200000*suburban_apartments + 1500000*retail_plaza + 900000*industrial_warehouse + 4500000*mixed_use_tower + 1800000*student_housing + 2100000*medical_office <= 10000000"},
+    {"name": "max_office_exposure", "expression": "downtown_office + medical_office <= 1"},
+    {"name": "min_properties", "expression": "downtown_office + suburban_apartments + retail_plaza + industrial_warehouse + mixed_use_tower + student_housing + medical_office >= 3"}
   ]
 }
 ```
@@ -167,8 +110,10 @@ for var in result["variables"]:
 
 ## Templates
 
-- **[Budget Allocation Optimizer](/builder/templates/budget_allocation)** -- adapt budget allocation to property investment selection with diversification constraints
-- **[Custom Optimization](/builder/templates/custom)** -- build a real estate portfolio model with your specific properties, markets, and investment criteria
+- **[Property Portfolio](/builder/templates/property_portfolio)** -- select the best mix of properties to maximize risk-adjusted returns within a capital budget
+- **[Renovation Scheduling](/builder/templates/renovation_scheduling)** -- schedule renovation tasks across multiple properties to minimize total project duration and contractor costs
+- **[Tenant Mix](/builder/templates/tenant_mix_optimization)** -- select tenants for a commercial property to maximize rental income and foot traffic synergy
+- **[Custom Problem](/builder/templates/custom)** -- build a real estate portfolio model with your specific properties, markets, and investment criteria
 
 ## Next Steps
 

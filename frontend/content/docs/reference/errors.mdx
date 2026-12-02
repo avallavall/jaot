@@ -10,34 +10,98 @@ Complete reference for all error responses returned by the JAOT API.
 
 ## Error Response Schema
 
-All API errors return a consistent JSON structure:
+Most API errors return a JSON object with one field, `detail`:
 
 ```json
 {
-  "detail": "Human-readable error message",
-  "error_code": "ERROR_CODE",
-  "status_code": 400
+  "detail": "Project not found"
 }
 ```
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `detail` | `string` | Human-readable description of the error |
-| `error_code` | `string` | Machine-readable error code for programmatic handling |
-| `status_code` | `int` | HTTP status code |
+| `detail` | `string` | Human-readable description of the error, in English |
 
-Validation errors (422) include additional detail about which fields failed:
+The HTTP status code is on the response itself, not in the body.
+
+### Errors with a code
+
+Some errors also name themselves, so a client can react to them or translate them without reading the English sentence:
+
+```json
+{
+  "detail": "Account temporarily locked. Try again in 3 minutes.",
+  "code": "auth.account_locked",
+  "params": {"minutes": 3}
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `detail` | `string` or `object` | The same description an uncoded error carries |
+| `code` | `string` | Stable machine-readable code, `family.name` |
+| `params` | `object` | The values the sentence names (empty when there are none) |
+
+The families are `auth`, `account`, `admin`, `execution`, `import`, `invite`, `jmodel`, `listing`, `multi_objective`, `problem`, `profile`, `projects`, `review`, `trigger` and `workspace`. Examples: `auth.invalid_credentials`, `auth.email_taken`, `execution.not_found`, `trigger.webhook_url_unreachable`, `invite.expired`. Not every error has a code: when `code` is absent, read `detail`.
+
+### Authentication errors
+
+A request with no valid credential is refused before it reaches an endpoint, with a different shape:
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Authentication required"
+}
+```
+
+### Validation errors
+
+Validation errors (422) list the fields that failed:
 
 ```json
 {
   "detail": [
     {
-      "loc": ["body", "num_variables"],
-      "msg": "value is not a valid integer",
-      "type": "type_error.integer"
+      "type": "missing",
+      "loc": ["body", "objective"],
+      "msg": "Field required",
+      "input": {"variables": []}
     }
-  ],
-  "status_code": 422
+  ]
+}
+```
+
+### Limit errors
+
+A rate limit (429) puts an object in `detail`. It says which limit was hit and how long to wait:
+
+```json
+{
+  "detail": {
+    "error": "rate_limit_exceeded",
+    "message": "You have exceeded your rate limit of 120 requests/minute",
+    "limit": 120,
+    "remaining": 0,
+    "reset_at": 1771495560,
+    "retry_after": 42
+  }
+}
+```
+
+On an endpoint that needs no authentication, the same object is the whole body, without the `detail` wrapper.
+
+An instance cap (403) on a solve also puts an object in `detail`:
+
+```json
+{
+  "detail": {
+    "error": "daily_solve_quota_exceeded",
+    "message": "Today's limit of 500 solves has been reached. It resets tomorrow, and an administrator can raise or remove it.",
+    "limit": 500,
+    "current_value": null,
+    "setting_key": "instance_max_daily_solves"
+  }
 }
 ```
 
@@ -49,13 +113,14 @@ Validation errors (422) include additional detail about which fields failed:
 |------|------|-------------|
 | **400** | Bad Request | Invalid input, missing required fields, or malformed request body |
 | **401** | Unauthorized | API key is invalid, expired, or missing from the request |
-| **403** | Forbidden | Valid credentials but insufficient permissions (not admin, wrong organization) |
+| **403** | Forbidden | Valid credentials but insufficient permissions (not admin, wrong workspace role), or an instance cap on solves was hit |
 | **404** | Not Found | The requested resource does not exist |
-| **409** | Conflict | Resource already exists (e.g., duplicate API key name) |
+| **409** | Conflict | The request conflicts with the current state (e.g., a stale `If-Match` on a draft, a write to an archived project, the limit of live API keys) |
 | **422** | Unprocessable Entity | Request body fails validation (Pydantic schema errors) |
+| **423** | Locked | The account is locked after too many wrong passwords |
 | **429** | Too Many Requests | Rate limit exceeded -- wait and retry |
 | **500** | Internal Server Error | Unexpected server failure |
-| **503** | Service Unavailable | Solver or worker is temporarily unavailable |
+| **503** | Service Unavailable | Maintenance mode, or the solve could not be queued. The response has a `Retry-After` header during maintenance |
 
 ---
 
@@ -63,14 +128,13 @@ Validation errors (422) include additional detail about which fields failed:
 
 | Error Message | Cause | Fix |
 |---------------|-------|-----|
-| "Invalid API key" | API key has been revoked or is mistyped | Create a new API key in the dashboard |
-| "Not authenticated" | No Authorization header in request | Add `Authorization: Bearer <api_key>` header |
+| "Authentication required" | No `Authorization` header, or an API key that is mistyped, revoked or expired | Add `Authorization: Bearer <api_key>`; if the key is revoked or expired, create a new one |
 | "Project not found" | Wrong model ID, or the model belongs to another organization | Verify the ID with `list_model_projects`; to use a marketplace model, fork it first with `POST /api/v2/projects/from-marketplace/{id}` |
-| "Infeasible problem" | The constraints have no valid solution | Review constraints for conflicts -- try relaxing bounds |
-| "Solver timeout" | `time_limit` is too short for problem complexity | Increase `time_limit` or simplify the problem |
-| "Rate limit exceeded" | Too many requests in the current window | Wait for `retry_after` seconds, then retry |
-| "Validation error" | Request payload does not match expected schema | Check field names, types, and required parameters |
-| "Server at capacity" | All solver workers are busy | Use the async solve endpoint (`POST /api/v2/solve/async`) |
+| `"status": "infeasible"` in a 200 response | The constraints have no valid solution. This is a result, not an HTTP error | Review constraints for conflicts -- try relaxing bounds |
+| `"status": "time_limit"` in a 200 response | `options.time_limit_seconds` is too short for the problem | Increase `options.time_limit_seconds` or simplify the problem |
+| "You have exceeded your rate limit of ..." | Too many requests in the current window | Wait for `detail.retry_after` seconds, then retry |
+| A 422 with a list in `detail` | Request payload does not match expected schema | Check field names, types, and required parameters |
+| "Server is at capacity for synchronous solves." (429) | Every slot that waits for a synchronous solve is busy. Your solve was queued | Poll the URL named in `detail`, or use the async solve endpoint (`POST /api/v2/solve/async`) |
 
 ---
 
@@ -82,8 +146,8 @@ Some errors are transient and can be resolved by retrying. Others indicate probl
 
 | Code | When to Retry |
 |------|--------------|
-| **429** | After the `retry_after` duration from the response |
-| **503** | After a short delay (solver temporarily at capacity) |
+| **429** | After the `retry_after` seconds in the response's `detail` |
+| **503** | After the `Retry-After` header, or a short delay |
 | **500** | After a short delay (may be a transient server issue) |
 
 ### Non-Retryable Errors
@@ -94,9 +158,10 @@ Some errors are transient and can be resolved by retrying. Others indicate probl
 | **401** | Check your API key |
 | **403** | Check your permissions |
 | **404** | Verify the resource ID |
+| **409** | Read `detail`; reload the resource before trying again |
 | **422** | Fix the validation errors |
 
-> **Warning:** Never retry 400, 401, 403, or 422 errors. These indicate problems with the request that will not resolve on their own.
+> **Warning:** Do not retry 400, 401, 403, or 422 errors unchanged. These indicate problems with the request that will not resolve on their own.
 
 ### Exponential Backoff Example
 
@@ -118,7 +183,12 @@ def solve_with_retry(payload, max_retries=3):
         if response.status_code == 429:
             if attempt == max_retries:
                 response.raise_for_status()
-            retry_after = response.json().get("retry_after", 2 ** attempt)
+            detail = response.json().get("detail")
+            retry_after = (
+                detail.get("retry_after", 2 ** attempt)
+                if isinstance(detail, dict)
+                else 2 ** attempt
+            )
             print(f"Rate limited, waiting {retry_after}s...")
             time.sleep(retry_after)
             continue
@@ -134,7 +204,11 @@ def solve_with_retry(payload, max_retries=3):
 
 
 # Usage
-result = solve_with_retry({"variables": [...], "constraints": [...]})
+result = solve_with_retry({
+    "variables": [{"name": "x", "type": "continuous", "lower_bound": 0, "upper_bound": 10}],
+    "objective": {"sense": "maximize", "expression": "3*x"},
+    "constraints": [{"name": "cap", "expression": "2*x <= 12"}],
+})
 ```
 
 > **Tip:** Implement exponential backoff for 429 and 5xx errors. Non-retryable errors (400, 401, 403, 422) indicate problems with the request itself.

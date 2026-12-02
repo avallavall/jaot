@@ -5,7 +5,7 @@ order: 24
 category: "network_graph"
 difficulty: "intermediate"
 domain: "Technology"
-templateCount: 2
+templateCount: 3
 ---
 
 # Network & Graph Optimization
@@ -51,6 +51,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 # Network: 8 nodes (0-1 sources, 5-6-7 sinks, 2-3-4 transit)
 edges = [
     (0, 2, 20, 4),   # (from, to, capacity, cost)
@@ -76,17 +82,17 @@ for idx, (fr, to, cap, cost) in enumerate(edges):
     variables.append({
         "name": f"flow_{fr}_{to}",
         "type": "continuous",
-        "lb": 0,
-        "ub": cap,
+        "lower_bound": 0,
+        "upper_bound": cap,
     })
 
 # Minimize total cost
 objective = {
     "sense": "minimize",
-    "coefficients": {
+    "expression": linear({
         f"flow_{fr}_{to}": cost
         for fr, to, cap, cost in edges
-    },
+    }),
 }
 
 constraints = []
@@ -120,9 +126,7 @@ for node in all_nodes:
 
     constraints.append({
         "name": f"balance_{node}",
-        "coefficients": coeff,
-        "sense": "==",
-        "rhs": rhs,
+        "expression": linear(coeff) + f" == {rhs}",
     })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -144,40 +148,22 @@ for fr, to, cap, cost in edges:
 ```json
 {
   "variables": [
-    {"name": "flow_0_2", "type": "continuous", "lb": 0, "ub": 20},
-    {"name": "flow_0_3", "type": "continuous", "lb": 0, "ub": 15},
-    {"name": "flow_1_2", "type": "continuous", "lb": 0, "ub": 10},
-    {"name": "flow_1_3", "type": "continuous", "lb": 0, "ub": 25}
+    {"name": "flow_0_2", "type": "continuous", "lower_bound": 0, "upper_bound": 20},
+    {"name": "flow_0_3", "type": "continuous", "lower_bound": 0, "upper_bound": 15},
+    {"name": "flow_1_2", "type": "continuous", "lower_bound": 0, "upper_bound": 10},
+    {"name": "flow_1_3", "type": "continuous", "lower_bound": 0, "upper_bound": 25},
+    {"name": "flow_2_5", "type": "continuous", "lower_bound": 0, "upper_bound": 18},
+    {"name": "flow_2_6", "type": "continuous", "lower_bound": 0, "upper_bound": 12},
+    {"name": "flow_3_5", "type": "continuous", "lower_bound": 0, "upper_bound": 10}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "flow_0_2": 4, "flow_0_3": 6,
-      "flow_1_3": 3, "flow_2_5": 3
-    }
+    "expression": "4*flow_0_2 + 6*flow_0_3 + 3*flow_1_3 + 3*flow_2_5"
   },
   "constraints": [
-    {
-      "name": "balance_0",
-      "coefficients": {"flow_0_2": 1, "flow_0_3": 1},
-      "sense": "==",
-      "rhs": 30
-    },
-    {
-      "name": "balance_2",
-      "coefficients": {
-        "flow_0_2": -1, "flow_1_2": -1,
-        "flow_2_5": 1, "flow_2_6": 1
-      },
-      "sense": "==",
-      "rhs": 0
-    },
-    {
-      "name": "balance_5",
-      "coefficients": {"flow_2_5": -1, "flow_3_5": -1},
-      "sense": "==",
-      "rhs": -25
-    }
+    {"name": "balance_0", "expression": "flow_0_2 + flow_0_3 == 30"},
+    {"name": "balance_2", "expression": "-flow_0_2 - flow_1_2 + flow_2_5 + flow_2_6 == 0"},
+    {"name": "balance_5", "expression": "-flow_2_5 - flow_3_5 == -25"}
   ]
 }
 ```
@@ -187,8 +173,10 @@ for fr, to, cap, cost in edges:
 
 Build network optimization models with these templates:
 
-- **[Custom Optimization](/builder/templates/custom)** -- Define any graph structure with custom nodes, edges, and flow requirements
-- **[Transportation Optimizer](/builder/templates/transportation_problem)** -- Pre-configured for transportation network flows
+- **[Shortest Path](/builder/templates/shortest_path)** -- Find the least-cost path between two nodes in a network with weighted edges
+- **[Minimum Spanning Tree](/builder/templates/minimum_spanning_tree)** -- Connect all nodes in a network at minimum total edge cost without cycles
+- **[Maximum Flow](/builder/templates/max_flow)** -- Push the maximum amount of flow from source to sink through a capacitated network
+- **[Custom Problem](/builder/templates/custom)** -- Define any graph structure with custom nodes, edges, and flow requirements
 
 ## Next Steps
 

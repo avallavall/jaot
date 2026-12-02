@@ -5,7 +5,7 @@ order: 8
 category: "finance"
 difficulty: "intermediate"
 domain: "Finance"
-templateCount: 3
+templateCount: 5
 ---
 
 # Portfolio Optimization
@@ -51,52 +51,29 @@ headers = {"Authorization": "Bearer ok_live_your_key_here"}
 # Maximize expected return for a $1M portfolio with diversification rules
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
     "variables": [
-        {"name": "us_large_cap_pct", "type": "continuous", "lb": 0, "ub": 0.40},
-        {"name": "us_small_cap_pct", "type": "continuous", "lb": 0, "ub": 0.20},
-        {"name": "intl_developed_pct", "type": "continuous", "lb": 0, "ub": 0.25},
-        {"name": "emerging_markets_pct", "type": "continuous", "lb": 0, "ub": 0.15},
-        {"name": "investment_grade_bonds_pct", "type": "continuous", "lb": 0.10, "ub": 0.50},
-        {"name": "real_estate_pct", "type": "continuous", "lb": 0, "ub": 0.15},
+        {"name": "us_large_cap_pct", "type": "continuous", "lower_bound": 0, "upper_bound": 0.40},
+        {"name": "us_small_cap_pct", "type": "continuous", "lower_bound": 0, "upper_bound": 0.20},
+        {"name": "intl_developed_pct", "type": "continuous", "lower_bound": 0, "upper_bound": 0.25},
+        {"name": "emerging_markets_pct", "type": "continuous", "lower_bound": 0, "upper_bound": 0.15},
+        {"name": "investment_grade_bonds_pct", "type": "continuous", "lower_bound": 0.10, "upper_bound": 0.50},
+        {"name": "real_estate_pct", "type": "continuous", "lower_bound": 0, "upper_bound": 0.15},
     ],
     "objective": {
         "sense": "maximize",
-        "coefficients": {
-            "us_large_cap_pct": 8.5,
-            "us_small_cap_pct": 10.2,
-            "intl_developed_pct": 7.0,
-            "emerging_markets_pct": 11.5,
-            "investment_grade_bonds_pct": 3.5,
-            "real_estate_pct": 6.8,
-        },
+        "expression": "8.5*us_large_cap_pct + 10.2*us_small_cap_pct + 7*intl_developed_pct + 11.5*emerging_markets_pct + 3.5*investment_grade_bonds_pct + 6.8*real_estate_pct",
     },
     "constraints": [
         {
             "name": "fully_invested",
-            "coefficients": {
-                "us_large_cap_pct": 1, "us_small_cap_pct": 1,
-                "intl_developed_pct": 1, "emerging_markets_pct": 1,
-                "investment_grade_bonds_pct": 1, "real_estate_pct": 1
-            },
-            "sense": "==",
-            "rhs": 1.0,
+            "expression": "us_large_cap_pct + us_small_cap_pct + intl_developed_pct + emerging_markets_pct + investment_grade_bonds_pct + real_estate_pct == 1.0",
         },
         {
             "name": "max_equity_exposure",
-            "coefficients": {
-                "us_large_cap_pct": 1, "us_small_cap_pct": 1,
-                "intl_developed_pct": 1, "emerging_markets_pct": 1
-            },
-            "sense": "<=",
-            "rhs": 0.70,
+            "expression": "us_large_cap_pct + us_small_cap_pct + intl_developed_pct + emerging_markets_pct <= 0.70",
         },
         {
             "name": "min_domestic_allocation",
-            "coefficients": {
-                "us_large_cap_pct": 1, "us_small_cap_pct": 1,
-                "investment_grade_bonds_pct": 1
-            },
-            "sense": ">=",
-            "rhs": 0.40,
+            "expression": "us_large_cap_pct + us_small_cap_pct + investment_grade_bonds_pct >= 0.40",
         },
     ],
 })
@@ -109,53 +86,21 @@ for var in result["variables"]:
 ```json
 {
   "variables": [
-    {"name": "us_large_cap_pct", "type": "continuous", "lb": 0, "ub": 0.40},
-    {"name": "us_small_cap_pct", "type": "continuous", "lb": 0, "ub": 0.20},
-    {"name": "intl_developed_pct", "type": "continuous", "lb": 0, "ub": 0.25},
-    {"name": "emerging_markets_pct", "type": "continuous", "lb": 0, "ub": 0.15},
-    {"name": "investment_grade_bonds_pct", "type": "continuous", "lb": 0.10, "ub": 0.50},
-    {"name": "real_estate_pct", "type": "continuous", "lb": 0, "ub": 0.15}
+    {"name": "us_large_cap_pct", "type": "continuous", "lower_bound": 0, "upper_bound": 0.4},
+    {"name": "us_small_cap_pct", "type": "continuous", "lower_bound": 0, "upper_bound": 0.2},
+    {"name": "intl_developed_pct", "type": "continuous", "lower_bound": 0, "upper_bound": 0.25},
+    {"name": "emerging_markets_pct", "type": "continuous", "lower_bound": 0, "upper_bound": 0.15},
+    {"name": "investment_grade_bonds_pct", "type": "continuous", "lower_bound": 0.1, "upper_bound": 0.5},
+    {"name": "real_estate_pct", "type": "continuous", "lower_bound": 0, "upper_bound": 0.15}
   ],
   "objective": {
     "sense": "maximize",
-    "coefficients": {
-      "us_large_cap_pct": 8.5,
-      "us_small_cap_pct": 10.2,
-      "intl_developed_pct": 7.0,
-      "emerging_markets_pct": 11.5,
-      "investment_grade_bonds_pct": 3.5,
-      "real_estate_pct": 6.8
-    }
+    "expression": "8.5*us_large_cap_pct + 10.2*us_small_cap_pct + 7*intl_developed_pct + 11.5*emerging_markets_pct + 3.5*investment_grade_bonds_pct + 6.8*real_estate_pct"
   },
   "constraints": [
-    {
-      "name": "fully_invested",
-      "coefficients": {
-        "us_large_cap_pct": 1, "us_small_cap_pct": 1,
-        "intl_developed_pct": 1, "emerging_markets_pct": 1,
-        "investment_grade_bonds_pct": 1, "real_estate_pct": 1
-      },
-      "sense": "==",
-      "rhs": 1.0
-    },
-    {
-      "name": "max_equity_exposure",
-      "coefficients": {
-        "us_large_cap_pct": 1, "us_small_cap_pct": 1,
-        "intl_developed_pct": 1, "emerging_markets_pct": 1
-      },
-      "sense": "<=",
-      "rhs": 0.70
-    },
-    {
-      "name": "min_domestic_allocation",
-      "coefficients": {
-        "us_large_cap_pct": 1, "us_small_cap_pct": 1,
-        "investment_grade_bonds_pct": 1
-      },
-      "sense": ">=",
-      "rhs": 0.40
-    }
+    {"name": "fully_invested", "expression": "us_large_cap_pct + us_small_cap_pct + intl_developed_pct + emerging_markets_pct + investment_grade_bonds_pct + real_estate_pct == 1"},
+    {"name": "max_equity_exposure", "expression": "us_large_cap_pct + us_small_cap_pct + intl_developed_pct + emerging_markets_pct <= 0.7"},
+    {"name": "min_domestic_allocation", "expression": "us_large_cap_pct + us_small_cap_pct + investment_grade_bonds_pct >= 0.4"}
   ]
 }
 ```
@@ -163,11 +108,14 @@ for var in result["variables"]:
 
 ## Templates
 
-- **[Portfolio Optimization](/builder/templates/portfolio_optimization)** -- pre-configured model for multi-asset allocation with risk and diversification constraints
-- **[Budget Allocation Optimizer](/builder/templates/budget_allocation)** -- general-purpose allocation model adaptable to investment fund distribution
+- **[Budget Allocation](/builder/templates/budget_allocation)** -- allocate budget across departments to maximize ROI while respecting minimum and maximum funding constraints
+- **[Portfolio Optimization](/builder/templates/portfolio_optimization)** -- build an investment portfolio that maximizes expected return for a given risk tolerance, with optional cardinality and sector limits
+- **[Cash Flow Planning](/builder/templates/cash_flow_planning)** -- schedule payments and receipts across periods to minimize borrowing costs while meeting all obligations on time
+- **[Loan Portfolio](/builder/templates/loan_portfolio)** -- select which loan applications to approve to maximize interest income while staying within risk and capital limits
+- **[Revenue Maximization](/builder/templates/revenue_maximization)** -- decide how many units of each product to sell across channels to maximize total revenue under capacity and demand limits
 
 ## Next Steps
 
 - **[Insurance Risk Modeling](/docs/guides/insurance-risk)** -- Apply portfolio allocation principles to insurance risk pools `advanced`
 - **[Real Estate Investment](/docs/guides/real-estate-investment)** -- Optimize property investment portfolios with location and budget constraints `intermediate`
-- **[Budget Allocation](/docs/guides/advertising-media)** -- Extend allocation optimization to marketing and advertising budgets `beginner`
+- **[Advertising & Media Planning](/docs/guides/advertising-media)** -- Extend allocation optimization to marketing and advertising budgets `beginner`

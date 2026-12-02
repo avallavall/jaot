@@ -8,16 +8,16 @@ order: 8
 
 Every solve persists an **execution**, and the execution page is where you read the result. It is built around one principle: lead with facts that are _exact for your solution_, and label everything that is approximate.
 
-In the Model Workspace, the results drawer that opens after a solve shows a compact summary — status, objective, how many variables were assigned — and a **View full results** link to the execution page described here.
+In the Model Workspace, **View results** after a solve opens a drawer with a compact summary — status, objective, how many variables were assigned — and a **View full results** link to the execution page described here. The page has three tabs: **Results**, **Visualization** and **Sensitivity**.
 
 ## The structured solution
 
-A solved assignment or routing model used to read as a wall of `assign_v3_o107 = 1` rows. The execution page now recovers the **index structure** those flat names came from and leads with a grouped view: one block per variable family, sub-grouped by the first index — `assign` → `v3` → the members chosen for it.
+A solved assignment or routing model would otherwise read as a wall of `assign_v3_o107 = 1` rows. The Results tab recovers the **index structure** those flat names came from and leads with a grouped view: one block per variable family, sub-grouped by the first index — `assign` → `v3` → the members chosen for it.
 
 - **Non-zero only** is on by default: the grouped view shows the _decisions_ (binary members that are on show just their label; anything else shows its value).
-- The **Table** toggle switches to the full flat table, including per-variable sensitivity columns.
+- **Full table** (next to **Grouped**) switches to the flat table: every variable with its type, value, bounds, binding status and slack.
 - Variables with no recoverable structure render flat in an "Other variables" bucket — nothing regresses for continuous or custom-named models.
-- On very large solutions the grouped view renders a bounded prefix (500 values) with a **Show all** opt-in, so the page stays responsive.
+- On very large solutions the grouped view draws only the rows on screen, so the page stays responsive.
 
 Structure recovery is server-side and honest: a model compiled from a [JModel source](/docs/studio/jmodel-dsl) carries its real index sets, authoritatively. For flat or imported models, JAOT parses the conventional `name_1_2` numeric-suffix pattern only — anything ambiguous is left flat rather than guessed.
 
@@ -25,28 +25,28 @@ Structure recovery is server-side and honest: a model compiled from a [JModel so
 
 The **Solve summary** card states _how_ the model solved, honestly:
 
-- _"Proven optimal at the root node — no branching"_ — the presolver and cuts closed the problem immediately.
+- _"Proven optimal at the root node, with no branching"_ — the presolver and cuts closed the problem immediately.
 - _"Optimal proven after N nodes"_ — real branch-and-bound work happened.
-- _"Time limit reached — best solution has gap X%"_ — you got the incumbent, not a proof.
+- _"Time limit reached, gap X%"_ — you got the incumbent, not a proof.
 
-Below the headline: the objective value, the final gap, node and iteration counts, and wall-clock solve time. (This card replaced a live convergence chart that was empirically a flat line for real models — solvers find the incumbent almost immediately and spend the rest of the run proving optimality, so a curve suggested progress that wasn't the story.)
+Below the headline: the objective value, the final gap, node and iteration counts, and wall-clock solve time.
 
 ## Exact analysis
 
 The **Analysis** section is computed on demand from the solution x\* and the problem data — not from the LP relaxation — so every figure is **exact for the integer solution** and solver-agnostic:
 
-- **Binding constraints** — "12 of 439 constraints are binding at the optimum (no slack)", with the tightest constraints listed first: activity, operator, and right-hand side per row.
+- **Binding constraints** — "12 of 439 constraints are binding in this solution (no slack)", with the tightest constraints listed first: activity, operator, and right-hand side per row.
 - **Constraint families** — the per-row facts aggregated by constraint _family_ (the same structure recovery the solution view uses, applied to constraint names): share of binding rows, slack min/mean/max, and utilization per family, ranked so the saturated families lead and the headroom sits at the bottom. A 10,000-row model reads as a ten-line table.
-- **Utilization** — per ≤-constraint, activity as a percentage of its right-hand side, so "capacity is at 97%" is one glance.
-- **Objective contributions** — which terms c·x\* actually drive the objective, as a ranked bar list — plus the same totals rolled up **by variable family**, so "transport is 80% of the cost" is one glance too.
+- **Constraint utilization** — per ≤-constraint, activity as a percentage of its right-hand side, so "capacity is at 97%" is one glance.
+- **What drives the objective** — which terms c·x\* actually drive the objective, as a ranked bar list — plus the same totals rolled up **by variable family**, so "transport is 80% of the cost" is one glance too.
 
 The family KPIs are computed over _all_ analysed rows, not the capped display lists, so they hold at model scale. Very large models degrade gracefully: the analysis is bounded (the most informative rows lead, a truncation note appears) rather than slow.
 
-The classic **LP-relaxation shadow prices** are still available, demoted into a collapsed section underneath and deduplicated ("47 constraints · shadow price 1.0" instead of 47 identical rows). For a MIP they are duals of a _different, easier_ problem — directional at best — which is exactly why they no longer lead the page. See [Understanding Your Solution](/docs/ai-builder/understanding-your-solution) for how to read them, and for the plain-language AI explanation of the result.
+The classic **shadow prices and reduced costs** are on the **Sensitivity** tab, below the what-if analysis. When most constraints share one shadow price they are grouped by value ("47 constraints (12 binding)" on one row instead of 47 identical bars). For a MIP they are duals of a _different, easier_ problem — directional at best — which is why they do not lead the page. See [Understanding Your Solution](/docs/ai-builder/understanding-your-solution) for how to read them, and for the plain-language AI explanation of the result.
 
 ## What-if analysis (re-solves)
 
-The exact analysis tells you what is tight. It cannot tell you what loosening it is _worth_ — in a MIP that question has no reliable closed form, which is why the shadow prices above are demoted. **What if things changed?** answers it the honest way: it perturbs the model and solves it again.
+The exact analysis tells you what is tight. It cannot tell you what loosening it is _worth_ — in a MIP that question has no reliable closed form, which is why the shadow prices are not the headline. **What if things changed?** answers it the honest way: it perturbs the model and solves it again.
 
 It sits at the top of the execution page's **Sensitivity** tab. Most solvers return no shadow prices at all for a model with integer or binary variables. In that case the tab says so and points to this analysis, which works on integer models.
 
@@ -55,7 +55,7 @@ Two kinds of scenario, both measured on the real model:
 - **Price of one unit** — each top binding constraint is loosened and tightened by δ (one whole unit on integral data, 1% otherwise) and re-solved. The tornado chart shows the objective change **per unit** of right-hand side, so rows with different δ compare directly: "one more hour on machine 3 is worth −420 €, one more truck −80 €". Green improves the objective, red worsens it.
 - **Cost of deciding otherwise** — each key binary decision is forced to its opposite value and re-solved, pricing the regret of overruling the model. A decision whose overrule makes the model infeasible is reported as such: not expensive, impossible.
 
-Because every row is a full solve, the batch is **opt-in** (a button), runs in the background on the solver queue, and is bounded twice: a per-scenario time limit derived from your original solve time, and a wall-clock budget for the whole batch. Defaults are 20 re-solves — 8 constraints ranged both ways plus 4 decisions — with 30s per scenario and 5 minutes per batch; a self-hosted deployment can change all of them in the admin panel.
+Because every row is a full solve, the batch is **opt-in** (the **Run what-if analysis** button), runs in the background on the solver queue, and is bounded twice: a per-scenario time limit derived from your original solve time, and a wall-clock budget for the whole batch. Defaults are 20 re-solves — 8 constraints ranged both ways plus 4 decisions — with 30s per scenario and 5 minutes per batch; a self-hosted deployment can change all of them in the admin panel.
 
 These limits bound the **analysis only**; your solve time limits are untouched.
 

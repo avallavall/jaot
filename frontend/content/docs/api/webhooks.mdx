@@ -10,24 +10,24 @@ Webhooks deliver real-time notifications to your server when events occur in JAO
 
 ## Overview
 
-JAOT supports webhooks through the trigger system. When you create a trigger with a `webhook_url`, solve results are automatically delivered to that URL when the run completes.
+JAOT supports webhooks through the trigger system. Every trigger has a `webhook_url`, and an event is delivered to that URL when one of its runs settles.
 
 **Webhook flow:**
 1. Create a trigger with a `webhook_url` and `webhook_secret`
-2. Fire the trigger (manually or via automation)
-3. When the solve completes, JAOT POSTs the result to your webhook URL
-4. Your server verifies the signature and processes the result
+2. Fire the trigger (manually, on a schedule, or via automation)
+3. When the solve completes or fails, JAOT POSTs an event to your webhook URL
+4. Your server verifies the signature, then fetches the result with the IDs in the event
 
-> **Warning:** Always verify webhook signatures to prevent spoofed requests. Use the `webhook_secret` you provided during trigger creation to validate the HMAC-SHA256 signature.
+> **Warning:** Always verify webhook signatures to prevent spoofed requests. Use the `webhook_secret` you provided during trigger creation to validate the HMAC-SHA256 signature. A trigger created without a `webhook_secret` sends unsigned requests.
 
 ---
 
 ## Register a webhook
 
-Webhooks are configured per-trigger. Set `webhook_url` and `webhook_secret` when creating or updating a trigger.
+Webhooks are configured per-trigger. Set `webhook_url` and `webhook_secret` when creating or updating a trigger. The URL must be public: an address that resolves to a private, loopback or link-local address is refused with 422.
 
 ```
-POST /api/v2/triggers
+POST /api/v2/triggers/
 ```
 
 <CodeTabs>
@@ -35,11 +35,11 @@ POST /api/v2/triggers
 import requests
 
 response = requests.post(
-    "https://jaot.io/api/v2/triggers",
+    "https://jaot.io/api/v2/triggers/",
     headers={"Authorization": "Bearer ok_live_..."},
     json={
         "name": "Inventory optimizer with webhook",
-        "document_id": "doc_abc123",
+        "document_id": "bld_abc123",
         "version_id": "ver_def456",
         "webhook_url": "https://your-app.com/webhooks/jaot",
         "webhook_secret": "whsec_your_signing_secret_here"
@@ -52,12 +52,12 @@ print(f"Webhook URL: {trigger['webhook_url']}")
 ```
 
 ```bash
-curl -X POST https://jaot.io/api/v2/triggers \
+curl -X POST https://jaot.io/api/v2/triggers/ \
   -H "Authorization: Bearer ok_live_..." \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Inventory optimizer with webhook",
-    "document_id": "doc_abc123",
+    "document_id": "bld_abc123",
     "version_id": "ver_def456",
     "webhook_url": "https://your-app.com/webhooks/jaot",
     "webhook_secret": "whsec_your_signing_secret_here"
@@ -65,7 +65,7 @@ curl -X POST https://jaot.io/api/v2/triggers \
 ```
 
 ```javascript
-const response = await fetch("https://jaot.io/api/v2/triggers", {
+const response = await fetch("https://jaot.io/api/v2/triggers/", {
   method: "POST",
   headers: {
     "Authorization": "Bearer ok_live_...",
@@ -73,7 +73,7 @@ const response = await fetch("https://jaot.io/api/v2/triggers", {
   },
   body: JSON.stringify({
     name: "Inventory optimizer with webhook",
-    document_id: "doc_abc123",
+    document_id: "bld_abc123",
     version_id: "ver_def456",
     webhook_url: "https://your-app.com/webhooks/jaot",
     webhook_secret: "whsec_your_signing_secret_here"
@@ -133,31 +133,32 @@ await fetch("https://jaot.io/api/v2/triggers/trg_a1b2c3d4", {
 
 ## Webhook payload
 
-When a trigger run completes, JAOT sends an HTTP POST to your `webhook_url` with the solve result.
+When a trigger run settles, JAOT sends an HTTP POST to your `webhook_url`. The payload says what happened and which run it was. It does not carry the solution: fetch it with `GET /api/v2/triggers/{trigger_id}/runs/{run_id}` or `GET /api/v2/models/executions/{execution_id}`.
+
+### Events
+
+| Event | Sent when |
+|-------|-----------|
+| `trigger.execution.completed` | The run's solve finished |
+| `trigger.execution.failed` | The run failed |
+| `trigger.execution.validation_failed` | A call to `/fire` was refused with 422 (bad override data, or a solver this server does not have) |
+| `trigger.schedule.auto_disabled` | The trigger's schedule was switched off after repeated failed runs |
 
 ### Payload structure
 
 ```json
 {
-  "event": "trigger.run.completed",
-  "trigger_id": "trg_a1b2c3d4",
-  "run_id": "run_x1y2z3w4",
-  "timestamp": "2026-02-19T06:00:15Z",
+  "event": "trigger.execution.completed",
+  "timestamp": "2026-02-19T06:00:15.482913+00:00Z",
+  "organization_id": "org_b7e4d1a09c3f2e18",
   "data": {
+    "run_id": "trun_x1y2z3w4",
+    "trigger_id": "trg_a1b2c3d4",
+    "trigger_name": "Inventory optimizer with webhook",
     "status": "completed",
-    "result": {
-      "status": "optimal",
-      "objective_value": 4250.0,
-      "solution": {
-        "warehouse_a_units": 120,
-        "warehouse_b_units": 85,
-        "warehouse_c_units": 200
-      },
-      "solve_time_seconds": 2.3
-    },
-    "override_data": {
-      "demand_forecast": [120, 85, 200, 150, 90]
-    }
+    "execution_time_ms": 2300,
+    "error_message": null,
+    "execution_id": "exe_3f9a1c2b7d4e5f60"
   }
 }
 ```
@@ -166,43 +167,63 @@ When a trigger run completes, JAOT sends an HTTP POST to your `webhook_url` with
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `event` | string | Event type (e.g., `trigger.run.completed`, `trigger.run.failed`) |
-| `trigger_id` | string | Trigger that was fired |
-| `run_id` | string | Unique run identifier |
-| `timestamp` | string | ISO 8601 event timestamp |
+| `event` | string | Event type (see the table above) |
+| `timestamp` | string | When the event was built, in UTC. The value ends in `+00:00Z` |
+| `organization_id` | string | Organization that owns the trigger |
+| `data.run_id` | string | The run |
+| `data.trigger_id` | string | Trigger that was fired |
+| `data.trigger_name` | string | Its name |
 | `data.status` | string | Run status: `completed` or `failed` |
-| `data.result` | object | Solve result (same structure as `POST /solve` response) |
-| `data.override_data` | object | Override values used for this run |
+| `data.execution_time_ms` | integer | Duration of the run in milliseconds |
+| `data.error_message` | string | Why the run failed (null when it completed) |
+| `data.execution_id` | string | The execution the run produced (null when it never reached the solver) |
+
+A run that completed can still carry an answer you did not want: a model the solver proved infeasible also ends as `completed`. Read the solver's verdict from the run or the execution.
 
 ### Failed run payload
 
 ```json
 {
-  "event": "trigger.run.failed",
-  "trigger_id": "trg_a1b2c3d4",
-  "run_id": "run_x1y2z3w4",
-  "timestamp": "2026-02-19T06:00:15Z",
+  "event": "trigger.execution.failed",
+  "timestamp": "2026-02-19T06:00:15.482913+00:00Z",
+  "organization_id": "org_b7e4d1a09c3f2e18",
   "data": {
+    "run_id": "trun_x1y2z3w4",
+    "trigger_id": "trg_a1b2c3d4",
+    "trigger_name": "Inventory optimizer with webhook",
     "status": "failed",
-    "error": "Solver error: problem is infeasible with the given constraints",
-    "override_data": {
-      "demand_forecast": [120, 85, 200, 150, 90]
-    }
+    "execution_time_ms": 310,
+    "error_message": "Solve exceeded the worker time limit and was terminated.",
+    "execution_id": "exe_3f9a1c2b7d4e5f60"
   }
 }
 ```
+
+The other two events carry a shorter `data`: `trigger.execution.validation_failed` has `run_id`, `trigger_id` and `error`; `trigger.schedule.auto_disabled` has `trigger_id`, `trigger_name`, `schedule_id` and `consecutive_failures`.
+
+---
+
+## Request headers
+
+| Header | Value |
+|--------|-------|
+| `Content-Type` | `application/json` |
+| `User-Agent` | `JAOT-Webhook/1.0` |
+| `X-Jaot-Event` | The event type, same as `event` in the body |
+| `X-Jaot-Delivery-Timestamp` | Unix time of this delivery attempt, in seconds |
+| `X-Jaot-Signature` | `sha256=` followed by the signature. Present only when the trigger has a `webhook_secret` |
 
 ---
 
 ## Signature verification
 
-Every webhook request includes an `X-JAOT-Signature` header containing an HMAC-SHA256 signature of the request body, signed with your `webhook_secret`.
+When the trigger has a `webhook_secret`, every webhook request includes an `X-Jaot-Signature` header. Its value is `sha256=` followed by the HMAC-SHA256 of the request body, in hexadecimal, keyed with your `webhook_secret`.
 
 ### Verification algorithm
 
 1. Read the raw request body (before JSON parsing)
 2. Compute HMAC-SHA256 using your `webhook_secret` as the key
-3. Compare the computed signature with the `X-JAOT-Signature` header
+3. Compare `sha256=` plus the computed signature with the `X-Jaot-Signature` header
 4. Use constant-time comparison to prevent timing attacks
 
 <CodeTabs>
@@ -217,13 +238,13 @@ WEBHOOK_SECRET = "whsec_your_signing_secret_here"
 @app.route("/webhooks/jaot", methods=["POST"])
 def handle_webhook():
     # 1. Get the signature from the header
-    signature = request.headers.get("X-JAOT-Signature")
+    signature = request.headers.get("X-Jaot-Signature")
     if not signature:
         abort(401, "Missing signature")
 
     # 2. Compute expected signature
     raw_body = request.get_data()
-    expected = hmac.new(
+    expected = "sha256=" + hmac.new(
         WEBHOOK_SECRET.encode(),
         raw_body,
         hashlib.sha256
@@ -236,16 +257,14 @@ def handle_webhook():
     # 4. Process the event
     payload = request.get_json()
     event = payload["event"]
-    run_id = payload["run_id"]
+    data = payload["data"]
 
-    if event == "trigger.run.completed":
-        result = payload["data"]["result"]
-        print(f"Run {run_id} completed: objective={result['objective_value']}")
-        # Update your database, send notifications, etc.
+    if event == "trigger.execution.completed":
+        print(f"Run {data['run_id']} completed: execution {data['execution_id']}")
+        # Fetch the result, update your database, send notifications, etc.
 
-    elif event == "trigger.run.failed":
-        error = payload["data"]["error"]
-        print(f"Run {run_id} failed: {error}")
+    elif event == "trigger.execution.failed":
+        print(f"Run {data['run_id']} failed: {data['error_message']}")
         # Alert your team
 
     return {"received": True}, 200
@@ -262,21 +281,21 @@ app.post("/webhooks/jaot", express.raw({ type: "application/json" }), (req, res)
   const signature = req.headers["x-jaot-signature"];
   if (!signature) return res.status(401).send("Missing signature");
 
-  const expected = crypto
-    .createHmac("sha256", WEBHOOK_SECRET)
-    .update(req.body)
-    .digest("hex");
+  const expected =
+    "sha256=" +
+    crypto.createHmac("sha256", WEBHOOK_SECRET).update(req.body).digest("hex");
 
-  if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
+  const a = Buffer.from(signature);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     return res.status(401).send("Invalid signature");
   }
 
   const payload = JSON.parse(req.body);
 
-  if (payload.event === "trigger.run.completed") {
-    const { objective_value, solution } = payload.data.result;
-    console.log(`Optimal solution found: ${objective_value}`);
-    console.log("Solution:", solution);
+  if (payload.event === "trigger.execution.completed") {
+    const { run_id, execution_id } = payload.data;
+    console.log(`Run ${run_id} completed: execution ${execution_id}`);
   }
 
   res.json({ received: true });
@@ -290,9 +309,13 @@ app.post("/webhooks/jaot", express.raw({ type: "application/json" }), (req, res)
 
 | Behavior | Details |
 |----------|---------|
-| **Timeout** | 30 seconds per delivery attempt |
+| **Timeout** | 10 seconds per delivery attempt |
 | **Success** | Any 2xx status code is treated as successful delivery |
+| **Retries** | A failed attempt is tried again up to 3 times, after 30, 60 and 120 seconds |
+| **After the last failure** | The trigger's owner gets an in-app notification. The run keeps its result |
 | **Content-Type** | `application/json` |
+
+The run records the outcome: `webhook_delivered` and `webhook_attempts` in `GET /api/v2/triggers/{trigger_id}/runs`.
 
 > **Tip:** Respond to webhook deliveries quickly (within a few seconds). If your processing is slow, acknowledge receipt with a 200 response and process the payload asynchronously in a background job.
 
@@ -300,34 +323,34 @@ app.post("/webhooks/jaot", express.raw({ type: "application/json" }), (req, res)
 
 ## Removing a webhook
 
-To stop receiving webhooks, update the trigger to clear the webhook URL or delete the trigger entirely.
+A trigger always has a webhook URL: it cannot be cleared. To stop receiving webhooks, disable the trigger or delete it. A disabled trigger does not run, so it sends nothing.
 
-### Clear webhook URL
+### Disable the trigger
 
 <CodeTabs>
 ```python
-response = requests.patch(
-    "https://jaot.io/api/v2/triggers/trg_a1b2c3d4",
+response = requests.post(
+    "https://jaot.io/api/v2/triggers/trg_a1b2c3d4/toggle",
     headers={"Authorization": "Bearer ok_live_...", "Content-Type": "application/json"},
-    json={"webhook_url": None},
+    json={"enabled": False},
 )
 ```
 
 ```bash
-curl -X PATCH https://jaot.io/api/v2/triggers/trg_a1b2c3d4 \
+curl -X POST https://jaot.io/api/v2/triggers/trg_a1b2c3d4/toggle \
   -H "Authorization: Bearer ok_live_..." \
   -H "Content-Type: application/json" \
-  -d '{"webhook_url": null}'
+  -d '{"enabled": false}'
 ```
 
 ```javascript
-await fetch("https://jaot.io/api/v2/triggers/trg_a1b2c3d4", {
-  method: "PATCH",
+await fetch("https://jaot.io/api/v2/triggers/trg_a1b2c3d4/toggle", {
+  method: "POST",
   headers: {
     "Authorization": "Bearer ok_live_...",
     "Content-Type": "application/json"
   },
-  body: JSON.stringify({ webhook_url: null })
+  body: JSON.stringify({ enabled: false })
 });
 ```
 </CodeTabs>

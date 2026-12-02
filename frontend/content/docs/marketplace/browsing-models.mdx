@@ -10,7 +10,7 @@ The JAOT marketplace is a catalog of optimization models published by the commun
 
 ## Accessing the Marketplace
 
-The public marketplace is available at **/marketplace** and does not require authentication to browse. Anyone can view model listings, read descriptions, and check input schemas. Authentication is only required when you open a model in your studio.
+The public marketplace is available at **/marketplace** and does not require authentication to browse. Anyone can view model listings, read descriptions, and check input schemas. You only need to sign in to open a model in your studio, save a favorite or write a review.
 
 ## Search and Filter Controls
 
@@ -19,14 +19,14 @@ The marketplace provides several ways to find relevant models:
 | Control | Options |
 |---------|---------|
 | **Search** | Free text search across model names and descriptions |
-| **Category** | Filter by industry: manufacturing, finance, logistics, supply chain, energy, healthcare, technology, services, natural resources, public sector, general |
-| **Sort** | Popular (default), Newest, Rating |
-| **Official only** | Toggle to show only JAOT-verified models |
-| **Min. rating** | Filter by minimum average rating (0--5) |
+| **Categories** | Filter by industry or domain. The list holds the categories that have models in the catalog (logistics, finance, manufacturing, energy, healthcare and so on) |
+| **Sort by** | Most Popular (default), Highest Rated, Newest |
+| **Official models only** | Toggle to show only models published by the JAOT team |
+| **Minimum Rating** | Keep models rated a given number of stars and up, or **Any rating** |
 
 ### Pagination
 
-Results are paginated with a default page size of 20. Use the page controls at the bottom to navigate through the catalog.
+The catalog page shows 12 models at a time. Use **Previous** and **Next** at the bottom to move through it. (The API returns 20 per page by default; see below.)
 
 ## Model Cards
 
@@ -37,12 +37,14 @@ Each model in the catalog is displayed as a card with key information:
 - **Category** -- The industry or domain tag
 - **Rating** -- Average user rating out of 5 stars
 - **Adoption** -- How many teams have added the model to their studio
-- **Official badge** -- Present on models published and verified by JAOT
+- **Author** -- The publishing organization, with a **Verified** mark when it is a verified author
+- **Official badge** -- Present on models published by the JAOT team
+- **Use in studio** -- Forks the model without opening its detail page
 - **Favorite** -- A heart toggle to save the model to [your favorites](/docs/marketplace/favorites-and-reviews)
 
 ## Model Detail Page
 
-Click on a model card to view its full detail page, which includes:
+Click on a model card to view its full detail page. It opens with the model's rating, adoptions, executions and success rate, and its screenshots when the author added any. Overview, Features, How it Works, Example I/O and Changelog are tabs, and a tab the author left empty is not shown. Reviews follow below them.
 
 ### Overview
 
@@ -56,9 +58,25 @@ Key capabilities and characteristics of the model, such as supported variable ty
 
 A walkthrough of the model's logic: how input data is transformed into an optimization problem, what the solver computes, and how results are structured.
 
-### Input Schema
+### Example I/O
 
-Official models are **generator-backed**: they build the optimization model from your data. The input schema tells you what fields you can provide, their types, and any validation rules:
+A worked example showing a sample input and the corresponding solution, so you can understand what to expect before forking.
+
+### Changelog
+
+The author's notes on what changed between published versions.
+
+### Reviews
+
+User reviews with ratings and comments from teams that have used the model. See [Favorites & Reviews](/docs/marketplace/favorites-and-reviews) for how reviews work.
+
+### Author
+
+Every listing links to its [author's public profile](/docs/marketplace/authors) — the organization that published it, with its other models and adoption stats.
+
+## Generator-backed and static models
+
+Official models are **generator-backed**: they build the optimization model from input data. Each one publishes an input schema, readable over the API, that says what fields it takes, their types, and any validation rules:
 
 ```json
 {
@@ -73,36 +91,22 @@ Official models are **generator-backed**: they build the optimization model from
 }
 ```
 
-Community models are typically **static**: the author pinned a specific committed version, and that exact model is what you fork.
-
-### Example Input/Output
-
-A worked example showing a sample input and the corresponding solution, so you can understand what to expect before forking.
-
-### Reviews
-
-User reviews with ratings and comments from teams that have used the model. See [Favorites & Reviews](/docs/marketplace/favorites-and-reviews) for how reviews work.
-
-### Author
-
-Every listing links to its [author's public profile](/docs/marketplace/authors) — the organization that published it, with its other models and adoption stats.
+**Use in studio** builds a generator-backed model from its example input; the API also accepts your own input (see below). Community models are typically **static**: the author pinned a specific committed version, and that exact model is what you fork.
 
 ## Using a Model: "Use in studio"
 
 To use a marketplace model, fork it into your studio:
 
-1. Navigate to the model detail page
-2. Click **Use in studio**
-3. For a generator-backed model, optionally customize the input data (or start from the example)
-4. A new model project is created in your organization and the workspace opens on it
+1. Click **Use in studio** on the model card or on its detail page
+2. A new model project is created in your organization and the workspace opens on it
 
 The fork is **yours**: a first-class model born with a v1 commit, fully editable in the [Model Workspace](/docs/studio/model-workspace) — change the data, adjust constraints, commit versions, and solve. The original listing is untouched, and the author gets an adoption notification.
 
 > **Note:** Forking is an organization-level action — the new model appears in **My Models** for every member of your organization.
 
-### Costs
+### Fair use
 
-The marketplace is free — forking a model costs nothing, and running it costs nothing either. Fair use is enforced through per-organization rate limits and solve caps (see [Usage Limits](/docs/reference/usage-limits)).
+The marketplace is free to browse, fork and run. Fair use is enforced through per-organization rate limits and solve caps (see [Usage Limits](/docs/reference/usage-limits)).
 
 ## Browsing via API
 
@@ -119,10 +123,10 @@ curl "https://jaot.io/api/v2/models/catalog?search=routing"
 curl "https://jaot.io/api/v2/models/catalog?category=logistics"
 
 # Get model details
-curl "https://jaot.io/api/v2/models/catalog/b9c1d2e3-abcd-1234-5678-f0a1b2c3d4e5"
+curl "https://jaot.io/api/v2/models/catalog/mp_abc123"
 
 # Get model input schema (generator-backed models)
-curl "https://jaot.io/api/v2/models/catalog/b9c1d2e3-abcd-1234-5678-f0a1b2c3d4e5/schema"
+curl "https://jaot.io/api/v2/models/catalog/mp_abc123/schema"
 ```
 
-Forking via API is `POST /api/v2/projects/from-marketplace/{model_id}` with an optional `user_input` body. See the [Models API reference](/docs/api/models) for full endpoint documentation.
+Forking via API is `POST /api/v2/projects/from-marketplace/{model_id}` with an optional `user_input` body, which a generator-backed model renders instead of its example input (a static model ignores it). See the [Models API reference](/docs/api/models) for full endpoint documentation.

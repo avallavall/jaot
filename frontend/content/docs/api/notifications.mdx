@@ -1,18 +1,18 @@
 ---
 title: Notifications
-description: In-app notification management and preferences
+description: In-app notification management
 order: 6
 ---
 
 # Notifications
 
-The Notifications endpoints let you manage in-app notifications for the authenticated user. Notifications are created automatically by the system when events occur, such as completed solves or model updates.
+The Notifications endpoints let you manage in-app notifications for the authenticated user. Notifications are created automatically by the system when events occur, such as a finished solve, a webhook that could not be delivered, or a new review of a model you published.
 
 ## GET /api/v2/notifications
 
 List notifications for the current user.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Query Parameters
 
@@ -26,12 +26,12 @@ List notifications for the current user.
 | Field | Type | Description |
 |-------|------|-------------|
 | `items` | array | List of notification objects |
-| `items[].id` | string | Notification ID (e.g. `"ntf_a1b2c3d4"`) |
+| `items[].id` | string | Notification ID (e.g. `"ntf_a1b2c3d4e5f60718"`) |
 | `items[].type` | string | Notification type (see table below) |
 | `items[].title` | string | Notification title |
 | `items[].message` | string | Full notification message |
 | `items[].data` | object | Additional structured data (e.g. execution_id, objective_value) |
-| `items[].link` | string | Deep link to related page (e.g. `"/executions/exe_9a1b2c3d"`) |
+| `items[].link` | string | Path of the related page in the web app (e.g. `"/solve/executions/exe_9a1b2c3d4e5f6071"`) |
 | `items[].is_read` | boolean | Whether the notification has been read |
 | `items[].created_at` | string | ISO 8601 timestamp |
 | `total` | integer | Total notifications returned |
@@ -41,9 +41,11 @@ List notifications for the current user.
 
 | Type | Description |
 |------|-------------|
-| `execution_complete` | An optimization execution finished |
+| `execution_completed` | An optimization execution finished. Read `data.solver_status`: a run that proved the model infeasible also finishes |
 | `execution_failed` | An optimization execution failed |
-| `system` | System announcement |
+| `system` | A message from the platform, such as a webhook that could not be delivered or a schedule that was switched off |
+| `new_review` | Someone reviewed a model you published |
+| `model_activated` | Someone started using a model you published |
 
 ### Examples
 
@@ -89,22 +91,33 @@ items.forEach((n) => {
 {
   "items": [
     {
-      "id": "ntf_a1b2c3d4",
-      "type": "execution_complete",
-      "title": "Solve completed",
-      "message": "Your warehouse allocation optimization finished with status: optimal",
-      "data": {"execution_id": "exe_9a1b2c3d", "objective_value": 1250.50},
-      "link": "/executions/exe_9a1b2c3d",
+      "id": "ntf_a1b2c3d4e5f60718",
+      "type": "execution_completed",
+      "title": "Execution Completed",
+      "message": "Your optimization 'Warehouse allocation' completed successfully. Objective value: 1250.5000",
+      "data": {
+        "execution_id": "exe_9a1b2c3d4e5f6071",
+        "model_name": "Warehouse allocation",
+        "objective_value": 1250.5,
+        "solver_status": "optimal"
+      },
+      "link": "/solve/executions/exe_9a1b2c3d4e5f6071",
       "is_read": false,
-      "created_at": "2026-02-19T10:05:12Z"
+      "created_at": "2026-02-19T10:05:12.482913+00:00"
     },
     {
-      "id": "ntf_e5f6g7h8",
-      "type": "execution_completed",
-      "message": "Your solve finished with objective value 42.",
-      "link": "/solve/executions",
+      "id": "ntf_e5f6a7b8c9d0e1f2",
+      "type": "execution_failed",
+      "title": "Execution Failed",
+      "message": "Your optimization 'Route plan' failed: Solve exceeded the worker time limit and was terminated.",
+      "data": {
+        "execution_id": "exe_0b1c2d3e4f5a6b7c",
+        "model_name": "Route plan",
+        "error": "Solve exceeded the worker time limit and was terminated."
+      },
+      "link": "/solve/executions/exe_0b1c2d3e4f5a6b7c",
       "is_read": false,
-      "created_at": "2026-02-18T14:30:00Z"
+      "created_at": "2026-02-18T14:30:00.120334+00:00"
     }
   ],
   "total": 2,
@@ -118,7 +131,7 @@ items.forEach((n) => {
 
 Get the count of unread notifications. This is a lightweight endpoint for polling or badge display.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Response
 
@@ -166,7 +179,7 @@ const { unread_count } = await response.json();
 
 Mark a specific notification as read.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Path Parameters
 
@@ -188,19 +201,19 @@ Mark a specific notification as read.
 import httpx
 
 response = httpx.post(
-    "https://jaot.io/api/v2/notifications/ntf_a1b2c3d4/read",
+    "https://jaot.io/api/v2/notifications/ntf_a1b2c3d4e5f60718/read",
     headers={"Authorization": "Bearer ok_live_your_key_here"},
 )
 print(response.json())  # {"success": true, "marked_count": 1}
 ```
 
 ```bash
-curl -X POST "https://jaot.io/api/v2/notifications/ntf_a1b2c3d4/read" \
+curl -X POST "https://jaot.io/api/v2/notifications/ntf_a1b2c3d4e5f60718/read" \
   -H "Authorization: Bearer ok_live_your_key_here"
 ```
 
 ```javascript
-await fetch("https://jaot.io/api/v2/notifications/ntf_a1b2c3d4/read", {
+await fetch("https://jaot.io/api/v2/notifications/ntf_a1b2c3d4e5f60718/read", {
   method: "POST",
   headers: { "Authorization": "Bearer ok_live_your_key_here" }
 });
@@ -219,7 +232,7 @@ await fetch("https://jaot.io/api/v2/notifications/ntf_a1b2c3d4/read", {
 
 Mark all notifications as read for the current user.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Response
 
@@ -271,4 +284,4 @@ console.log(`Marked ${marked_count} notifications as read`);
 | HTTP Code | Error | Description |
 |-----------|-------|-------------|
 | 401 | `unauthorized` | Missing or invalid API key |
-| 404 | `not_found` | Notification not found (for single mark-read) |
+| 404 | -- | Notification not found (for single mark-read). The body is `{"detail": "Notification not found"}` |

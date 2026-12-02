@@ -6,7 +6,7 @@ order: 2
 
 # Publishing Models
 
-Any organization on JAOT can publish a model to the marketplace, making it available for other teams to discover and fork into their own studios. Publishing lets you share your domain expertise with users who need optimization but may not have the skills to formulate it. The marketplace is free and collaborative — there are no prices or commissions.
+Any organization on JAOT can publish a model to the marketplace, making it available for other teams to discover and fork into their own studios. Publishing lets you share your domain expertise with users who need optimization but may not have the skills to formulate it. The marketplace is free and collaborative.
 
 ## How Publishing Works
 
@@ -14,7 +14,7 @@ Publishing attaches a public **listing** to your model project. The listing pins
 
 ## Who Can Publish
 
-Publishing is available to any authenticated user for the model projects of their organization. The model must have **at least one committed version** — the listing needs a stable snapshot to pin.
+Publishing is available to any authenticated user for the model projects of their organization. The model must have **at least one committed version** — the listing needs a stable snapshot to pin. A model you adopted from the marketplace can be published only after you commit a change of your own: an identical copy of someone else's listing is refused.
 
 ## Preparing Your Model
 
@@ -38,38 +38,36 @@ Go to the **Analyze** tab and find the **Marketplace** card, then click **Publis
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| **Display name** | Yes | The public-facing name shown in the marketplace (e.g., "Warehouse Location Optimizer") |
-| **Description** | Yes | A detailed explanation of what the model solves and how it works |
-| **Short description** | No | A one-line summary for the model card in search results |
-| **Category** | Yes | The industry category (manufacturing, finance, logistics, etc.) |
-| **Tags** | No | Keywords to improve discoverability (e.g., "routing", "scheduling", "mixed-integer") |
-| **Overview section** | No | Extended description with use cases and benefits |
-| **Features section** | No | Key capabilities and model characteristics |
-| **How it works** | No | Walkthrough of the model's optimization approach |
+| **Display Name** | Yes | The public-facing name shown in the marketplace (e.g., "Warehouse Location Optimizer") |
+| **Short Description** | No | A one-line summary for the model card, up to 200 characters |
+| **Full Description** | Yes | A detailed explanation of what the model solves and how it works (at least 10 characters) |
+| **Category** | No | The industry category (manufacturing, finance, logistics, etc.). Defaults to General |
+| **Tags** | No | Comma-separated keywords to improve discoverability (e.g., "routing", "scheduling", "mixed-integer"). Up to 10 tags of up to 30 characters each |
+| **Overview** | No | Extended description with use cases and benefits |
+| **Features** | No | Key capabilities and model characteristics |
+| **How it Works** | No | Walkthrough of the model's optimization approach |
 | **Example I/O** | No | Sample input and output for the documentation |
 | **Changelog** | No | Version history and changes |
 
 ### Step 4: Publish
 
-Click **Publish**. Your model appears in the public catalog immediately — there is no review queue. You are redirected to its public marketplace page.
+Click **Publish to Marketplace** and confirm. Your model appears in the public catalog immediately — there is no review queue. You are redirected to its public marketplace page.
 
 ## Managing a Published Model
 
 Reopen the publish page from the same Marketplace card on the Analyze tab. In edit mode you can:
 
 - **Update the presentation** -- name, descriptions, category, tags, and sections take effect immediately
-- **Add media** -- upload a logo and screenshots once the listing exists
+- **Add media** -- upload a logo and up to 6 screenshots once the listing exists (JPEG, PNG or WebP, 2 MB each)
 - **Re-pin a newer version** -- commit again and publish to move the listing to your latest committed version. Teams that already forked keep their copies; new forks get the new version
 
-## Free and Collaborative
-
-The marketplace is free to use — models carry no price and no commission is charged. Publishing builds your reputation through adoption, ratings, and reviews.
+**Team → What I Publish** in the sidebar lists your organization's listings with their adoption figures and reviews. **Withdraw** takes a listing out of the catalog without deleting it, and **Publish again** puts it back as it was. Forks already made keep working. [Archiving a model](/docs/studio/model-workspace) withdraws its listing too.
 
 > **Tip:** A clear description, a working example, and accurate categorization drive adoption far more than anything else.
 
 ## Adoption Metrics
 
-Every listing tracks its adoption, visible on its marketplace page and on your [public author profile](/docs/marketplace/authors):
+Every listing tracks its adoption, visible on its marketplace page, on **What I Publish** and on your [public author profile](/docs/marketplace/authors):
 
 | Metric | Description |
 |--------|-------------|
@@ -77,7 +75,7 @@ Every listing tracks its adoption, visible on its marketplace page and on your [
 | **Executions** | Total number of times the model has been solved |
 | **Rating** | Average user rating and individual reviews |
 
-You also get an in-app notification each time a team adopts one of your models (configurable in your workspace settings). Use these signals to understand demand, identify opportunities for new models, and improve your published ones.
+You also get an in-app notification each time a team adopts one of your models (configurable under **Account → Settings**). Use these signals to understand demand, identify opportunities for new models, and improve your published ones.
 
 ## Publishing via API
 

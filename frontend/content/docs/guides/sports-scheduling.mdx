@@ -5,7 +5,7 @@ order: 28
 category: "sports"
 difficulty: "beginner"
 domain: "Services"
-templateCount: 1
+templateCount: 2
 ---
 
 # Sports League Scheduling
@@ -44,6 +44,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 teams = ["alpha", "beta", "gamma", "delta", "echo", "foxtrot", "golf", "hotel"]
 rounds = list(range(1, 8))  # 7 rounds for 8 teams
 venues = ["venue_1", "venue_2", "venue_3", "venue_4"]
@@ -69,10 +75,10 @@ for (t1, t2) in matches:
 # Minimize total travel
 objective = {
     "sense": "minimize",
-    "coefficients": {
+    "expression": linear({
         f"{t1}_v_{t2}_r{r}_{v}": travel_cost[(t1, v)] + travel_cost[(t2, v)]
         for (t1, t2) in matches for r in rounds for v in venues
-    },
+    }),
 }
 
 constraints = []
@@ -81,12 +87,10 @@ constraints = []
 for (t1, t2) in matches:
     constraints.append({
         "name": f"play_{t1}_{t2}",
-        "coefficients": {
+        "expression": linear({
             f"{t1}_v_{t2}_r{r}_{v}": 1
             for r in rounds for v in venues
-        },
-        "sense": "==",
-        "rhs": 1,
+        }) + " == 1",
     })
 
 # Each team plays at most 1 game per round
@@ -99,9 +103,7 @@ for t in teams:
                     involved[f"{t1}_v_{t2}_r{r}_{v}"] = 1
         constraints.append({
             "name": f"one_game_{t}_r{r}",
-            "coefficients": involved,
-            "sense": "<=",
-            "rhs": 1,
+            "expression": linear(involved) + " <= 1",
         })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -126,21 +128,10 @@ curl -X POST https://jaot.io/api/v2/solve \
     ],
     "objective": {
       "sense": "minimize",
-      "coefficients": {
-        "alpha_v_beta_r1_venue_1": 45,
-        "alpha_v_beta_r1_venue_2": 60
-      }
+      "expression": "45*alpha_v_beta_r1_venue_1 + 60*alpha_v_beta_r1_venue_2"
     },
     "constraints": [
-      {
-        "name": "play_alpha_beta",
-        "coefficients": {
-          "alpha_v_beta_r1_venue_1": 1,
-          "alpha_v_beta_r1_venue_2": 1
-        },
-        "sense": "==",
-        "rhs": 1
-      }
+      {"name": "play_alpha_beta", "expression": "alpha_v_beta_r1_venue_1 + alpha_v_beta_r1_venue_2 == 1"}
     ]
   }'
 ```
@@ -150,8 +141,9 @@ The solver assigns each match to the round and venue combination that minimizes 
 
 ## Recommended Templates
 
-- **[Assignment Optimizer](/builder/templates/team_roster_optimization)** -- adaptable to team-slot assignments with side constraints
-- **[Custom Optimization](/builder/templates/custom)** -- build a fully custom scheduling model for complex league rules
+- **[Tournament Scheduling](/builder/templates/tournament_scheduling)** -- draw a single round-robin fixture list, choosing every host so the visiting clubs travel less
+- **[Team Roster Optimization](/builder/templates/team_roster_optimization)** -- select players for a team roster to maximize overall skill rating within salary cap and position constraints
+- **[Custom Problem](/builder/templates/custom)** -- build a fully custom scheduling model for complex league rules
 
 ## Next Steps
 

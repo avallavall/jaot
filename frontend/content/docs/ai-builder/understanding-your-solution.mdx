@@ -6,15 +6,17 @@ order: 3
 
 # Understanding Your Solution
 
-When a solve returns an optimal or feasible result, JAOT gives you three layers of analysis so you don't just get numbers -- you understand them. All appear on the execution result page.
+When a solve returns an optimal or feasible result, JAOT gives you three layers of analysis so you don't just get numbers -- you understand them. All appear on the execution result page, which has three tabs: **Results**, **Visualization** and **Sensitivity**.
 
 ## 1. Exact, solution-based analysis
 
-The page **leads** with figures computed from your actual solution x* and the problem data -- binding constraints, per-constraint slack and utilization, and which objective terms drive the result. These are exact for the integer solution and work identically on every solver. The full tour of that page -- the grouped structured solution, the solve summary, and the exact analysis -- lives in [Analyzing Results](/docs/studio/analyzing-results).
+The **Results** tab **leads** with figures computed from your actual solution x* and the problem data -- binding constraints, per-constraint slack and utilization, and which objective terms drive the result. These are exact for the integer solution and work identically on every solver. The full tour of that page -- the grouped structured solution, the solve summary, and the exact analysis -- lives in [Analyzing Results](/docs/studio/analyzing-results).
 
 ## 2. Sensitivity analysis (LP-based)
 
-The solver also computes classical sensitivity after solving. It answers: *how sensitive is the optimum to small changes?* On the execution page it sits in a collapsed section under the exact analysis -- useful, but read the caveats below before making a decision from it.
+The solver also computes classical sensitivity after solving. It answers: *how sensitive is the optimum to small changes?* It has its own **Sensitivity** tab on the execution page, below the [what-if analysis](/docs/studio/analyzing-results) -- useful, but read the caveats below before making a decision from it.
+
+SCIP, HiGHS and JAOS compute it. CBC, GLPK and Hexaly do not: the solver picker warns that the Sensitivity tab will be empty for that run, and the tab itself says why.
 
 ### Shadow prices and binding constraints
 
@@ -30,15 +32,15 @@ The Sensitivity tab charts shadow prices by constraint (binding ones highlighted
 ### Exact vs approximate
 
 - For a **pure LP** (all continuous variables), shadow prices and reduced costs are **exact**.
-- For a **MIP** (integer or binary variables), there is no exact dual, so JAOT derives the figures from the **LP relaxation** and marks them **approximate**. Treat them as directional, not precise -- the result page shows an "approximate (LP relaxation)" badge.
+- For a **MIP** (integer or binary variables), there is no exact dual. With SCIP, JAOT derives the figures from the **LP relaxation** and marks them with an **Approximate** badge. Treat them as directional, not precise. HiGHS and JAOS return no duals for an integer model, so the tab is empty for those runs: it explains why and points to the what-if analysis above it, which re-solves the model and works on integer models.
 
 ### Ranging
 
-Objective-coefficient and right-hand-side ranging (the interval over which the optimal basis stays unchanged) is shown only when the solver exposes it. The current SCIP build does not, so those ranges are left empty with a note. JAOT never fabricates ranging values.
+Objective-coefficient and right-hand-side ranging (the interval over which the optimal basis stays unchanged) is shown only when the solver exposes it. None of the solvers JAOT ships does today, so those ranges are left empty with a note. JAOT never fabricates ranging values.
 
 ## 3. Plain-language explanation (AI)
 
-Click **Explain this solution** on the execution result page to stream a plain-language explanation of the result. It is grounded strictly in your actual formulation, solution values, and sensitivity figures -- the assistant is instructed to use only the numbers provided, never to invent them. It covers:
+Click **Explain this solution** on the execution result page to stream a plain-language explanation of the result. It is grounded strictly in your actual formulation, solution values, and sensitivity figures -- the assistant is instructed to use only the numbers provided, never to invent them. When a run carries no sensitivity figures, the explanation is written from the solution alone and says so. It covers:
 
 1. **The decision** -- what the solution tells you to do, and the objective achieved.
 2. **Why** -- which constraints are binding and what their shadow prices mean here.

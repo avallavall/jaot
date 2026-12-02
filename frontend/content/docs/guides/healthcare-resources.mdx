@@ -5,7 +5,7 @@ order: 21
 category: "healthcare"
 difficulty: "intermediate"
 domain: "Healthcare & Pharma"
-templateCount: 2
+templateCount: 3
 ---
 
 # Healthcare Resource Allocation
@@ -51,6 +51,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 nurses = 8
 days = 7
 shifts = 3  # 0=morning, 1=afternoon, 2=night
@@ -79,7 +85,7 @@ for n in range(nurses):
         for s in range(shifts):
             coefficients[f"n{n}_d{d}_s{s}"] = shift_cost[s]
 
-objective = {"sense": "minimize", "coefficients": coefficients}
+objective = {"sense": "minimize", "expression": linear(coefficients)}
 
 constraints = []
 
@@ -88,11 +94,9 @@ for d in range(days):
     for s in range(shifts):
         constraints.append({
             "name": f"cover_d{d}_s{s}",
-            "coefficients": {
+            "expression": linear({
                 f"n{n}_d{d}_s{s}": 1 for n in range(nurses)
-            },
-            "sense": ">=",
-            "rhs": min_coverage[s],
+            }) + f" >= {min_coverage[s]}",
         })
 
 # Each nurse works at most one shift per day
@@ -100,24 +104,20 @@ for n in range(nurses):
     for d in range(days):
         constraints.append({
             "name": f"one_shift_n{n}_d{d}",
-            "coefficients": {
+            "expression": linear({
                 f"n{n}_d{d}_s{s}": 1 for s in range(shifts)
-            },
-            "sense": "<=",
-            "rhs": 1,
+            }) + " <= 1",
         })
 
 # Max working days per week
 for n in range(nurses):
     constraints.append({
         "name": f"max_days_n{n}",
-        "coefficients": {
+        "expression": linear({
             f"n{n}_d{d}_s{s}": 1
             for d in range(days)
             for s in range(shifts)
-        },
-        "sense": "<=",
-        "rhs": max_days,
+        }) + f" <= {max_days}",
     })
 
 # No consecutive night shifts
@@ -125,12 +125,10 @@ for n in range(nurses):
     for d in range(days - 1):
         constraints.append({
             "name": f"no_consec_night_n{n}_d{d}",
-            "coefficients": {
+            "expression": linear({
                 f"n{n}_d{d}_s2": 1,
                 f"n{n}_d{d+1}_s2": 1,
-            },
-            "sense": "<=",
-            "rhs": 1,
+            }) + " <= 1",
         })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -157,38 +155,23 @@ for d in range(days):
     {"name": "n0_d0_s0", "type": "binary"},
     {"name": "n0_d0_s1", "type": "binary"},
     {"name": "n0_d0_s2", "type": "binary"},
-    {"name": "n1_d0_s0", "type": "binary"}
+    {"name": "n1_d0_s0", "type": "binary"},
+    {"name": "n2_d0_s0", "type": "binary"},
+    {"name": "n3_d0_s0", "type": "binary"},
+    {"name": "n4_d0_s0", "type": "binary"},
+    {"name": "n5_d0_s0", "type": "binary"},
+    {"name": "n6_d0_s0", "type": "binary"},
+    {"name": "n7_d0_s0", "type": "binary"},
+    {"name": "n0_d1_s2", "type": "binary"}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "n0_d0_s0": 100, "n0_d0_s1": 100, "n0_d0_s2": 140,
-      "n1_d0_s0": 100
-    }
+    "expression": "100*n0_d0_s0 + 100*n0_d0_s1 + 140*n0_d0_s2 + 100*n1_d0_s0 + 100*n2_d0_s0 + 100*n3_d0_s0 + 100*n4_d0_s0 + 100*n5_d0_s0 + 100*n6_d0_s0 + 100*n7_d0_s0 + 140*n0_d1_s2"
   },
   "constraints": [
-    {
-      "name": "cover_d0_s0",
-      "coefficients": {
-        "n0_d0_s0": 1, "n1_d0_s0": 1, "n2_d0_s0": 1,
-        "n3_d0_s0": 1, "n4_d0_s0": 1, "n5_d0_s0": 1,
-        "n6_d0_s0": 1, "n7_d0_s0": 1
-      },
-      "sense": ">=",
-      "rhs": 3
-    },
-    {
-      "name": "one_shift_n0_d0",
-      "coefficients": {"n0_d0_s0": 1, "n0_d0_s1": 1, "n0_d0_s2": 1},
-      "sense": "<=",
-      "rhs": 1
-    },
-    {
-      "name": "no_consec_night_n0_d0",
-      "coefficients": {"n0_d0_s2": 1, "n0_d1_s2": 1},
-      "sense": "<=",
-      "rhs": 1
-    }
+    {"name": "cover_d0_s0", "expression": "n0_d0_s0 + n1_d0_s0 + n2_d0_s0 + n3_d0_s0 + n4_d0_s0 + n5_d0_s0 + n6_d0_s0 + n7_d0_s0 >= 3"},
+    {"name": "one_shift_n0_d0", "expression": "n0_d0_s0 + n0_d0_s1 + n0_d0_s2 <= 1"},
+    {"name": "no_consec_night_n0_d0", "expression": "n0_d0_s2 + n0_d1_s2 <= 1"}
   ]
 }
 ```
@@ -198,8 +181,10 @@ for d in range(days):
 
 Build healthcare scheduling models with these templates:
 
-- **[Employee Scheduling Optimizer](/builder/templates/employee_scheduling)** -- Pre-built shift scheduling with coverage and fairness constraints
-- **[Custom Optimization](/builder/templates/custom)** -- Full flexibility for complex healthcare resource models
+- **[Diet Optimization](/builder/templates/diet_optimization)** -- Find the minimum-cost combination of foods that meets all daily nutritional requirements
+- **[Nurse Scheduling](/builder/templates/nurse_scheduling)** -- Create weekly nurse shift schedules that meet ward coverage requirements while respecting labour rules and preferences
+- **[Operating Room Scheduling](/builder/templates/operating_room_scheduling)** -- Schedule surgeries across operating rooms and time blocks to maximize throughput while respecting surgeon and equipment availability
+- **[Custom Problem](/builder/templates/custom)** -- Full flexibility for complex healthcare resource models
 
 ## Next Steps
 

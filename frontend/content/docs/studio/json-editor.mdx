@@ -6,7 +6,7 @@ order: 3
 
 # JSON Editor
 
-The **Editor** is the text authoring lens of the [Model Workspace](/docs/studio/model-workspace)'s Build tab: the whole model as an editable `OptimizationProblem` JSON document. It is the fastest lens when you already know exactly what you want — pasting a model from elsewhere, bulk-editing bounds, or tweaking an expression by hand.
+The **JSON** lens (the **Editor** tile in the new-model launcher) is the text authoring lens of the [Model Workspace](/docs/studio/model-workspace)'s Build tab: the whole model as an editable `OptimizationProblem` JSON document. It is the fastest lens when you already know exactly what you want — pasting a model from elsewhere, bulk-editing bounds, or tweaking an expression by hand.
 
 ## The document
 
@@ -33,7 +33,7 @@ The schema is the same one the [Solve API](/docs/api/solve) accepts — anything
 As you type, the editor validates on two levels:
 
 1. **Syntax + shape** — malformed JSON or a document missing the minimum structure shows an inline parse error immediately.
-2. **Semantic validation** — a well-formed document is checked against the real validator (`POST /solve/validate`): undefined variables in expressions, empty bounds, and other model-level problems surface as non-blocking errors and warnings.
+2. **Semantic validation** — a well-formed document is checked against the real validator (`POST /api/v2/solve/validate`): undefined variables in expressions, empty bounds, and other model-level problems surface as non-blocking errors and warnings.
 
 A **Format** button re-pretty-prints the document.
 
@@ -43,4 +43,4 @@ While the editor holds malformed JSON, the rest of the workspace keeps the **las
 
 ## Large models
 
-Very large models (past the [canvas scale limit](/docs/studio/visual-canvas)) are still fully editable here — the editor and the [JModel lens](/docs/studio/jmodel-dsl) are the intended way to work with them.
+The JSON lens shares the [canvas scale limit](/docs/studio/visual-canvas): above 800 elements (variables + constraints) it shows a "Model too large to edit as text" notice instead of the document. Analyze and Solve keep working, and the [JModel lens](/docs/studio/jmodel-dsl) is the way to edit a model of that size.

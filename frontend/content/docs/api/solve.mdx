@@ -10,9 +10,9 @@ The Solve endpoints are the core of the JAOT API. Send any optimization problem 
 
 ## POST /api/v2/solve
 
-Solve an optimization problem synchronously. The request blocks until the solver finishes or the time limit is reached.
+Solve an optimization problem and wait for the answer. The solve runs on a worker. The request waits for it for up to 100 seconds and returns the result. A solve that takes longer answers **202** with the same task envelope as [`POST /api/v2/solve/async`](#post-apiv2solveasync), and you poll for the result.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Request Body
 
@@ -24,19 +24,29 @@ Solve an optimization problem synchronously. The request blocks until the solver
 | `objective.expression` | string | Yes | Mathematical expression (e.g. `"50*chairs + 40*tables"`) |
 | `variables` | array | Yes | List of decision variable definitions |
 | `variables[].name` | string | Yes | Variable name used in expressions |
-| `variables[].type` | string | Yes | `"continuous"`, `"integer"`, or `"binary"` |
-| `variables[].lower_bound` | number | No | Lower bound (default: 0) |
-| `variables[].upper_bound` | number | No | Upper bound (default: infinity) |
-| `constraints` | array | Yes | List of constraint definitions |
+| `variables[].type` | string | No | `"continuous"` (default), `"integer"`, or `"binary"` |
+| `variables[].lower_bound` | number | No | Lower bound (default: none, the variable can be negative) |
+| `variables[].upper_bound` | number | No | Upper bound (default: none) |
+| `constraints` | array | No | List of constraint definitions (default: none) |
 | `constraints[].name` | string | No | Descriptive constraint name |
 | `constraints[].expression` | string | Yes | Constraint expression (e.g. `"2*chairs + 3*tables <= 240"`) |
 | `options` | object | No | Solver options |
-| `options.time_limit_seconds` | number | No | Maximum solve time in seconds, 1–86400 (default: 300). Long solves should use the async endpoint. |
-| `options.gap_tolerance` | number | No | Optimality gap tolerance (default: 0.0001) |
+| `options.time_limit_seconds` | number | No | Maximum solve time in seconds, at least 1 (default: 300). The API sets no maximum; an instance with `instance_max_solve_time_seconds` set lowers a longer value to that ceiling. Long solves should use the async endpoint. |
+| `options.gap_tolerance` | number | No | Optimality gap tolerance, 0 to 1 (default: 0.0001) |
+| `options.threads` | integer | No | Solver threads (default: 0, the solver decides) |
 | `solver_name` | string | No | Solver override: `"scip"`, `"highs"`, `"cbc"`, `"glpk"`, `"jaos"`, `"hexaly"`, or `"auto"` (default: platform default). See [what `auto` picks](#what-auto-picks). |
 | `warm_start` | object | No | Warm-start a solve from a previous execution (`{"execution_id": "exe_..."}`) |
-| `template` | string | No | Template name for template-based solving |
-| `input` | object | No | Input data for template-based solving |
+
+Variable names must be unique. To solve a template with your own input, use `POST /api/v2/solve/templates/{template_id}/solve`.
+
+### Query Parameters
+
+| Parameter | Description |
+|-----------|-------------|
+| `solver_name` | Same as the body field. |
+| `solution_filter` | `nonzero` leaves near-zero variables out of the response; `variables_omitted` reports how many. The stored execution keeps the full solution. |
+
+Send an `Idempotency-Key` header to make a retry safe: the same key with the same body returns the stored result and does not solve again.
 
 ### Response
 
@@ -50,6 +60,14 @@ Solve an optimization problem synchronously. The request blocks until the solver
 | `gap` | number | Optimality gap (0.0 = proven optimal) |
 | `iterations` | number | Solver iterations performed |
 | `nodes` | number | Branch-and-bound nodes explored |
+| `execution_id` | string | The stored run (see [Executions](/docs/api/executions)) |
+| `solver_used` | string | The solver that ran |
+| `auto_route_reason` | string | Why `auto` picked that solver (null when a solver was named) |
+| `warning` | string | Set when the solver that ran is not the one `auto` prefers |
+| `sensitivity` | object | Shadow prices and reduced costs, when the solver computes them |
+| `error_message`, `error_code` | string | Set when `status` is `error` |
+
+Fields that do not apply are `null`.
 
 **Status values:**
 
@@ -60,7 +78,7 @@ Solve an optimization problem synchronously. The request blocks until the solver
 | `infeasible` | No feasible solution exists |
 | `unbounded` | Objective is unbounded |
 | `time_limit` | Time limit reached; best solution (if any) returned |
-| `error` | Solver exception |
+| `error` | The solver failed; `error_message` says why |
 
 ### Examples
 
@@ -145,26 +163,35 @@ console.log(`Optimal revenue: $${result.objective_value}`);
 ```json
 {
   "status": "optimal",
-  "objective_value": 3500.0,
+  "objective_value": 3550.0,
   "variables": [
-    {"name": "chairs", "value": 30, "type": "integer"},
-    {"name": "tables", "value": 60, "type": "integer"}
+    {"name": "chairs", "value": 15.0, "type": "integer"},
+    {"name": "tables", "value": 70.0, "type": "integer"}
   ],
-  "solution": {"chairs": 30, "tables": 60},
+  "solution": {"chairs": 15.0, "tables": 70.0},
   "solve_time_seconds": 0.045,
   "gap": 0.0,
   "iterations": 12,
-  "nodes": 1
+  "nodes": 1,
+  "execution_id": "exe_3f9a1c2b7d4e5f60",
+  "solver_used": "scip"
 }
 ```
 
 ### Errors
 
-| HTTP Code | Error | Description |
-|-----------|-------|-------------|
-| 400 | `bad_request` | Invalid problem definition (undefined variable, invalid bounds) |
-| 401 | `unauthorized` | Missing or invalid API key |
-| 429 | `rate_limited` | Too many requests |
+A problem is checked before it is queued. One that fails the check is refused with **400**. A solver that fails later, while it runs, is not an HTTP error: the response is **200** with `"status": "error"` and the reason in `error_message`.
+
+| HTTP Code | Description |
+|-----------|-------------|
+| 400 | Invalid problem: an undefined variable, an expression that does not parse, bounds that cross. The body carries a `code` such as `problem.objective_undefined_variables` beside `detail`. [`POST /api/v2/solve/validate`](#post-apiv2solvevalidate) lists every such error at once |
+| 401 | Missing or invalid API key |
+| 403 | An instance cap was hit. `detail.error` is `variable_limit_exceeded` or `daily_solve_quota_exceeded` |
+| 422 | The body does not match the schema, or `solver_name` names a solver this server does not have |
+| 429 | Rate limit exceeded, or the server has no free slot to wait for a synchronous solve (the task is queued; `detail` names the URL to poll) |
+| 503 | Solving is paused for maintenance (`Retry-After: 600`) |
+
+See the [Error Reference](/docs/reference/errors) for the response bodies.
 
 ---
 
@@ -172,7 +199,7 @@ console.log(`Optimal revenue: $${result.objective_value}`);
 
 Start an asynchronous solve. Returns immediately with a task ID. Use polling or WebSocket to retrieve the result when it completes.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Request Body
 
@@ -183,6 +210,7 @@ Same as `POST /api/v2/solve`.
 | Field | Type | Description |
 |-------|------|-------------|
 | `task_id` | string | Unique task identifier for polling |
+| `execution_id` | string | The stored run this solve writes to |
 | `status` | string | Always `"pending"` on creation |
 | `message` | string | Confirmation message |
 | `ws_url` | string | WebSocket URL for real-time updates |
@@ -248,6 +276,7 @@ const { task_id, ws_url } = await response.json();
 ```json
 {
   "task_id": "b7a3c9e2-1234-5678-abcd-ef0123456789",
+  "execution_id": "exe_3f9a1c2b7d4e5f60",
   "status": "pending",
   "message": "Task queued for processing",
   "ws_url": "/api/v2/ws/executions/b7a3c9e2-1234-5678-abcd-ef0123456789",
@@ -270,24 +299,34 @@ Use `GET /api/v2/solve/async/{task_id}` to check the status of an async solve.
 **Running:**
 
 ```json
-{"task_id": "b7a3c9e2-...", "status": "running", "progress": 0.45, "objective_value": 1234.56}
+{"task_id": "b7a3c9e2-...", "status": "running", "progress": 0.2, "message": "Solving optimization problem..."}
 ```
 
 **Completed:**
 
 ```json
-{"task_id": "b7a3c9e2-...", "status": "completed", "result": {"status": "optimal", "objective_value": 3500.0, "..."}}
+{"task_id": "b7a3c9e2-...", "status": "completed", "solver_used": "scip", "result": {"status": "success", "result": {"status": "optimal", "objective_value": 3550.0, "...": "..."}}}
 ```
 
-To retrieve async execution results, see the [Executions](/docs/api/executions) page.
+The solution is one level down, in `result.result`: the outer `result` is the worker's envelope, and the inner one has the same fields as the response of `POST /api/v2/solve`.
+
+**Failed:**
+
+```json
+{"task_id": "b7a3c9e2-...", "status": "failed", "error": "Solve exceeded the worker time limit and was terminated."}
+```
+
+A cancelled task reports `"status": "cancelled"`. A `task_id` that is not yours answers **404**.
+
+The run is also stored as an execution; see the [Executions](/docs/api/executions) page.
 
 ---
 
 ## POST /api/v2/solve/validate
 
-Validate a problem without solving it. Useful for checking problem definitions before committing.
+Validate a problem without solving it. Useful for checking problem definitions before committing. It reports every structural error, not only the first.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** None. This endpoint is public.
 
 ### Request Body
 
@@ -298,6 +337,9 @@ Same as `POST /api/v2/solve`.
 ```json
 {
   "valid": true,
+  "errors": [],
+  "warnings": [],
+  "issues": [],
   "num_variables": 5,
   "num_constraints": 8,
   "variable_types": {
@@ -313,9 +355,22 @@ Same as `POST /api/v2/solve`.
 ```json
 {
   "valid": false,
-  "errors": ["Objective references undefined variables: {'unknown_var'}"]
+  "errors": ["Objective references undefined variables: {'unknown_var'}"],
+  "warnings": [],
+  "issues": [
+    {
+      "code": "problem.objective_undefined_variables",
+      "params": {"names": "unknown_var"},
+      "message": "Objective references undefined variables: {'unknown_var'}"
+    }
+  ],
+  "num_variables": null,
+  "num_constraints": null,
+  "variable_types": null
 }
 ```
+
+`errors` holds the English sentences. `issues` holds the same entries with a stable `code` (`problem.objective_undefined_variables`, `problem.constraint_unreadable`, `problem.bounds_cross` and others) and the values the sentence names.
 
 ---
 
@@ -323,7 +378,7 @@ Same as `POST /api/v2/solve`.
 
 Cancel a running async task.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Response
 
@@ -331,11 +386,13 @@ Cancel a running async task.
 {"task_id": "b7a3c9e2-...", "cancelled": true, "message": "Task cancellation requested"}
 ```
 
-If the task already completed:
+If the task already finished:
 
 ```json
-{"task_id": "b7a3c9e2-...", "cancelled": false, "message": "Task already completed, cannot cancel"}
+{"task_id": "b7a3c9e2-...", "cancelled": false, "message": "Task already success, cannot cancel"}
 ```
+
+A `task_id` that is not yours answers **403**.
 
 ---
 
@@ -344,7 +401,7 @@ If the task already completed:
 List the solvers this server can run, and what each one can deliver. Use it to pick a
 value for `solver_name` — and to know what to expect back from that choice.
 
-**Authentication:** Requires API key or JWT token.
+**Authentication:** Requires an API key or a session cookie.
 
 ### Response
 

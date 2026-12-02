@@ -5,7 +5,7 @@ order: 11
 category: "logistics"
 difficulty: "intermediate"
 domain: "Logistics"
-templateCount: 3
+templateCount: 5
 ---
 
 # Route & Fleet Optimization
@@ -70,71 +70,40 @@ response = httpx.post(f"{API_URL}/solve", headers=headers, json={
     ],
     "objective": {
         "sense": "minimize",
-        "coefficients": {
-            "loc1_vehicle_a": 12, "loc1_vehicle_b": 18,
-            "loc2_vehicle_a": 15, "loc2_vehicle_b": 8,
-            "loc3_vehicle_a": 20, "loc3_vehicle_b": 14,
-            "loc4_vehicle_a": 9, "loc4_vehicle_b": 22,
-            "loc5_vehicle_a": 16, "loc5_vehicle_b": 11,
-            "loc6_vehicle_a": 25, "loc6_vehicle_b": 13,
-        },
+        "expression": "12*loc1_vehicle_a + 18*loc1_vehicle_b + 15*loc2_vehicle_a + 8*loc2_vehicle_b + 20*loc3_vehicle_a + 14*loc3_vehicle_b + 9*loc4_vehicle_a + 22*loc4_vehicle_b + 16*loc5_vehicle_a + 11*loc5_vehicle_b + 25*loc6_vehicle_a + 13*loc6_vehicle_b",
     },
     "constraints": [
         {
             "name": "loc1_assigned",
-            "coefficients": {"loc1_vehicle_a": 1, "loc1_vehicle_b": 1},
-            "sense": "==",
-            "rhs": 1,
+            "expression": "loc1_vehicle_a + loc1_vehicle_b == 1",
         },
         {
             "name": "loc2_assigned",
-            "coefficients": {"loc2_vehicle_a": 1, "loc2_vehicle_b": 1},
-            "sense": "==",
-            "rhs": 1,
+            "expression": "loc2_vehicle_a + loc2_vehicle_b == 1",
         },
         {
             "name": "loc3_assigned",
-            "coefficients": {"loc3_vehicle_a": 1, "loc3_vehicle_b": 1},
-            "sense": "==",
-            "rhs": 1,
+            "expression": "loc3_vehicle_a + loc3_vehicle_b == 1",
         },
         {
             "name": "loc4_assigned",
-            "coefficients": {"loc4_vehicle_a": 1, "loc4_vehicle_b": 1},
-            "sense": "==",
-            "rhs": 1,
+            "expression": "loc4_vehicle_a + loc4_vehicle_b == 1",
         },
         {
             "name": "loc5_assigned",
-            "coefficients": {"loc5_vehicle_a": 1, "loc5_vehicle_b": 1},
-            "sense": "==",
-            "rhs": 1,
+            "expression": "loc5_vehicle_a + loc5_vehicle_b == 1",
         },
         {
             "name": "loc6_assigned",
-            "coefficients": {"loc6_vehicle_a": 1, "loc6_vehicle_b": 1},
-            "sense": "==",
-            "rhs": 1,
+            "expression": "loc6_vehicle_a + loc6_vehicle_b == 1",
         },
         {
             "name": "vehicle_a_capacity",
-            "coefficients": {
-                "loc1_vehicle_a": 15, "loc2_vehicle_a": 20,
-                "loc3_vehicle_a": 10, "loc4_vehicle_a": 25,
-                "loc5_vehicle_a": 12, "loc6_vehicle_a": 18
-            },
-            "sense": "<=",
-            "rhs": 60,
+            "expression": "15*loc1_vehicle_a + 20*loc2_vehicle_a + 10*loc3_vehicle_a + 25*loc4_vehicle_a + 12*loc5_vehicle_a + 18*loc6_vehicle_a <= 60",
         },
         {
             "name": "vehicle_b_capacity",
-            "coefficients": {
-                "loc1_vehicle_b": 15, "loc2_vehicle_b": 20,
-                "loc3_vehicle_b": 10, "loc4_vehicle_b": 25,
-                "loc5_vehicle_b": 12, "loc6_vehicle_b": 18
-            },
-            "sense": "<=",
-            "rhs": 60,
+            "expression": "15*loc1_vehicle_b + 20*loc2_vehicle_b + 10*loc3_vehicle_b + 25*loc4_vehicle_b + 12*loc5_vehicle_b + 18*loc6_vehicle_b <= 60",
         },
     ],
 })
@@ -163,72 +132,17 @@ for var in result["variables"]:
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "loc1_vehicle_a": 12, "loc1_vehicle_b": 18,
-      "loc2_vehicle_a": 15, "loc2_vehicle_b": 8,
-      "loc3_vehicle_a": 20, "loc3_vehicle_b": 14,
-      "loc4_vehicle_a": 9, "loc4_vehicle_b": 22,
-      "loc5_vehicle_a": 16, "loc5_vehicle_b": 11,
-      "loc6_vehicle_a": 25, "loc6_vehicle_b": 13
-    }
+    "expression": "12*loc1_vehicle_a + 18*loc1_vehicle_b + 15*loc2_vehicle_a + 8*loc2_vehicle_b + 20*loc3_vehicle_a + 14*loc3_vehicle_b + 9*loc4_vehicle_a + 22*loc4_vehicle_b + 16*loc5_vehicle_a + 11*loc5_vehicle_b + 25*loc6_vehicle_a + 13*loc6_vehicle_b"
   },
   "constraints": [
-    {
-      "name": "loc1_assigned",
-      "coefficients": {"loc1_vehicle_a": 1, "loc1_vehicle_b": 1},
-      "sense": "==",
-      "rhs": 1
-    },
-    {
-      "name": "loc2_assigned",
-      "coefficients": {"loc2_vehicle_a": 1, "loc2_vehicle_b": 1},
-      "sense": "==",
-      "rhs": 1
-    },
-    {
-      "name": "loc3_assigned",
-      "coefficients": {"loc3_vehicle_a": 1, "loc3_vehicle_b": 1},
-      "sense": "==",
-      "rhs": 1
-    },
-    {
-      "name": "loc4_assigned",
-      "coefficients": {"loc4_vehicle_a": 1, "loc4_vehicle_b": 1},
-      "sense": "==",
-      "rhs": 1
-    },
-    {
-      "name": "loc5_assigned",
-      "coefficients": {"loc5_vehicle_a": 1, "loc5_vehicle_b": 1},
-      "sense": "==",
-      "rhs": 1
-    },
-    {
-      "name": "loc6_assigned",
-      "coefficients": {"loc6_vehicle_a": 1, "loc6_vehicle_b": 1},
-      "sense": "==",
-      "rhs": 1
-    },
-    {
-      "name": "vehicle_a_capacity",
-      "coefficients": {
-        "loc1_vehicle_a": 15, "loc2_vehicle_a": 20,
-        "loc3_vehicle_a": 10, "loc4_vehicle_a": 25,
-        "loc5_vehicle_a": 12, "loc6_vehicle_a": 18
-      },
-      "sense": "<=",
-      "rhs": 60
-    },
-    {
-      "name": "vehicle_b_capacity",
-      "coefficients": {
-        "loc1_vehicle_b": 15, "loc2_vehicle_b": 20,
-        "loc3_vehicle_b": 10, "loc4_vehicle_b": 25,
-        "loc5_vehicle_b": 12, "loc6_vehicle_b": 18
-      },
-      "sense": "<=",
-      "rhs": 60
-    }
+    {"name": "loc1_assigned", "expression": "loc1_vehicle_a + loc1_vehicle_b == 1"},
+    {"name": "loc2_assigned", "expression": "loc2_vehicle_a + loc2_vehicle_b == 1"},
+    {"name": "loc3_assigned", "expression": "loc3_vehicle_a + loc3_vehicle_b == 1"},
+    {"name": "loc4_assigned", "expression": "loc4_vehicle_a + loc4_vehicle_b == 1"},
+    {"name": "loc5_assigned", "expression": "loc5_vehicle_a + loc5_vehicle_b == 1"},
+    {"name": "loc6_assigned", "expression": "loc6_vehicle_a + loc6_vehicle_b == 1"},
+    {"name": "vehicle_a_capacity", "expression": "15*loc1_vehicle_a + 20*loc2_vehicle_a + 10*loc3_vehicle_a + 25*loc4_vehicle_a + 12*loc5_vehicle_a + 18*loc6_vehicle_a <= 60"},
+    {"name": "vehicle_b_capacity", "expression": "15*loc1_vehicle_b + 20*loc2_vehicle_b + 10*loc3_vehicle_b + 25*loc4_vehicle_b + 12*loc5_vehicle_b + 18*loc6_vehicle_b <= 60"}
   ]
 }
 ```
@@ -236,8 +150,12 @@ for var in result["variables"]:
 
 ## Templates
 
-- **[Vehicle Routing Optimizer](/builder/templates/vehicle_routing)** -- pre-configured VRP model with capacity constraints, time windows, and multi-depot support
-- **[Custom Optimization](/builder/templates/custom)** -- build a model when your routing constraints don't fit the standard VRP template
+- **[Item Selection (Knapsack)](/builder/templates/knapsack)** -- select the best combination of items to maximize value while staying within a single capacity limit
+- **[Vehicle Routing (VRP)](/builder/templates/vehicle_routing)** -- plan delivery routes for a fleet of vehicles to minimize total distance while meeting every customer's demand
+- **[Bin Packing](/builder/templates/bin_packing)** -- pack items into the fewest bins possible, each with a fixed capacity, ensuring every item is assigned exactly once
+- **[Warehouse Layout](/builder/templates/warehouse_layout)** -- assign product categories to warehouse zones to minimize total picking travel distance
+- **[Fleet Sizing](/builder/templates/fleet_sizing)** -- determine the optimal number and type of vehicles to operate for a set of delivery routes and demand levels
+- **[Custom Problem](/builder/templates/custom)** -- build a model when your routing constraints don't fit the standard VRP template
 
 ## Next Steps
 

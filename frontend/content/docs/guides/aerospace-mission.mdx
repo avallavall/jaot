@@ -5,7 +5,7 @@ order: 34
 category: "aerospace"
 difficulty: "advanced"
 domain: "Public Sector"
-templateCount: 1
+templateCount: 3
 ---
 
 # Aerospace Mission Planning
@@ -44,6 +44,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 windows = {
     "W1": {"satellite": "SAT_A", "start": 0, "end": 4, "data": 120, "stations": ["GS1", "GS2"]},
     "W2": {"satellite": "SAT_A", "start": 8, "end": 12, "data": 150, "stations": ["GS2", "GS3"]},
@@ -68,11 +74,11 @@ variables = [
 # Maximize total data downloaded
 objective = {
     "sense": "maximize",
-    "coefficients": {
+    "expression": linear({
         f"{w}_{s}": windows[w]['data']
         for w in windows
         for s in windows[w]["stations"]
-    },
+    }),
 }
 
 constraints = []
@@ -81,11 +87,9 @@ constraints = []
 for w in windows:
     constraints.append({
         "name": f"assign_{w}",
-        "coefficients": {
+        "expression": linear({
             f"{w}_{s}": 1 for s in windows[w]['stations']
-        },
-        "sense": "<=",
-        "rhs": 1,
+        }) + " <= 1",
     })
 
 # No two overlapping windows on the same station
@@ -100,9 +104,7 @@ for s in stations:
                windows[w2]["end"] + handoff_gap > windows[w1]["start"]:
                 constraints.append({
                     "name": f"conflict_{w1}_{w2}_{s}",
-                    "coefficients": {f"{w1}_{s}": 1, f"{w2}_{s}": 1},
-                    "sense": "<=",
-                    "rhs": 1,
+                    "expression": linear({f"{w1}_{s}": 1, f"{w2}_{s}": 1}) + " <= 1",
                 })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -134,24 +136,11 @@ curl -X POST https://jaot.io/api/v2/solve \
     ],
     "objective": {
       "sense": "maximize",
-      "coefficients": {
-        "W1_GS1": 120, "W1_GS2": 120,
-        "W3_GS1": 100, "W5_GS1": 110
-      }
+      "expression": "120*W1_GS1 + 120*W1_GS2 + 100*W3_GS1 + 110*W5_GS1"
     },
     "constraints": [
-      {
-        "name": "assign_W1",
-        "coefficients": {"W1_GS1": 1, "W1_GS2": 1},
-        "sense": "<=",
-        "rhs": 1
-      },
-      {
-        "name": "conflict_W1_W3_GS1",
-        "coefficients": {"W1_GS1": 1, "W3_GS1": 1},
-        "sense": "<=",
-        "rhs": 1
-      }
+      {"name": "assign_W1", "expression": "W1_GS1 + W1_GS2 <= 1"},
+      {"name": "conflict_W1_W3_GS1", "expression": "W1_GS1 + W3_GS1 <= 1"}
     ]
   }'
 ```
@@ -161,7 +150,10 @@ The solver maximizes total data throughput by assigning each communication windo
 
 ## Recommended Templates
 
-- **[Custom Optimization](/builder/templates/custom)** -- build a fully custom mission scheduling model with time windows, precedence, and resource constraints
+- **[Satellite Scheduling](/builder/templates/satellite_scheduling)** -- choose which imaging requests to fly and when, so the constellation collects the most priority inside its visibility windows
+- **[Crew Pairing](/builder/templates/flight_crew_pairing)** -- construct minimum-cost crew pairings that cover all scheduled flight legs while respecting duty-time regulations
+- **[Payload Optimization](/builder/templates/launch_vehicle_payload)** -- select and arrange satellite payloads for a launch vehicle to maximize total mission value within mass and volume limits
+- **[Custom Problem](/builder/templates/custom)** -- build a fully custom mission scheduling model with time windows, precedence, and resource constraints
 
 ## Next Steps
 

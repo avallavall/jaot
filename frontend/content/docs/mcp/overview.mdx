@@ -30,7 +30,7 @@ JAOT runs an MCP server at the `/mcp` endpoint using HTTP (Streamable HTTP) tran
 https://jaot.io/mcp
 ```
 
-The MCP endpoint is publicly accessible — no authentication is needed to connect and discover tools. Individual tools that modify data require a Bearer API key, which is passed as a header on tool invocations.
+The MCP endpoint is publicly accessible — no authentication is needed to connect and discover tools. Tools that read or change your organization's data require a Bearer API key, which is passed as a header on tool invocations.
 
 > **Self-hosters:** replace `https://jaot.io/mcp` with `http://localhost:8001/mcp` or your own domain.
 
@@ -163,7 +163,7 @@ JAOT exposes **34 MCP tools** organized into eight categories:
 | Tool | Auth | Description |
 |------|------|-------------|
 | `solve_problem` | Yes | Solve an optimization problem defined as variables, constraints, and an objective. Optionally choose a solver (`scip`, `highs`, `cbc`, `glpk`, `jaos`) or `auto` routing |
-| `validate_problem` | Yes | Validate a problem definition without solving |
+| `validate_problem` | No | Validate a problem definition without solving |
 | `solve_multi_objective` | Yes | Solve a multi-objective problem and return a Pareto front |
 | `list_available_solvers` | Yes | List the solvers available to your organization |
 
@@ -239,7 +239,7 @@ Solve" workspace an agent can drive over MCP.
 
 | Tool | Auth | Description |
 |------|------|-------------|
-| `create_model_project` | Yes | Create a versioned model project from an optimization problem |
+| `create_model_project` | Yes | Create an empty versioned model project (a name and an optional description). Write its model with `update_model_project_draft` |
 | `create_model_project_from_marketplace` | Yes | Fork a marketplace model into your studio (optional custom input for generator-backed models) |
 | `get_model_project` | Yes | Retrieve a model project's current draft and metadata |
 | `list_model_projects` | Yes | List your organization's model projects |
@@ -292,9 +292,9 @@ A simpler path for well-known problem types:
 For pre-built domain-specific models — fork first, then run your copy:
 
 1. **Agent** calls `list_catalog_models` to browse the marketplace
-2. **Agent** calls `get_catalog_model("cat_abc123")` to check model details
-3. **Agent** calls `get_catalog_model_schema("cat_abc123")` to see the customizable inputs
-4. **Agent** calls `create_model_project_from_marketplace("cat_abc123", {"user_input": {...}})` to fork it into the organization's studio
+2. **Agent** calls `get_catalog_model("mp_abc123")` to check model details
+3. **Agent** calls `get_catalog_model_schema("mp_abc123")` to see the customizable inputs
+4. **Agent** calls `create_model_project_from_marketplace("mp_abc123", {"user_input": {...}})` to fork it into the organization's studio
 5. **Agent** calls `execute_model("mp_xyz789", {"input_data": {...}})` to run the fork
 6. **Agent** calls `get_execution` to retrieve results
 
@@ -310,9 +310,9 @@ An agent can drive the whole "Model, Analyze & Solve" workspace over MCP — bui
 
 ## Authentication for MCP Tools
 
-Tools marked "Auth: Yes" require a valid API key. Pass your key in the MCP connection headers as shown in the configuration section above. If a tool requiring auth is called without credentials, it returns an error message explaining how to authenticate.
+Tools marked "Auth: Yes" require a valid API key. Pass your key in the MCP connection headers as shown in the configuration section above. If a tool requiring auth is called without credentials, it returns a 401 error (`Authentication required`).
 
-Tools marked "Auth: No" are publicly accessible and can be used without any API key. This allows agents to browse templates and the marketplace catalog before the user decides to authenticate.
+Tools marked "Auth: No" are publicly accessible and can be used without any API key. This allows agents to browse templates and the marketplace catalog, and to validate a problem, before the user decides to authenticate.
 
 ## AI Discovery: llms.txt
 

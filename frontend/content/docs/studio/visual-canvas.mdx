@@ -8,7 +8,7 @@ order: 2
 
 The **Canvas** is the visual authoring lens of the [Model Workspace](/docs/studio/model-workspace)'s Build tab. It renders your model as a graph — one node per variable and per constraint, connected to the objective — so you can see the structure of the optimization problem at a glance and edit it by direct manipulation.
 
-The canvas is a *view* of the same canonical model as the other lenses: drop a variable on the canvas and it appears in the JSON editor; ask the AI assistant to add a constraint and a node shows up on the canvas. Every change autosaves to the draft.
+The canvas is a *view* of the same canonical model as the other lenses: drop a variable on the canvas and it appears in the JSON lens; ask the AI assistant to add a constraint and a node shows up on the canvas. Every change autosaves to the draft.
 
 ## Working on the canvas
 
@@ -26,11 +26,13 @@ Canvas edits support undo/redo, and your working state is autosaved continuously
 
 The canvas renders a node per model element, which stops being useful (and fast) at scale. Above **800 elements** (variables + constraints combined), the workspace skips the visual canvas automatically:
 
-- Build → Canvas shows a "model too large" notice instead of the graph
-- The model remains fully editable through the [JSON editor](/docs/studio/json-editor) and [JModel](/docs/studio/jmodel-dsl) lenses
+- Build → Canvas shows a "Model too large for the canvas" notice instead of the graph
+- The [JSON lens](/docs/studio/json-editor) stops at the same size; the [JModel](/docs/studio/jmodel-dsl) lens stays available, and **Derive draft** there can rebuild an indexed formulation to edit
 - **Analyze** and **Solve** work exactly the same
 
 This guard exists so that importing, say, a 40,000-variable assignment model never locks your browser. For models of that scale, a declarative [JModel formulation](/docs/studio/jmodel-dsl) with indexed families is a much better representation than 40,000 nodes anyway.
+
+The canvas is also withheld, at any size, for a model it cannot draw exactly as nodes and coefficient edges (nonlinear terms, functions, parentheses). A partial drawing could overwrite the real model, so the notice sends you to the Assistant, JSON or JModel lens instead.
 
 ## When to use which lens
 
@@ -38,5 +40,5 @@ This guard exists so that importing, say, a 40,000-variable assignment model nev
 |----------------|-----------|
 | Sketch a small model and see its structure | **Canvas** |
 | Describe the problem in plain language | **Assistant** ([Building with AI](/docs/ai-builder/building-with-ai)) |
-| Paste or hand-tune the exact JSON | **Editor** ([JSON Editor](/docs/studio/json-editor)) |
+| Paste or hand-tune the exact JSON | **JSON** ([JSON Editor](/docs/studio/json-editor)) |
 | Write an indexed formulation over sets/params with separate data | **JModel** ([JModel DSL](/docs/studio/jmodel-dsl)) |

@@ -51,6 +51,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 suppliers = 3
 plants = 2
 warehouses = 3
@@ -78,19 +84,19 @@ variables = []
 for s in range(suppliers):
     for p in range(plants):
         variables.append({
-            "name": f"sp_{s}_{p}", "type": "continuous", "lb": 0,
+            "name": f"sp_{s}_{p}", "type": "continuous", "lower_bound": 0,
         })
 # Plant -> Warehouse flows
 for p in range(plants):
     for w in range(warehouses):
         variables.append({
-            "name": f"pw_{p}_{w}", "type": "continuous", "lb": 0,
+            "name": f"pw_{p}_{w}", "type": "continuous", "lower_bound": 0,
         })
 # Warehouse -> Customer flows
 for w in range(warehouses):
     for c in range(customers):
         variables.append({
-            "name": f"wc_{w}_{c}", "type": "continuous", "lb": 0,
+            "name": f"wc_{w}_{c}", "type": "continuous", "lower_bound": 0,
         })
 
 # Total cost = procurement + processing + all transport
@@ -105,25 +111,21 @@ for w in range(warehouses):
     for c in range(customers):
         coefficients[f"wc_{w}_{c}"] = wc_cost[w][c]
 
-objective = {"sense": "minimize", "coefficients": coefficients}
+objective = {"sense": "minimize", "expression": linear(coefficients)}
 
 constraints = []
 # Supplier capacity
 for s in range(suppliers):
     constraints.append({
         "name": f"sup_cap_{s}",
-        "coefficients": {f"sp_{s}_{p}": 1 for p in range(plants)},
-        "sense": "<=",
-        "rhs": supplier_cap[s],
+        "expression": linear({f"sp_{s}_{p}": 1 for p in range(plants)}) + f" <= {supplier_cap[s]}",
     })
 
 # Plant capacity
 for p in range(plants):
     constraints.append({
         "name": f"plant_cap_{p}",
-        "coefficients": {f"sp_{s}_{p}": 1 for s in range(suppliers)},
-        "sense": "<=",
-        "rhs": plant_cap[p],
+        "expression": linear({f"sp_{s}_{p}": 1 for s in range(suppliers)}) + f" <= {plant_cap[p]}",
     })
 
 # Plant flow balance: inflow = outflow
@@ -135,9 +137,7 @@ for p in range(plants):
         coeff[f"pw_{p}_{w}"] = -1
     constraints.append({
         "name": f"plant_balance_{p}",
-        "coefficients": coeff,
-        "sense": "==",
-        "rhs": 0,
+        "expression": linear(coeff) + " == 0",
     })
 
 # Warehouse flow balance: inflow = outflow
@@ -149,27 +149,21 @@ for w in range(warehouses):
         coeff[f"wc_{w}_{c}"] = -1
     constraints.append({
         "name": f"wh_balance_{w}",
-        "coefficients": coeff,
-        "sense": "==",
-        "rhs": 0,
+        "expression": linear(coeff) + " == 0",
     })
 
 # Warehouse capacity
 for w in range(warehouses):
     constraints.append({
         "name": f"wh_cap_{w}",
-        "coefficients": {f"pw_{p}_{w}": 1 for p in range(plants)},
-        "sense": "<=",
-        "rhs": warehouse_cap[w],
+        "expression": linear({f"pw_{p}_{w}": 1 for p in range(plants)}) + f" <= {warehouse_cap[w]}",
     })
 
 # Customer demand satisfaction
 for c in range(customers):
     constraints.append({
         "name": f"demand_{c}",
-        "coefficients": {f"wc_{w}_{c}": 1 for w in range(warehouses)},
-        "sense": ">=",
-        "rhs": customer_demand[c],
+        "expression": linear({f"wc_{w}_{c}": 1 for w in range(warehouses)}) + f" >= {customer_demand[c]}",
     })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -192,38 +186,26 @@ for s in range(suppliers):
 ```json
 {
   "variables": [
-    {"name": "sp_0_0", "type": "continuous", "lb": 0},
-    {"name": "sp_0_1", "type": "continuous", "lb": 0},
-    {"name": "pw_0_0", "type": "continuous", "lb": 0},
-    {"name": "wc_0_0", "type": "continuous", "lb": 0}
+    {"name": "sp_0_0", "type": "continuous", "lower_bound": 0},
+    {"name": "sp_0_1", "type": "continuous", "lower_bound": 0},
+    {"name": "sp_1_0", "type": "continuous", "lower_bound": 0},
+    {"name": "sp_2_0", "type": "continuous", "lower_bound": 0},
+    {"name": "pw_0_0", "type": "continuous", "lower_bound": 0},
+    {"name": "pw_0_1", "type": "continuous", "lower_bound": 0},
+    {"name": "pw_0_2", "type": "continuous", "lower_bound": 0},
+    {"name": "wc_0_0", "type": "continuous", "lower_bound": 0},
+    {"name": "wc_0_1", "type": "continuous", "lower_bound": 0},
+    {"name": "wc_1_0", "type": "continuous", "lower_bound": 0},
+    {"name": "wc_2_0", "type": "continuous", "lower_bound": 0}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "sp_0_0": 13, "sp_0_1": 14,
-      "pw_0_0": 7, "pw_0_1": 8,
-      "wc_0_0": 6, "wc_0_1": 4
-    }
+    "expression": "13*sp_0_0 + 14*sp_0_1 + 7*pw_0_0 + 8*pw_0_1 + 6*wc_0_0 + 4*wc_0_1"
   },
   "constraints": [
-    {
-      "name": "sup_cap_0",
-      "coefficients": {"sp_0_0": 1, "sp_0_1": 1},
-      "sense": "<=",
-      "rhs": 300
-    },
-    {
-      "name": "plant_balance_0",
-      "coefficients": {"sp_0_0": 1, "sp_1_0": 1, "sp_2_0": 1, "pw_0_0": -1, "pw_0_1": -1, "pw_0_2": -1},
-      "sense": "==",
-      "rhs": 0
-    },
-    {
-      "name": "demand_0",
-      "coefficients": {"wc_0_0": 1, "wc_1_0": 1, "wc_2_0": 1},
-      "sense": ">=",
-      "rhs": 100
-    }
+    {"name": "sup_cap_0", "expression": "sp_0_0 + sp_0_1 <= 300"},
+    {"name": "plant_balance_0", "expression": "sp_0_0 + sp_1_0 + sp_2_0 - pw_0_0 - pw_0_1 - pw_0_2 == 0"},
+    {"name": "demand_0", "expression": "wc_0_0 + wc_1_0 + wc_2_0 >= 100"}
   ]
 }
 ```
@@ -233,9 +215,10 @@ for s in range(suppliers):
 
 Build supply chain models with these templates:
 
-- **[Custom Optimization](/builder/templates/custom)** -- Define your complete supply chain network with custom nodes and links
-- **[Production Planning Optimizer](/builder/templates/production_planning)** -- Focus on the manufacturing stage of your supply chain
-- **[Budget Allocation Optimizer](/builder/templates/budget_allocation)** -- Allocate procurement budgets across suppliers
+- **[Inventory Optimization](/builder/templates/inventory_optimization)** -- Determine optimal reorder quantities and safety stock levels to minimize holding and shortage costs
+- **[Supplier Selection](/builder/templates/supplier_selection)** -- Choose suppliers and allocate order quantities to minimize total procurement cost while meeting quality and delivery requirements
+- **[Demand Allocation](/builder/templates/demand_allocation)** -- Allocate customer demand across warehouses and plants to minimize total fulfillment and shipping cost
+- **[Custom Problem](/builder/templates/custom)** -- Define your complete supply chain network with custom nodes and links
 
 ## Next Steps
 

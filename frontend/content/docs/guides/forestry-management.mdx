@@ -5,7 +5,7 @@ order: 32
 category: "forestry"
 difficulty: "intermediate"
 domain: "Natural Resources"
-templateCount: 1
+templateCount: 3
 ---
 
 # Forestry Management
@@ -44,6 +44,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 stands = {
     "S1": {"area": 50, "volume": 3000, "value": 45000},
     "S2": {"area": 40, "volume": 2200, "value": 33000},
@@ -71,10 +77,10 @@ variables = [
 # Maximize total timber value
 objective = {
     "sense": "maximize",
-    "coefficients": {
+    "expression": linear({
         f"{s}_y{y}": stands[s]['value']
         for s in stands for y in years
-    },
+    }),
 }
 
 constraints = []
@@ -83,20 +89,16 @@ constraints = []
 for s in stands:
     constraints.append({
         "name": f"once_{s}",
-        "coefficients": {f"{s}_y{y}": 1 for y in years},
-        "sense": "<=",
-        "rhs": 1,
+        "expression": linear({f"{s}_y{y}": 1 for y in years}) + " <= 1",
     })
 
 # Annual area limit (20% sustainability)
 for y in years:
     constraints.append({
         "name": f"area_limit_y{y}",
-        "coefficients": {
+        "expression": linear({
             f"{s}_y{y}": stands[s]['area'] for s in stands
-        },
-        "sense": "<=",
-        "rhs": max_annual_area,
+        }) + f" <= {max_annual_area}",
     })
 
 # Adjacency: neighboring stands not in same year
@@ -104,9 +106,7 @@ for (s1, s2) in adjacency:
     for y in years:
         constraints.append({
             "name": f"adjacent_{s1}_{s2}_y{y}",
-            "coefficients": {f"{s1}_y{y}": 1, f"{s2}_y{y}": 1},
-            "sense": "<=",
-            "rhs": 1,
+            "expression": linear({f"{s1}_y{y}": 1, f"{s2}_y{y}": 1}) + " <= 1",
         })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -137,30 +137,12 @@ curl -X POST https://jaot.io/api/v2/solve \
     ],
     "objective": {
       "sense": "maximize",
-      "coefficients": {
-        "S1_y1": 45000, "S1_y2": 45000,
-        "S2_y1": 33000, "S3_y2": 60000
-      }
+      "expression": "45000*S1_y1 + 45000*S1_y2 + 33000*S2_y1 + 60000*S3_y2"
     },
     "constraints": [
-      {
-        "name": "once_S1",
-        "coefficients": {"S1_y1": 1, "S1_y2": 1},
-        "sense": "<=",
-        "rhs": 1
-      },
-      {
-        "name": "area_limit_y1",
-        "coefficients": {"S1_y1": 50, "S2_y1": 40},
-        "sense": "<=",
-        "rhs": 76
-      },
-      {
-        "name": "adjacent_S1_S2_y1",
-        "coefficients": {"S1_y1": 1, "S2_y1": 1},
-        "sense": "<=",
-        "rhs": 1
-      }
+      {"name": "once_S1", "expression": "S1_y1 + S1_y2 <= 1"},
+      {"name": "area_limit_y1", "expression": "50*S1_y1 + 40*S2_y1 <= 76"},
+      {"name": "adjacent_S1_S2_y1", "expression": "S1_y1 + S2_y1 <= 1"}
     ]
   }'
 ```
@@ -170,7 +152,10 @@ The solver spreads harvests across years to stay within the 20% annual area cap 
 
 ## Recommended Templates
 
-- **[Custom Optimization](/builder/templates/custom)** -- build a fully custom harvest scheduling model with adjacency, road, and sustainability constraints
+- **[Harvest Scheduling](/builder/templates/harvest_scheduling)** -- schedule timber harvesting across forest stands over multiple periods to maximize revenue while ensuring sustainability
+- **[Timber Transport](/builder/templates/timber_transportation)** -- route timber shipments from forest depots to mills to minimize total transportation cost
+- **[Wildfire Resources](/builder/templates/wildfire_resource_deployment)** -- deploy firefighting crews and equipment to active wildfires to minimize total area burned
+- **[Custom Problem](/builder/templates/custom)** -- build a fully custom harvest scheduling model with adjacency, road, and sustainability constraints
 
 ## Next Steps
 

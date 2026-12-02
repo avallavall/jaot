@@ -5,7 +5,7 @@ order: 19
 category: "environmental"
 difficulty: "intermediate"
 domain: "Energy & Environment"
-templateCount: 1
+templateCount: 2
 ---
 
 # Environmental Resource Management
@@ -51,6 +51,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 facilities = 5
 target_reduction = 500  # tons CO2e
 
@@ -66,34 +72,30 @@ for f in range(facilities):
     variables.append({
         "name": f"reduce_{f}",
         "type": "continuous",
-        "lb": 0,
-        "ub": max_reduction[f],
+        "lower_bound": 0,
+        "upper_bound": max_reduction[f],
     })
 
 # Minimize total cost of reduction
 objective = {
     "sense": "minimize",
-    "coefficients": {
+    "expression": linear({
         f"reduce_{f}": cost_per_ton[f] for f in range(facilities)
-    },
+    }),
 }
 
 constraints = []
 # Must meet total reduction target
 constraints.append({
     "name": "total_target",
-    "coefficients": {f"reduce_{f}": 1 for f in range(facilities)},
-    "sense": ">=",
-    "rhs": target_reduction,
+    "expression": linear({f"reduce_{f}": 1 for f in range(facilities)}) + f" >= {target_reduction}",
 })
 
 # Cannot reduce more than current emissions at any facility
 for f in range(facilities):
     constraints.append({
         "name": f"max_reduce_{f}",
-        "coefficients": {f"reduce_{f}": 1},
-        "sense": "<=",
-        "rhs": current_emissions[f],
+        "expression": linear({f"reduce_{f}": 1}) + f" <= {current_emissions[f]}",
     })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -118,35 +120,19 @@ for f in range(facilities):
 ```json
 {
   "variables": [
-    {"name": "reduce_0", "type": "continuous", "lb": 0, "ub": 150},
-    {"name": "reduce_1", "type": "continuous", "lb": 0, "ub": 250},
-    {"name": "reduce_2", "type": "continuous", "lb": 0, "ub": 100},
-    {"name": "reduce_3", "type": "continuous", "lb": 0, "ub": 200},
-    {"name": "reduce_4", "type": "continuous", "lb": 0, "ub": 130}
+    {"name": "reduce_0", "type": "continuous", "lower_bound": 0, "upper_bound": 150},
+    {"name": "reduce_1", "type": "continuous", "lower_bound": 0, "upper_bound": 250},
+    {"name": "reduce_2", "type": "continuous", "lower_bound": 0, "upper_bound": 100},
+    {"name": "reduce_3", "type": "continuous", "lower_bound": 0, "upper_bound": 200},
+    {"name": "reduce_4", "type": "continuous", "lower_bound": 0, "upper_bound": 130}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "reduce_0": 45, "reduce_1": 30, "reduce_2": 60,
-      "reduce_3": 35, "reduce_4": 50
-    }
+    "expression": "45*reduce_0 + 30*reduce_1 + 60*reduce_2 + 35*reduce_3 + 50*reduce_4"
   },
   "constraints": [
-    {
-      "name": "total_target",
-      "coefficients": {
-        "reduce_0": 1, "reduce_1": 1, "reduce_2": 1,
-        "reduce_3": 1, "reduce_4": 1
-      },
-      "sense": ">=",
-      "rhs": 500
-    },
-    {
-      "name": "max_reduce_0",
-      "coefficients": {"reduce_0": 1},
-      "sense": "<=",
-      "rhs": 200
-    }
+    {"name": "total_target", "expression": "reduce_0 + reduce_1 + reduce_2 + reduce_3 + reduce_4 >= 500"},
+    {"name": "max_reduce_0", "expression": "reduce_0 <= 200"}
   ]
 }
 ```
@@ -154,7 +140,9 @@ for f in range(facilities):
 
 ## Templates
 
-Build environmental optimization models with the **[Custom Optimization](/builder/templates/custom)** template. Define your facilities, emission levels, and reduction technologies to create a cost-optimal compliance plan.
+- **[Waste Collection Routing](/builder/templates/waste_collection_routing)** -- plan garbage truck routes to collect waste from all sites at minimum total distance and fuel cost
+- **[Emission Reduction Planning](/builder/templates/emission_reduction_planning)** -- select emission reduction projects to meet a CO2 target at minimum total investment cost
+- **[Custom Problem](/builder/templates/custom)** -- define your own variables, constraints, and objective when none of these fit
 
 ## Next Steps
 

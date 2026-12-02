@@ -5,7 +5,7 @@ order: 14
 category: "railway"
 difficulty: "advanced"
 domain: "Logistics"
-templateCount: 1
+templateCount: 3
 ---
 
 # Railway Operations
@@ -51,6 +51,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 # 5 trains x 4 segments = 20 departure-time variables
 # Plus 5 crew assignment binary variables
 variables = []
@@ -59,8 +65,8 @@ for t in range(1, 6):
         variables.append({
             "name": f"depart_t{t}_s{s}",
             "type": "continuous",
-            "lb": 0,
-            "ub": 1440,  # minutes in a day
+            "lower_bound": 0,
+            "upper_bound": 1440,  # minutes in a day
         })
     # Binary: 1 if train t uses crew shift A, 0 for shift B
     variables.append({
@@ -73,13 +79,13 @@ for t in range(1, 6):
     variables.append({
         "name": f"delay_t{t}",
         "type": "continuous",
-        "lb": 0,
+        "lower_bound": 0,
     })
 
 # Minimize total delay
 objective = {
     "sense": "minimize",
-    "coefficients": {f"delay_t{t}": 1 for t in range(1, 6)},
+    "expression": linear({f"delay_t{t}": 1 for t in range(1, 6)}),
 }
 
 constraints = []
@@ -91,24 +97,20 @@ for t in range(1, 6):
     for s in range(1, 4):
         constraints.append({
             "name": f"sequence_t{t}_s{s}",
-            "coefficients": {
+            "expression": linear({
                 f"depart_t{t}_s{s+1}": 1,
                 f"depart_t{t}_s{s}": -1,
-            },
-            "sense": ">=",
-            "rhs": travel_time[s],
+            }) + f" >= {travel_time[s]}",
         })
 
 # Crew shift duration limit (max 480 min = 8 hours)
 for t in range(1, 6):
     constraints.append({
         "name": f"crew_duration_t{t}",
-        "coefficients": {
+        "expression": linear({
             f"depart_t{t}_s4": 1,
             f"depart_t{t}_s1": -1,
-        },
-        "sense": "<=",
-        "rhs": 480,
+        }) + " <= 480",
     })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -128,33 +130,20 @@ for t in range(1, 6):
 ```json
 {
   "variables": [
-    {"name": "depart_t1_s1", "type": "continuous", "lb": 0, "ub": 1440},
-    {"name": "depart_t1_s2", "type": "continuous", "lb": 0, "ub": 1440},
-    {"name": "depart_t1_s3", "type": "continuous", "lb": 0, "ub": 1440},
-    {"name": "depart_t1_s4", "type": "continuous", "lb": 0, "ub": 1440},
+    {"name": "depart_t1_s1", "type": "continuous", "lower_bound": 0, "upper_bound": 1440},
+    {"name": "depart_t1_s2", "type": "continuous", "lower_bound": 0, "upper_bound": 1440},
+    {"name": "depart_t1_s3", "type": "continuous", "lower_bound": 0, "upper_bound": 1440},
+    {"name": "depart_t1_s4", "type": "continuous", "lower_bound": 0, "upper_bound": 1440},
     {"name": "crew_shift_t1", "type": "binary"},
-    {"name": "delay_t1", "type": "continuous", "lb": 0}
+    {"name": "delay_t1", "type": "continuous", "lower_bound": 0}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "delay_t1": 1, "delay_t2": 1, "delay_t3": 1,
-      "delay_t4": 1, "delay_t5": 1
-    }
+    "expression": "delay_t1"
   },
   "constraints": [
-    {
-      "name": "sequence_t1_s1",
-      "coefficients": {"depart_t1_s2": 1, "depart_t1_s1": -1},
-      "sense": ">=",
-      "rhs": 30
-    },
-    {
-      "name": "crew_duration_t1",
-      "coefficients": {"depart_t1_s4": 1, "depart_t1_s1": -1},
-      "sense": "<=",
-      "rhs": 480
-    }
+    {"name": "sequence_t1_s1", "expression": "depart_t1_s2 - depart_t1_s1 >= 30"},
+    {"name": "crew_duration_t1", "expression": "depart_t1_s4 - depart_t1_s1 <= 480"}
   ]
 }
 ```
@@ -162,7 +151,10 @@ for t in range(1, 6):
 
 ## Templates
 
-Build railway scheduling models using the **[Custom Optimization](/builder/templates/custom)** template. Start with your train network parameters -- routes, segment travel times, and crew availability -- and customize constraints for your specific rail operations.
+- **[Train Timetabling](/builder/templates/train_timetabling)** -- give every train a departure minute that keeps a safe gap on shared track and stays close to the timetable people expect
+- **[Rolling Stock Assignment](/builder/templates/rolling_stock_assignment)** -- assign train units to scheduled services to minimize empty repositioning while matching capacity to demand
+- **[Track Maintenance](/builder/templates/track_maintenance_scheduling)** -- fit every track section into a maintenance window before its safety deadline, taking the busiest sections first
+- **[Custom Problem](/builder/templates/custom)** -- define your own variables, constraints, and objective when none of these fit
 
 ## Next Steps
 

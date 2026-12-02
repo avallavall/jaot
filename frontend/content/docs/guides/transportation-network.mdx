@@ -5,7 +5,7 @@ order: 12
 category: "transportation"
 difficulty: "advanced"
 domain: "Logistics"
-templateCount: 2
+templateCount: 3
 ---
 
 # Transportation Network Design
@@ -51,84 +51,49 @@ headers = {"Authorization": "Bearer ok_live_your_key_here"}
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
     "variables": [
         # truck_WH_Store = units shipped by truck from warehouse to store
-        {"name": "truck_chicago_nyc", "type": "continuous", "lb": 0},
-        {"name": "rail_chicago_nyc", "type": "continuous", "lb": 0},
-        {"name": "truck_chicago_atlanta", "type": "continuous", "lb": 0},
-        {"name": "rail_chicago_atlanta", "type": "continuous", "lb": 0},
-        {"name": "truck_dallas_nyc", "type": "continuous", "lb": 0},
-        {"name": "truck_dallas_atlanta", "type": "continuous", "lb": 0},
-        {"name": "truck_dallas_miami", "type": "continuous", "lb": 0},
-        {"name": "truck_la_seattle", "type": "continuous", "lb": 0},
-        {"name": "rail_la_seattle", "type": "continuous", "lb": 0},
-        {"name": "truck_la_miami", "type": "continuous", "lb": 0},
+        {"name": "truck_chicago_nyc", "type": "continuous", "lower_bound": 0},
+        {"name": "rail_chicago_nyc", "type": "continuous", "lower_bound": 0},
+        {"name": "truck_chicago_atlanta", "type": "continuous", "lower_bound": 0},
+        {"name": "rail_chicago_atlanta", "type": "continuous", "lower_bound": 0},
+        {"name": "truck_dallas_nyc", "type": "continuous", "lower_bound": 0},
+        {"name": "truck_dallas_atlanta", "type": "continuous", "lower_bound": 0},
+        {"name": "truck_dallas_miami", "type": "continuous", "lower_bound": 0},
+        {"name": "truck_la_seattle", "type": "continuous", "lower_bound": 0},
+        {"name": "rail_la_seattle", "type": "continuous", "lower_bound": 0},
+        {"name": "truck_la_miami", "type": "continuous", "lower_bound": 0},
     ],
     "objective": {
         "sense": "minimize",
-        "coefficients": {
-            "truck_chicago_nyc": 2.10, "rail_chicago_nyc": 0.85,
-            "truck_chicago_atlanta": 1.80, "rail_chicago_atlanta": 0.75,
-            "truck_dallas_nyc": 2.50, "truck_dallas_atlanta": 1.40,
-            "truck_dallas_miami": 1.90, "truck_la_seattle": 1.60,
-            "rail_la_seattle": 0.65, "truck_la_miami": 3.20,
-        },
+        "expression": "2.1*truck_chicago_nyc + 0.85*rail_chicago_nyc + 1.8*truck_chicago_atlanta + 0.75*rail_chicago_atlanta + 2.5*truck_dallas_nyc + 1.4*truck_dallas_atlanta + 1.9*truck_dallas_miami + 1.6*truck_la_seattle + 0.65*rail_la_seattle + 3.2*truck_la_miami",
     },
     "constraints": [
         {
             "name": "nyc_demand",
-            "coefficients": {
-                "truck_chicago_nyc": 1, "rail_chicago_nyc": 1,
-                "truck_dallas_nyc": 1
-            },
-            "sense": ">=",
-            "rhs": 500,
+            "expression": "truck_chicago_nyc + rail_chicago_nyc + truck_dallas_nyc >= 500",
         },
         {
             "name": "atlanta_demand",
-            "coefficients": {
-                "truck_chicago_atlanta": 1, "rail_chicago_atlanta": 1,
-                "truck_dallas_atlanta": 1
-            },
-            "sense": ">=",
-            "rhs": 300,
+            "expression": "truck_chicago_atlanta + rail_chicago_atlanta + truck_dallas_atlanta >= 300",
         },
         {
             "name": "seattle_demand",
-            "coefficients": {"truck_la_seattle": 1, "rail_la_seattle": 1},
-            "sense": ">=",
-            "rhs": 200,
+            "expression": "truck_la_seattle + rail_la_seattle >= 200",
         },
         {
             "name": "miami_demand",
-            "coefficients": {"truck_dallas_miami": 1, "truck_la_miami": 1},
-            "sense": ">=",
-            "rhs": 250,
+            "expression": "truck_dallas_miami + truck_la_miami >= 250",
         },
         {
             "name": "chicago_supply",
-            "coefficients": {
-                "truck_chicago_nyc": 1, "rail_chicago_nyc": 1,
-                "truck_chicago_atlanta": 1, "rail_chicago_atlanta": 1
-            },
-            "sense": "<=",
-            "rhs": 600,
+            "expression": "truck_chicago_nyc + rail_chicago_nyc + truck_chicago_atlanta + rail_chicago_atlanta <= 600",
         },
         {
             "name": "dallas_supply",
-            "coefficients": {
-                "truck_dallas_nyc": 1, "truck_dallas_atlanta": 1,
-                "truck_dallas_miami": 1
-            },
-            "sense": "<=",
-            "rhs": 450,
+            "expression": "truck_dallas_nyc + truck_dallas_atlanta + truck_dallas_miami <= 450",
         },
         {
             "name": "la_supply",
-            "coefficients": {
-                "truck_la_seattle": 1, "rail_la_seattle": 1,
-                "truck_la_miami": 1
-            },
-            "sense": "<=",
-            "rhs": 400,
+            "expression": "truck_la_seattle + rail_la_seattle + truck_la_miami <= 400",
         },
     ],
 })
@@ -142,85 +107,29 @@ for var in result["variables"]:
 ```json
 {
   "variables": [
-    {"name": "truck_chicago_nyc", "type": "continuous", "lb": 0},
-    {"name": "rail_chicago_nyc", "type": "continuous", "lb": 0},
-    {"name": "truck_chicago_atlanta", "type": "continuous", "lb": 0},
-    {"name": "rail_chicago_atlanta", "type": "continuous", "lb": 0},
-    {"name": "truck_dallas_nyc", "type": "continuous", "lb": 0},
-    {"name": "truck_dallas_atlanta", "type": "continuous", "lb": 0},
-    {"name": "truck_dallas_miami", "type": "continuous", "lb": 0},
-    {"name": "truck_la_seattle", "type": "continuous", "lb": 0},
-    {"name": "rail_la_seattle", "type": "continuous", "lb": 0},
-    {"name": "truck_la_miami", "type": "continuous", "lb": 0}
+    {"name": "truck_chicago_nyc", "type": "continuous", "lower_bound": 0},
+    {"name": "rail_chicago_nyc", "type": "continuous", "lower_bound": 0},
+    {"name": "truck_chicago_atlanta", "type": "continuous", "lower_bound": 0},
+    {"name": "rail_chicago_atlanta", "type": "continuous", "lower_bound": 0},
+    {"name": "truck_dallas_nyc", "type": "continuous", "lower_bound": 0},
+    {"name": "truck_dallas_atlanta", "type": "continuous", "lower_bound": 0},
+    {"name": "truck_dallas_miami", "type": "continuous", "lower_bound": 0},
+    {"name": "truck_la_seattle", "type": "continuous", "lower_bound": 0},
+    {"name": "rail_la_seattle", "type": "continuous", "lower_bound": 0},
+    {"name": "truck_la_miami", "type": "continuous", "lower_bound": 0}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "truck_chicago_nyc": 2.10, "rail_chicago_nyc": 0.85,
-      "truck_chicago_atlanta": 1.80, "rail_chicago_atlanta": 0.75,
-      "truck_dallas_nyc": 2.50, "truck_dallas_atlanta": 1.40,
-      "truck_dallas_miami": 1.90, "truck_la_seattle": 1.60,
-      "rail_la_seattle": 0.65, "truck_la_miami": 3.20
-    }
+    "expression": "2.1*truck_chicago_nyc + 0.85*rail_chicago_nyc + 1.8*truck_chicago_atlanta + 0.75*rail_chicago_atlanta + 2.5*truck_dallas_nyc + 1.4*truck_dallas_atlanta + 1.9*truck_dallas_miami + 1.6*truck_la_seattle + 0.65*rail_la_seattle + 3.2*truck_la_miami"
   },
   "constraints": [
-    {
-      "name": "nyc_demand",
-      "coefficients": {
-        "truck_chicago_nyc": 1, "rail_chicago_nyc": 1,
-        "truck_dallas_nyc": 1
-      },
-      "sense": ">=",
-      "rhs": 500
-    },
-    {
-      "name": "atlanta_demand",
-      "coefficients": {
-        "truck_chicago_atlanta": 1, "rail_chicago_atlanta": 1,
-        "truck_dallas_atlanta": 1
-      },
-      "sense": ">=",
-      "rhs": 300
-    },
-    {
-      "name": "seattle_demand",
-      "coefficients": {"truck_la_seattle": 1, "rail_la_seattle": 1},
-      "sense": ">=",
-      "rhs": 200
-    },
-    {
-      "name": "miami_demand",
-      "coefficients": {"truck_dallas_miami": 1, "truck_la_miami": 1},
-      "sense": ">=",
-      "rhs": 250
-    },
-    {
-      "name": "chicago_supply",
-      "coefficients": {
-        "truck_chicago_nyc": 1, "rail_chicago_nyc": 1,
-        "truck_chicago_atlanta": 1, "rail_chicago_atlanta": 1
-      },
-      "sense": "<=",
-      "rhs": 600
-    },
-    {
-      "name": "dallas_supply",
-      "coefficients": {
-        "truck_dallas_nyc": 1, "truck_dallas_atlanta": 1,
-        "truck_dallas_miami": 1
-      },
-      "sense": "<=",
-      "rhs": 450
-    },
-    {
-      "name": "la_supply",
-      "coefficients": {
-        "truck_la_seattle": 1, "rail_la_seattle": 1,
-        "truck_la_miami": 1
-      },
-      "sense": "<=",
-      "rhs": 400
-    }
+    {"name": "nyc_demand", "expression": "truck_chicago_nyc + rail_chicago_nyc + truck_dallas_nyc >= 500"},
+    {"name": "atlanta_demand", "expression": "truck_chicago_atlanta + rail_chicago_atlanta + truck_dallas_atlanta >= 300"},
+    {"name": "seattle_demand", "expression": "truck_la_seattle + rail_la_seattle >= 200"},
+    {"name": "miami_demand", "expression": "truck_dallas_miami + truck_la_miami >= 250"},
+    {"name": "chicago_supply", "expression": "truck_chicago_nyc + rail_chicago_nyc + truck_chicago_atlanta + rail_chicago_atlanta <= 600"},
+    {"name": "dallas_supply", "expression": "truck_dallas_nyc + truck_dallas_atlanta + truck_dallas_miami <= 450"},
+    {"name": "la_supply", "expression": "truck_la_seattle + rail_la_seattle + truck_la_miami <= 400"}
   ]
 }
 ```
@@ -228,8 +137,10 @@ for var in result["variables"]:
 
 ## Templates
 
-- **[Vehicle Routing Optimizer](/builder/templates/vehicle_routing)** -- single-depot routing; extend to multi-modal flows with a custom model
-- **[Custom Optimization](/builder/templates/custom)** -- build a network flow model with your specific routes, modes, and capacity data
+- **[Transportation Problem](/builder/templates/transportation_problem)** -- ship goods from supply points to demand points at minimum total shipping cost
+- **[Transshipment Problem](/builder/templates/transshipment)** -- route goods through intermediate hubs from origins to destinations at minimum cost
+- **[Multi-Modal Freight](/builder/templates/multi_modal_freight)** -- choose the best combination of transport modes (road, rail, sea) for each shipment leg to minimize total cost and time
+- **[Custom Problem](/builder/templates/custom)** -- build a network flow model with your specific routes, modes, and capacity data
 
 ## Next Steps
 

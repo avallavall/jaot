@@ -8,7 +8,7 @@ order: 11
 
 Administrative endpoints for managing organizations and users at the system level. All admin endpoints are mounted at `/api/v2/admin`.
 
-> **Danger:** Admin endpoints modify system state. Use with caution in production. These endpoints require admin privileges -- requests from non-admin users receive a 403 Forbidden response.
+> **Danger:** Admin endpoints see and change every organization on the instance. These endpoints require admin privileges -- requests from non-admin users receive a 403 Forbidden response.
 
 ---
 
@@ -32,10 +32,10 @@ response = requests.get(
 )
 
 stats = response.json()
-print(f"Organizations: {stats['total_organizations']}")
-print(f"Users: {stats['total_users']}")
-print(f"Executions: {stats['total_executions']}")
-print(f"Active orgs (7d): {stats['active_organizations_7d']}")
+print(f"Organizations: {stats['organizations']['active']} of {stats['organizations']['total']} active")
+print(f"Users: {stats['users']['active']} of {stats['users']['total']} active")
+print(f"API keys: {stats['api_keys']['active']} of {stats['api_keys']['total']} active")
+print(f"Published models: {stats['models']['catalog_public']}")
 ```
 
 ```bash
@@ -49,8 +49,8 @@ const response = await fetch("https://jaot.io/api/v2/admin/stats", {
 });
 
 const stats = await response.json();
-console.log(`Total orgs: ${stats.total_organizations}`);
-console.log(`Active (7d): ${stats.active_organizations_7d}`);
+console.log(`Total orgs: ${stats.organizations.total}`);
+console.log(`Active orgs: ${stats.organizations.active}`);
 ```
 </CodeTabs>
 
@@ -58,10 +58,10 @@ console.log(`Active (7d): ${stats.active_organizations_7d}`);
 
 ```json
 {
-  "total_organizations": 42,
-  "total_users": 156,
-  "total_executions": 8920,
-  "active_organizations_7d": 18
+  "organizations": {"total": 42, "active": 40},
+  "users": {"total": 156, "active": 150},
+  "api_keys": {"total": 210, "active": 180},
+  "models": {"catalog_total": 120, "catalog_public": 110, "activated_total": 64}
 }
 ```
 
@@ -69,10 +69,12 @@ console.log(`Active (7d): ${stats.active_organizations_7d}`);
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `total_organizations` | int | Total registered organizations |
-| `total_users` | int | Total registered users |
-| `total_executions` | int | Total solver executions across all orgs |
-| `active_organizations_7d` | int | Organizations with activity in the last 7 days |
+| `organizations.total`, `organizations.active` | int | All organizations, and those not disabled |
+| `users.total`, `users.active` | int | All users, and those not disabled |
+| `api_keys.total`, `api_keys.active` | int | All API keys, and those not revoked |
+| `models.catalog_total` | int | Marketplace listings |
+| `models.catalog_public` | int | Listings that are public |
+| `models.activated_total` | int | Model projects forked from a marketplace model by an organization other than its author |
 
 ---
 
@@ -91,8 +93,9 @@ List all organizations in the system with pagination.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `page` | int | 1 | Page number |
-| `page_size` | int | 20 | Items per page |
+| `page_size` | int | 20 | Items per page (max 100) |
 | `search` | string | -- | Search by organization name |
+| `is_active` | boolean | -- | Only enabled, or only disabled, organizations |
 
 <CodeTabs>
 ```python
@@ -104,7 +107,7 @@ response = requests.get(
 
 data = response.json()
 for org in data["items"]:
-    print(f"{org['name']} (plan={org['plan']})")
+    print(f"{org['name']} (users={org['user_count']}, active={org['is_active']})")
 ```
 
 ```bash
@@ -120,17 +123,19 @@ const response = await fetch(
 
 const { items } = await response.json();
 items.forEach((org) => {
-  console.log(`${org.name} (plan=${org.plan})`);
+  console.log(`${org.name} (users=${org.user_count}, active=${org.is_active})`);
 });
 ```
 </CodeTabs>
+
+The response is a page: `items`, `total`, `page`, `page_size` and `pages`. Each item has `id`, `name`, `is_active`, `is_verified`, `ai_builder_enabled`, `max_private_plugins`, `created_at`, `user_count`, `api_key_count` and `model_count`.
 
 ---
 
 ## Organization overview
 
 ```
-GET /api/v2/admin/organizations/{organization_id}/overview
+GET /api/v2/admin/organizations/{org_id}/overview
 ```
 
 Returns a single, **read-only** aggregate of everything about one organization — its configuration and limits, execution statistics, and its members, API keys, models and most-recent executions. Designed for "viewing" an organization without editing it. No state is modified.
@@ -146,7 +151,7 @@ response = requests.get(
 
 data = response.json()
 org = data["organization"]
-print(f"{org['name']} (plan={org['plan']}, BYOK={org['byok_configured']})")
+print(f"{org['name']} (active={org['is_active']}, BYOK={org['byok_configured']})")
 print(f"Users: {data['counts']['users']}, executions: {data['counts']['executions']}")
 for user in data["users"]:
     print(f"  - {user['name']} ({user['email']}) role_admin={user['is_admin']}")
@@ -172,11 +177,11 @@ console.log(`${data.organization.name} — users: ${data.counts.users}`);
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `organization` | object | Org config & limits: `plan`, `rate_limit_per_minute`, `rate_limit_per_day`, `ai_builder_enabled`, `byok_configured` (bool — whether the org has its own LLM key; the key is never returned), `max_private_plugins`, `is_active`, `is_verified`, `is_public_profile`, `slug`, `website_url`, `created_at`, `owner_user_id` |
+| `organization` | object | Org configuration: `id`, `name`, `ai_builder_enabled`, `byok_configured` (bool — whether the org has its own LLM key; the key is never returned), `max_private_plugins`, `is_active`, `is_verified`, `is_public_profile`, `slug`, `website_url`, `created_at`, `owner_user_id` |
 | `owner` | object \| null | The owning user (`id`, `name`, `email`) |
 | `counts` | object | `users`, `active_users`, `api_keys`, `active_api_keys`, `models`, `executions` |
 | `execution_stats` | object | `total`, `completed`, `failed`, `running` |
-| `users` | array | The org's users (`id`, `name`, `email`, `is_admin`, `can_build_plugins`, `is_active`, `created_at`) |
+| `users` | array | The org's users (`id`, `name`, `email`, `is_admin`, `can_build_plugins`, `is_active`, `has_password`, `created_at`) |
 | `api_keys` | array | The org's API keys — `key_prefix` only; the secret is never returned |
 | `models` | array | The org's models (`display_name`, `source`: `marketplace`/`custom`, `total_executions`, `last_executed_at`) |
 | `recent_executions` | array | Up to 20 most-recent solve executions |
@@ -198,8 +203,10 @@ List all users in the system with pagination.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `page` | int | 1 | Page number |
-| `page_size` | int | 20 | Items per page |
+| `page_size` | int | 20 | Items per page (max 100) |
 | `search` | string | -- | Search by name or email |
+| `organization_id` | string | -- | Narrow to one organization |
+| `is_active` | boolean | -- | Only enabled, or only disabled, users |
 
 <CodeTabs>
 ```python
@@ -250,9 +257,10 @@ Every model execution on the platform, newest first, with the organization each 
 |-----------|------|---------|-------------|
 | `page` | int | 1 | Page number |
 | `page_size` | int | 20 | Items per page (max 100) |
-| `status` | string | -- | `completed`, `failed`, `running`, `pending` |
+| `status` | string | -- | `completed`, `failed`, `running`, `pending`, `timeout`, `cancelled` |
 | `origin` | string | -- | How the run was created |
 | `organization_id` | string | -- | Narrow to one organization |
+| `solver` | string | -- | Only the runs of this solver, e.g. `highs` |
 
 The response carries a `stats` block alongside the page: `total` and `avg_execution_time_ms` are computed in the database over **everything the filters select**, not over the rows served, so they do not change when you turn the page.
 
@@ -293,7 +301,11 @@ items.forEach((run) => {
 
 ---
 
+## Other admin endpoints
 
+This page covers the read endpoints. The same prefix also has endpoints to create, update and delete organizations and users, to send an account invitation again (`POST /api/v2/admin/users/{user_id}/invitation`), to manage API keys and marketplace models, and to read and change the platform settings (`/api/v2/admin/settings/*`). The admin panel of the web app uses all of them.
+
+---
 
 ## Errors
 

@@ -30,7 +30,7 @@ response = requests.get("https://jaot.io/api/v2/health")
 health = response.json()
 
 print(f"Status: {health['status']}")
-print(f"Solver: {health['solver']}")
+print(f"Solvers: {health['solver']}")
 print(f"CPU: {health['system']['cpu_percent']}%")
 print(f"Memory: {health['system']['memory_percent']}%")
 ```
@@ -53,8 +53,8 @@ console.log(`Uptime: ${Math.round(health.uptime_seconds / 3600)}h`);
 ```json
 {
   "status": "ok",
-  "version": "2.0.0",
-  "solver": "SCIP (universal)",
+  "version": "3.11.2",
+  "solver": "cbc, glpk, highs, jaos, scip",
   "system": {
     "cpu_percent": 12.5,
     "memory_percent": 45.2,
@@ -62,7 +62,8 @@ console.log(`Uptime: ${Math.round(health.uptime_seconds / 3600)}h`);
     "disk_usage_percent": 38.7
   },
   "uptime_seconds": 86400.0,
-  "python_version": "3.12.4"
+  "python_version": "3.12.4",
+  "maintenance": false
 }
 ```
 
@@ -71,14 +72,15 @@ console.log(`Uptime: ${Math.round(health.uptime_seconds / 3600)}h`);
 | Field | Type | Description |
 |-------|------|-------------|
 | `status` | string | Service status: `ok` |
-| `version` | string | API version |
-| `solver` | string | Solver engine identifier |
+| `version` | string | Version of the JAOT application |
+| `solver` | string | Names of the solvers this server has, separated by commas. `GET /api/v2/solvers/available` says what each one can do |
 | `system.cpu_percent` | float | Current CPU utilization |
 | `system.memory_percent` | float | Current memory utilization |
 | `system.memory_available_mb` | float | Available memory in megabytes |
 | `system.disk_usage_percent` | float | Disk usage percentage |
 | `uptime_seconds` | float | Seconds since application start |
 | `python_version` | string | Python runtime version |
+| `maintenance` | boolean | Whether maintenance mode is on |
 
 ---
 
@@ -88,7 +90,7 @@ console.log(`Uptime: ${Math.round(health.uptime_seconds / 3600)}h`);
 GET /api/v2/health/status
 ```
 
-Returns detailed component-level health status for SLA monitoring. Checks database connectivity, solver availability, memory, and disk.
+Returns detailed component-level health status for SLA monitoring. Checks database connectivity, solver availability, the Hexaly worker, memory, and disk.
 
 **Authentication:** None (public)
 
@@ -127,8 +129,8 @@ if (status.status !== "healthy") {
 
 ```json
 {
-  "status": "healthy",
-  "version": "2.0.0",
+  "status": "degraded",
+  "version": "3.11.2",
   "uptime_seconds": 86400.0,
   "components": [
     {
@@ -142,6 +144,12 @@ if (status.status !== "healthy") {
       "status": "healthy",
       "latency_ms": 45.6,
       "message": null
+    },
+    {
+      "name": "solver_worker_hexaly",
+      "status": "degraded",
+      "latency_ms": null,
+      "message": "Hexaly SDK not installed in this process"
     },
     {
       "name": "memory",
@@ -158,7 +166,7 @@ if (status.status !== "healthy") {
   ],
   "sla_target": "99.9%",
   "checks_passed": 4,
-  "checks_total": 4
+  "checks_total": 5
 }
 ```
 
@@ -167,8 +175,10 @@ if (status.status !== "healthy") {
 | Status | Meaning |
 |--------|---------|
 | `healthy` | All components operational |
-| `degraded` | One or more components under stress (memory above 85%, disk above 85%) |
-| `down` | Critical component failed (database unreachable, solver unavailable, memory above 95%) |
+| `degraded` | One or more components are degraded (memory above 85%, disk above 85%, no Hexaly worker) |
+| `down` | Critical component failed (database unreachable, solver unavailable, memory or disk above 95%) |
+
+Hexaly is optional and is not part of a standard installation. A server without a Hexaly worker reports `solver_worker_hexaly` as `degraded`, so its overall status is `degraded` while everything else works. To monitor such a server, read the components you depend on, not the overall status.
 
 ### Component checks
 
@@ -176,6 +186,7 @@ if (status.status !== "healthy") {
 |-----------|---------|----------|------|
 | `database` | Query succeeds | -- | Connection failed |
 | `solver` | Test solve succeeds | -- | Solver unavailable |
+| `solver_worker_hexaly` | A Hexaly worker answers | No Hexaly worker | -- |
 | `memory` | Usage below 85% | Usage 85--95% | Usage above 95% |
 | `disk` | Usage below 85% | Usage 85--95% | Usage above 95% |
 
@@ -187,16 +198,18 @@ if (status.status !== "healthy") {
 GET /api/v2/health/metrics
 ```
 
-Returns application performance metrics including request counts and problem statistics.
+Returns the uptime and start time of this API process, with request counters.
 
 **Authentication:** None (public)
+
+> **Info:** The counters are kept in the memory of one API process, and in the current version nothing records into them: `total_requests`, `total_successful` and `total_failed` stay at 0 and `problem_stats` stays empty. Only `uptime_seconds` and `start_time` carry information.
 
 <CodeTabs>
 ```python
 response = requests.get("https://jaot.io/api/v2/health/metrics")
 metrics = response.json()
-print(f"Total requests: {metrics['total_requests']}")
-print(f"Problems solved: {metrics['problem_stats']['total_solved']}")
+print(f"Up since: {metrics['start_time']}")
+print(f"Uptime: {metrics['uptime_seconds']}s")
 ```
 
 ```bash
@@ -207,7 +220,6 @@ curl https://jaot.io/api/v2/health/metrics
 const response = await fetch("https://jaot.io/api/v2/health/metrics");
 const metrics = await response.json();
 console.log(`Uptime: ${Math.round(metrics.uptime_seconds / 3600)}h`);
-console.log(`Total solved: ${metrics.problem_stats.total_solved}`);
 ```
 </CodeTabs>
 
@@ -216,14 +228,11 @@ console.log(`Total solved: ${metrics.problem_stats.total_solved}`);
 ```json
 {
   "uptime_seconds": 86400.0,
-  "start_time": "2026-02-18T00:00:00Z",
-  "total_requests": 12450,
-  "total_successful": 12380,
-  "total_failed": 70,
-  "problem_stats": {
-    "total_solved": 3200,
-    "avg_solve_time_ms": 234
-  }
+  "start_time": "2026-02-18T00:00:00.482913+00:00",
+  "total_requests": 0,
+  "total_successful": 0,
+  "total_failed": 0,
+  "problem_stats": {}
 }
 ```
 
@@ -235,7 +244,7 @@ console.log(`Total solved: ${metrics.problem_stats.total_solved}`);
 GET /api/v2/health/metrics/recent
 ```
 
-Returns recent request history for debugging.
+Returns the recent requests the same counters hold. For the reason given above, the list is empty in the current version: the response is `{"recent_requests": [], "count": 0}`.
 
 **Authentication:** None (public)
 

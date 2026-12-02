@@ -5,7 +5,7 @@ order: 16
 category: "warehouse"
 difficulty: "intermediate"
 domain: "Logistics"
-templateCount: 1
+templateCount: 3
 ---
 
 # Warehouse Layout & Operations
@@ -51,6 +51,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 products = 15
 zones = 5
 
@@ -76,25 +82,21 @@ for p in range(products):
         # Round trip distance x picks per day
         coefficients[f"assign_{p}_{z}"] = frequency[p] * zone_distance[z] * 2
 
-objective = {"sense": "minimize", "coefficients": coefficients}
+objective = {"sense": "minimize", "expression": linear(coefficients)}
 
 constraints = []
 # Each product assigned to exactly one zone
 for p in range(products):
     constraints.append({
         "name": f"assign_once_{p}",
-        "coefficients": {f"assign_{p}_{z}": 1 for z in range(zones)},
-        "sense": "==",
-        "rhs": 1,
+        "expression": linear({f"assign_{p}_{z}": 1 for z in range(zones)}) + " == 1",
     })
 
 # Zone capacity limits
 for z in range(zones):
     constraints.append({
         "name": f"capacity_{z}",
-        "coefficients": {f"assign_{p}_{z}": 1 for p in range(products)},
-        "sense": "<=",
-        "rhs": zone_capacity[z],
+        "expression": linear({f"assign_{p}_{z}": 1 for p in range(products)}) + f" <= {zone_capacity[z]}",
     })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -122,34 +124,17 @@ for z in range(zones):
     {"name": "assign_0_1", "type": "binary"},
     {"name": "assign_0_2", "type": "binary"},
     {"name": "assign_0_3", "type": "binary"},
-    {"name": "assign_0_4", "type": "binary"}
+    {"name": "assign_0_4", "type": "binary"},
+    {"name": "assign_1_0", "type": "binary"},
+    {"name": "assign_2_0", "type": "binary"}
   ],
   "objective": {
     "sense": "minimize",
-    "coefficients": {
-      "assign_0_0": 1000, "assign_0_1": 2500,
-      "assign_0_2": 4000, "assign_0_3": 5500,
-      "assign_0_4": 7000
-    }
+    "expression": "1000*assign_0_0 + 2500*assign_0_1 + 4000*assign_0_2 + 5500*assign_0_3 + 7000*assign_0_4"
   },
   "constraints": [
-    {
-      "name": "assign_once_0",
-      "coefficients": {
-        "assign_0_0": 1, "assign_0_1": 1, "assign_0_2": 1,
-        "assign_0_3": 1, "assign_0_4": 1
-      },
-      "sense": "==",
-      "rhs": 1
-    },
-    {
-      "name": "capacity_0",
-      "coefficients": {
-        "assign_0_0": 1, "assign_1_0": 1, "assign_2_0": 1
-      },
-      "sense": "<=",
-      "rhs": 3
-    }
+    {"name": "assign_once_0", "expression": "assign_0_0 + assign_0_1 + assign_0_2 + assign_0_3 + assign_0_4 == 1"},
+    {"name": "capacity_0", "expression": "assign_0_0 + assign_1_0 + assign_2_0 <= 3"}
   ]
 }
 ```
@@ -157,7 +142,10 @@ for z in range(zones):
 
 ## Templates
 
-Build warehouse optimization models with the **[Custom Optimization](/builder/templates/custom)** template. Define your product catalog, zone layout, and pick frequency data to generate an optimal slotting plan.
+- **[Warehouse Slotting](/builder/templates/warehouse_slotting)** -- assign SKUs to warehouse storage locations to minimize picking travel distance and maximize throughput
+- **[Pick Route](/builder/templates/pick_route_optimization)** -- optimize the sequence of picks in a warehouse order to minimize total travel distance
+- **[Inventory Replenishment](/builder/templates/inventory_replenishment)** -- plan when and how much to reorder for each SKU to minimize total holding and ordering costs
+- **[Custom Problem](/builder/templates/custom)** -- define your own variables, constraints, and objective when none of these fit
 
 ## Next Steps
 

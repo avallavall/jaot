@@ -5,7 +5,7 @@ order: 29
 category: "education"
 difficulty: "intermediate"
 domain: "Services"
-templateCount: 1
+templateCount: 2
 ---
 
 # Education Timetabling
@@ -46,6 +46,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 courses = [f"course_{i}" for i in range(1, 13)]
 rooms = {"room_A": 120, "room_B": 80, "room_C": 60, "room_D": 40, "room_E": 30}
 slots = ["8am", "10am", "1pm", "3pm"]
@@ -69,10 +75,10 @@ variables = [
 # Objective: minimize unused capacity (pack courses into right-sized rooms)
 objective = {
     "sense": "minimize",
-    "coefficients": {
+    "expression": linear({
         f"{c}_{r}_{s}": max(0, rooms[r] - enrollment[c])
         for c in courses for r in rooms for s in slots
-    },
+    }),
 }
 
 constraints = []
@@ -81,11 +87,9 @@ constraints = []
 for c in courses:
     constraints.append({
         "name": f"assign_{c}",
-        "coefficients": {
+        "expression": linear({
             f"{c}_{r}_{s}": 1 for r in rooms for s in slots
-        },
-        "sense": "==",
-        "rhs": 1,
+        }) + " == 1",
     })
 
 # Room capacity: only assign if room fits enrollment
@@ -95,9 +99,7 @@ for c in courses:
             for s in slots:
                 constraints.append({
                     "name": f"capacity_{c}_{r}_{s}",
-                    "coefficients": {f"{c}_{r}_{s}": 1},
-                    "sense": "==",
-                    "rhs": 0,
+                    "expression": linear({f"{c}_{r}_{s}": 1}) + " == 0",
                 })
 
 # No two courses in the same room at the same time
@@ -105,9 +107,7 @@ for r in rooms:
     for s in slots:
         constraints.append({
             "name": f"room_{r}_{s}",
-            "coefficients": {f"{c}_{r}_{s}": 1 for c in courses},
-            "sense": "<=",
-            "rhs": 1,
+            "expression": linear({f"{c}_{r}_{s}": 1 for c in courses}) + " <= 1",
         })
 
 # Conflicting courses cannot share a time slot
@@ -115,12 +115,10 @@ for (c1, c2) in conflicts:
     for s in slots:
         constraints.append({
             "name": f"conflict_{c1}_{c2}_{s}",
-            "coefficients": {
+            "expression": linear({
                 **{f"{c1}_{r}_{s}": 1 for r in rooms},
                 **{f"{c2}_{r}_{s}": 1 for r in rooms},
-            },
-            "sense": "<=",
-            "rhs": 1,
+            }) + " <= 1",
         })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -151,23 +149,10 @@ curl -X POST https://jaot.io/api/v2/solve \
     ],
     "objective": {
       "sense": "minimize",
-      "coefficients": {
-        "course_1_room_A_8am": 92,
-        "course_1_room_A_10am": 92,
-        "course_1_room_B_8am": 52
-      }
+      "expression": "92*course_1_room_A_8am + 92*course_1_room_A_10am + 52*course_1_room_B_8am"
     },
     "constraints": [
-      {
-        "name": "assign_course_1",
-        "coefficients": {
-          "course_1_room_A_8am": 1,
-          "course_1_room_A_10am": 1,
-          "course_1_room_B_8am": 1
-        },
-        "sense": "==",
-        "rhs": 1
-      }
+      {"name": "assign_course_1", "expression": "course_1_room_A_8am + course_1_room_A_10am + course_1_room_B_8am == 1"}
     ]
   }'
 ```
@@ -177,8 +162,9 @@ The solver places each course in the smallest room that fits its enrollment and 
 
 ## Recommended Templates
 
-- **[Assignment Optimizer](/builder/templates/student_assignment)** -- general-purpose assignment model adaptable to course-room-slot allocation
-- **[Custom Optimization](/builder/templates/custom)** -- build a fully custom timetabling model for complex university rules
+- **[Course Scheduling](/builder/templates/course_scheduling)** -- assign courses to rooms and time slots to avoid conflicts and maximize room utilization
+- **[Student Assignment](/builder/templates/student_assignment)** -- assign students to course sections to maximize preference satisfaction while respecting section capacities
+- **[Custom Problem](/builder/templates/custom)** -- build a fully custom timetabling model for complex university rules
 
 ## Next Steps
 

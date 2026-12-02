@@ -317,8 +317,13 @@ export const guides: GuideMetadata[] = [
     category: "hr",
     difficulty: "intermediate",
     domain: "Services",
-    templateCount: 3,
-    templateIds: ["employee_scheduling", "workforce_assignment", "training_program_selection"],
+    templateCount: 4,
+    templateIds: [
+      "employee_scheduling",
+      "assignment",
+      "workforce_assignment",
+      "training_program_selection",
+    ],
   },
   {
     title: "Sports League Scheduling",

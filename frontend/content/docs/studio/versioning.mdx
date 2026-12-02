@@ -13,7 +13,7 @@ Every model in the workspace carries its own history. The [Model Workspace](/doc
 
 ## Committing
 
-Press **Commit** (or `Cmd/Ctrl+S`) to record a version. A commit requires a *"What changed?"* summary — the workspace suggests one derived from the actual diff since the last version — and accepts an optional *"Why?"* body for the rationale.
+Press **Commit…** in the workspace header (or `Cmd/Ctrl+S`) to record a version. When the draft is identical to the last version there is nothing to commit, and the workspace says so. A commit requires a *"What changed?"* summary — the workspace suggests one derived from the actual diff since the last version — and accepts an optional *"Why?"* body for the rationale.
 
 Each version freezes:
 
@@ -27,8 +27,8 @@ Each version freezes:
 
 The version history drawer lists every committed version, newest first. From there you can:
 
-- **Inspect** any version's frozen snapshot
-- **Diff** two versions — a structural comparison: variables and constraints added/removed/changed, and whether the objective changed
+- **Read** each version's number, message, problem class and date (the full frozen snapshot is available over the API)
+- **Compare** two versions — pick two rows for a structural diff: variables and constraints added/removed/changed, and whether the objective changed
 - **Restore** a version — checks it out into the draft. History is never rewritten; if your draft has uncommitted changes, the workspace asks before discarding them
 - **Explain these changes** — when comparing two versions, ask the AI for a plain-language account of the diff. The diff itself is computed structurally; the AI only narrates it, so the explanation never invents changes
 
@@ -38,7 +38,7 @@ The version history drawer lists every committed version, newest first. From the
 
 ## Versions and solving
 
-You can solve the draft (the default) or any committed version — each execution records the exact version it ran, so results are always traceable to the model state that produced them.
+The workspace solves the draft. Over the API you can also solve any committed version. Each execution records the version it ran, so results are always traceable to the model state that produced them.
 
 ## Via API
 

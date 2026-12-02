@@ -5,7 +5,7 @@ order: 26
 category: "retail"
 difficulty: "beginner"
 domain: "Services"
-templateCount: 2
+templateCount: 3
 ---
 
 # Retail Assortment & Pricing
@@ -44,6 +44,12 @@ import httpx
 API_URL = "https://jaot.io/api/v2"
 headers = {"Authorization": "Bearer ok_live_your_key_here"}
 
+
+def linear(coefficients):
+    """Write {"x": 3, "y": 2} as the expression text "3*x + 2*y"."""
+    return " + ".join(f"{c}*{v}" for v, c in coefficients.items())
+
+
 # Products: (name, revenue_per_slot, min_facings, eligible_sections)
 products = [
     ("chips", 12, 2, ["snacks"]),
@@ -60,7 +66,7 @@ sections = {"snacks": 20, "drinks": 15, "household": 10}
 
 # One variable per product: how many slots to allocate
 variables = [
-    {"name": p[0], "type": "integer", "lb": p[2], "ub": sum(
+    {"name": p[0], "type": "integer", "lower_bound": p[2], "upper_bound": sum(
         sections[s] for s in p[3]
     )}
     for p in products
@@ -69,7 +75,7 @@ variables = [
 # Maximize total daily revenue
 objective = {
     "sense": "maximize",
-    "coefficients": {p[0]: p[1] for p in products},
+    "expression": linear({p[0]: p[1] for p in products}),
 }
 
 # Section capacity constraints
@@ -78,9 +84,7 @@ for section, capacity in sections.items():
     eligible = [p[0] for p in products if section in p[3]]
     constraints.append({
         "name": f"{section}_capacity",
-        "coefficients": {name: 1 for name in eligible},
-        "sense": "<=",
-        "rhs": capacity,
+        "expression": linear({name: 1 for name in eligible}) + f" <= {capacity}",
     })
 
 response = httpx.post(f"{API_URL}/solve", headers=headers, json={
@@ -102,41 +106,23 @@ curl -X POST https://jaot.io/api/v2/solve \
   -H "Content-Type: application/json" \
   -d '{
     "variables": [
-      {"name": "chips", "type": "integer", "lb": 2, "ub": 20},
-      {"name": "cookies", "type": "integer", "lb": 1, "ub": 20},
-      {"name": "candy", "type": "integer", "lb": 1, "ub": 20},
-      {"name": "soda", "type": "integer", "lb": 3, "ub": 15},
-      {"name": "juice", "type": "integer", "lb": 2, "ub": 15},
-      {"name": "water", "type": "integer", "lb": 2, "ub": 15},
-      {"name": "detergent", "type": "integer", "lb": 1, "ub": 10},
-      {"name": "paper_towels", "type": "integer", "lb": 1, "ub": 10}
+      {"name": "chips", "type": "integer", "lower_bound": 2, "upper_bound": 20},
+      {"name": "cookies", "type": "integer", "lower_bound": 1, "upper_bound": 20},
+      {"name": "candy", "type": "integer", "lower_bound": 1, "upper_bound": 20},
+      {"name": "soda", "type": "integer", "lower_bound": 3, "upper_bound": 15},
+      {"name": "juice", "type": "integer", "lower_bound": 2, "upper_bound": 15},
+      {"name": "water", "type": "integer", "lower_bound": 2, "upper_bound": 15},
+      {"name": "detergent", "type": "integer", "lower_bound": 1, "upper_bound": 10},
+      {"name": "paper_towels", "type": "integer", "lower_bound": 1, "upper_bound": 10}
     ],
     "objective": {
       "sense": "maximize",
-      "coefficients": {
-        "chips": 12, "cookies": 9, "candy": 7, "soda": 15,
-        "juice": 10, "water": 6, "detergent": 8, "paper_towels": 5
-      }
+      "expression": "12*chips + 9*cookies + 7*candy + 15*soda + 10*juice + 6*water + 8*detergent + 5*paper_towels"
     },
     "constraints": [
-      {
-        "name": "snacks_capacity",
-        "coefficients": {"chips": 1, "cookies": 1, "candy": 1},
-        "sense": "<=",
-        "rhs": 20
-      },
-      {
-        "name": "drinks_capacity",
-        "coefficients": {"soda": 1, "juice": 1, "water": 1},
-        "sense": "<=",
-        "rhs": 15
-      },
-      {
-        "name": "household_capacity",
-        "coefficients": {"detergent": 1, "paper_towels": 1},
-        "sense": "<=",
-        "rhs": 10
-      }
+      {"name": "snacks_capacity", "expression": "chips + cookies + candy <= 20"},
+      {"name": "drinks_capacity", "expression": "soda + juice + water <= 15"},
+      {"name": "household_capacity", "expression": "detergent + paper_towels <= 10"}
     ]
   }'
 ```
@@ -146,8 +132,10 @@ The solver allocates more slots to high-revenue products (chips, soda) while res
 
 ## Recommended Templates
 
-- **[Budget Allocation Optimizer](/builder/templates/budget_allocation)** -- works well for distributing a fixed budget across product categories or marketing channels
-- **[Custom Optimization](/builder/templates/custom)** -- build a fully custom model when your shelf constraints have unique rules
+- **[Store Layout](/builder/templates/store_layout)** -- assign product departments to store zones to maximize customer flow and impulse purchases
+- **[Markdown Pricing](/builder/templates/markdown_pricing)** -- set optimal clearance prices for end-of-season inventory to maximize total revenue while clearing stock
+- **[Assortment Planning](/builder/templates/assortment_planning)** -- select which products to stock in a store with limited shelf space to maximize expected profit
+- **[Custom Problem](/builder/templates/custom)** -- build a fully custom model when your shelf constraints have unique rules
 
 ## Next Steps
 

@@ -10,20 +10,20 @@ Triggers let you fire optimization solves via HTTP requests, authenticated with 
 
 ## Overview
 
-A trigger wraps a builder document + version pair behind an HTTP endpoint. When fired, it queues an async solve using the pinned version's model definition, optionally with override data for variable inputs.
+A trigger puts one pinned version of a model behind an HTTP endpoint. The model is either a studio model project with a committed version (`model_project_id` + `model_project_version_id`) or a visual-builder document with a version (`document_id` + `version_id`). When fired, it queues an async solve using the pinned version's model definition, optionally with override data for variable inputs.
 
 **Key concepts:**
 - **Per-trigger secret authentication** -- each trigger has its own secret, independent of your API key
 - **Version pinning** -- triggers always solve against a specific model version for reproducibility
 - **Override schema** -- define which input fields can be overridden at fire time
-- **Webhook delivery** -- results are POSTed to your webhook URL when the solve completes
+- **Webhook delivery** -- an event is POSTed to your webhook URL when the run settles (see [Webhooks](/docs/api/webhooks))
 
 ---
 
 ## Create a trigger
 
 ```
-POST /api/v2/triggers
+POST /api/v2/triggers/
 ```
 
 Creates an HTTP event trigger pinned to a specific model version. The plaintext `trigger_secret` is returned **only once** in this response -- store it securely.
@@ -36,28 +36,48 @@ Creates an HTTP event trigger pinned to a specific model version. The plaintext 
 |-------|------|----------|-------------|
 | `name` | string | Yes | Human-readable trigger name |
 | `description` | string | No | Optional description |
-| `document_id` | string | Yes | Builder document to solve |
-| `version_id` | string | Yes | Pinned model version |
-| `override_schema` | array | No | Fields that can be overridden at fire time |
+| `model_project_id` | string | One pair | Studio model project to solve |
+| `model_project_version_id` | string | One pair | Pinned committed version of that project (`mpv_...`) |
+| `document_id` | string | One pair | Builder document to solve |
+| `version_id` | string | One pair | Pinned version of that document (`ver_...`) |
+| `override_schema` | array | No | Fields that can be overridden at fire time. Leave it out to accept any key |
 | `solver_name` | string | No | Solver every run uses (`auto`, `scip`, `highs`, `cbc`, `glpk`, `jaos`). Leave it out to use the solver the pinned version names. An unknown name is refused with 422 |
-| `webhook_url` | string | No | URL to receive solve results |
+| `webhook_url` | string | Yes | Public URL that receives the run events. An address that resolves to a private, loopback or link-local address is refused with 422 (`trigger.webhook_url_unreachable`) |
 | `webhook_secret` | string | No | Secret for webhook signature verification |
 | `workspace_id` | string | No | Workspace scope |
+
+Send exactly one of the two pairs: `model_project_id` + `model_project_version_id`, or `document_id` + `version_id`. Both pairs, or neither, answers 422.
+
+Each entry of `override_schema` has:
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | Yes | The key callers send in `override_data` |
+| `type` | string | Yes | `string`, `number`, `integer`, `boolean`, `array` or `object` |
+| `model_field_path` | string | Yes | Dot-separated path in the model JSON where the value is written, e.g. `options.time_limit_seconds` |
+| `required` | boolean | No | Whether callers must send it (default `false`) |
+| `default` | any | No | Value used when the caller leaves the field out |
+| `description` | string | No | Human-readable description |
 
 <CodeTabs>
 ```python
 import requests
 
 response = requests.post(
-    "https://jaot.io/api/v2/triggers",
+    "https://jaot.io/api/v2/triggers/",
     headers={"Authorization": "Bearer ok_live_..."},
     json={
         "name": "Daily warehouse restock",
         "description": "Runs every morning to optimize warehouse restocking",
-        "document_id": "doc_abc123",
+        "document_id": "bld_abc123",
         "version_id": "ver_def456",
         "override_schema": [
-            {"name": "demand_forecast", "type": "array", "required": True}
+            {
+                "name": "time_limit",
+                "type": "number",
+                "model_field_path": "options.time_limit_seconds",
+                "default": 60,
+            }
         ],
         "webhook_url": "https://your-app.com/webhooks/jaot",
         "webhook_secret": "whsec_your_signing_secret"
@@ -71,19 +91,19 @@ print(f"Secret: {trigger['trigger_secret']}")
 ```
 
 ```bash
-curl -X POST https://jaot.io/api/v2/triggers \
+curl -X POST https://jaot.io/api/v2/triggers/ \
   -H "Authorization: Bearer ok_live_..." \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Daily warehouse restock",
-    "document_id": "doc_abc123",
+    "document_id": "bld_abc123",
     "version_id": "ver_def456",
     "webhook_url": "https://your-app.com/webhooks/jaot"
   }'
 ```
 
 ```javascript
-const response = await fetch("https://jaot.io/api/v2/triggers", {
+const response = await fetch("https://jaot.io/api/v2/triggers/", {
   method: "POST",
   headers: {
     "Authorization": "Bearer ok_live_...",
@@ -91,7 +111,7 @@ const response = await fetch("https://jaot.io/api/v2/triggers", {
   },
   body: JSON.stringify({
     name: "Daily warehouse restock",
-    document_id: "doc_abc123",
+    document_id: "bld_abc123",
     version_id: "ver_def456",
     webhook_url: "https://your-app.com/webhooks/jaot",
   }),
@@ -111,28 +131,47 @@ console.log("Save this secret:", trigger.trigger_secret);
   "created_by": "usr_3a9f21c4",
   "name": "Daily warehouse restock",
   "description": "Runs every morning to optimize warehouse restocking",
-  "document_id": "doc_abc123",
+  "source": "document",
+  "document_id": "bld_abc123",
   "version_id": "ver_def456",
+  "model_project_id": null,
+  "model_project_version_id": null,
+  "model_name": "Warehouse restock",
+  "has_active_schedule": false,
   "trigger_secret": "a3f8b2c1d4e5f67890abcdef12345678...",
-  "trigger_secret_prefix": "a3f8b2c1",
+  "trigger_secret_prefix": "5d41402a...",
   "override_schema": [
-    {"name": "demand_forecast", "type": "array", "required": true}
+    {
+      "name": "time_limit",
+      "type": "number",
+      "model_field_path": "options.time_limit_seconds",
+      "default": 60,
+      "required": false,
+      "description": null
+    }
   ],
+  "solver_name": null,
   "webhook_url": "https://your-app.com/webhooks/jaot",
+  "webhook_secret_prefix": "whsec_yo...",
+  "workspace_id": null,
   "is_enabled": true,
   "total_runs": 0,
-  "created_at": "2026-02-19T08:00:00Z"
+  "last_fired_at": null,
+  "created_at": "2026-02-19T08:00:00Z",
+  "updated_at": "2026-02-19T08:00:00Z"
 }
 ```
 
-> **Tip:** Pin a specific model version to ensure trigger results are reproducible. If the pinned version is unnamed, it is automatically promoted to a named version to protect it from the retention pruning policy. See the [Versions](/docs/api/versions) page for version management details.
+`trigger_secret` is 64 hexadecimal characters. `source` is `project` or `document`, after the pair the trigger was created with. `trigger_secret_prefix` and `webhook_secret_prefix` are masked hints, never the secrets.
+
+> **Tip:** Pin a specific model version to ensure trigger results are reproducible. If the pinned version of a builder document is unnamed, it is automatically promoted to a named version to protect it from the retention pruning policy. See the [Versions](/docs/api/versions) page for version management details.
 
 ---
 
 ## List triggers
 
 ```
-GET /api/v2/triggers
+GET /api/v2/triggers/
 ```
 
 Returns all triggers for your organization, newest first.
@@ -144,13 +183,14 @@ Returns all triggers for your organization, newest first.
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `document_id` | string | Filter by builder document |
+| `workspace_id` | string | Only the triggers of this workspace |
 
 <CodeTabs>
 ```python
 response = requests.get(
-    "https://jaot.io/api/v2/triggers",
+    "https://jaot.io/api/v2/triggers/",
     headers={"Authorization": "Bearer ok_live_..."},
-    params={"document_id": "doc_abc123"}
+    params={"document_id": "bld_abc123"}
 )
 
 triggers = response.json()
@@ -159,13 +199,13 @@ for t in triggers:
 ```
 
 ```bash
-curl https://jaot.io/api/v2/triggers?document_id=doc_abc123 \
+curl "https://jaot.io/api/v2/triggers/?document_id=bld_abc123" \
   -H "Authorization: Bearer ok_live_..."
 ```
 
 ```javascript
 const response = await fetch(
-  "https://jaot.io/api/v2/triggers?document_id=doc_abc123",
+  "https://jaot.io/api/v2/triggers/?document_id=bld_abc123",
   { headers: { "Authorization": "Bearer ok_live_..." } }
 );
 
@@ -183,9 +223,13 @@ triggers.forEach((t) => {
   {
     "id": "trg_a1b2c3d4",
     "name": "Daily warehouse restock",
-    "document_id": "doc_abc123",
+    "source": "document",
+    "document_id": "bld_abc123",
     "version_id": "ver_def456",
-    "trigger_secret_prefix": "a3f8b2c1",
+    "trigger_secret_prefix": "5d41402a...",
+    "solver_name": null,
+    "webhook_url": "https://your-app.com/webhooks/jaot",
+    "has_active_schedule": false,
     "is_enabled": true,
     "total_runs": 47,
     "last_fired_at": "2026-02-19T06:00:00Z",
@@ -193,6 +237,8 @@ triggers.forEach((t) => {
   }
 ]
 ```
+
+Each item has the same fields as the create response, without `trigger_secret`. The example is shortened.
 
 ---
 
@@ -238,7 +284,7 @@ const trigger = await response.json();
 PATCH /api/v2/triggers/{trigger_id}
 ```
 
-Partially update a trigger. The `version_id` is immutable after creation -- create a new trigger if you need to pin a different version.
+Partially update a trigger. The pinned model and version are immutable after creation -- create a new trigger if you need to pin a different version.
 
 **Authentication:** API key (organization scope)
 
@@ -250,7 +296,7 @@ Partially update a trigger. The `version_id` is immutable after creation -- crea
 | `description` | string | Updated description |
 | `override_schema` | array | Updated override fields |
 | `solver_name` | string or null | Solver every run uses. `null` goes back to the solver the pinned version names |
-| `webhook_url` | string | Updated webhook URL |
+| `webhook_url` | string | Updated webhook URL. It cannot be removed: a trigger always has one |
 | `webhook_secret` | string | Updated webhook secret |
 
 <CodeTabs>
@@ -330,7 +376,7 @@ await fetch("https://jaot.io/api/v2/triggers/trg_a1b2c3d4", {
 POST /api/v2/triggers/{trigger_id}/toggle
 ```
 
-Enable or disable a trigger without deleting it. Disabled triggers return 409 Conflict when fired.
+Enable or disable a trigger without deleting it. Disabled triggers return 409 Conflict when fired. The response is the trigger.
 
 ### Request body
 
@@ -391,19 +437,19 @@ Fire a trigger to queue an async solve. Authentication uses the **per-trigger se
 
 A field you leave out of `override_data` takes its `default` from the schema, when it has one. A required field with a default does not have to be sent.
 
-The run solves the pinned version, then applies the trigger's `solver_name`, then the overrides. So a solver named by an override, sent or taken from its default, wins over the trigger's solver.
+The run solves the pinned version, then applies the trigger's `solver_name`, then the overrides. So a solver named by an override (a field whose `model_field_path` is `solver_name`), sent or taken from its default, wins over the trigger's solver.
 
 <CodeTabs>
 ```python
 import requests
 
-# Fire with override data (e.g., today's demand forecast)
+# Fire with override data (here, a shorter time limit for this run)
 response = requests.post(
     "https://jaot.io/api/v2/triggers/trg_a1b2c3d4/fire",
     headers={"Authorization": "Bearer a3f8b2c1d4e5f6..."},
     json={
         "override_data": {
-            "demand_forecast": [120, 85, 200, 150, 90]
+            "time_limit": 30
         }
     }
 )
@@ -416,7 +462,7 @@ print(f"Run ID: {result['run_id']}, Status: {result['status']}")
 curl -X POST https://jaot.io/api/v2/triggers/trg_a1b2c3d4/fire \
   -H "Authorization: Bearer a3f8b2c1d4e5f6..." \
   -H "Content-Type: application/json" \
-  -d '{"override_data": {"demand_forecast": [120, 85, 200, 150, 90]}}'
+  -d '{"override_data": {"time_limit": 30}}'
 ```
 
 ```javascript
@@ -429,7 +475,7 @@ const response = await fetch(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      override_data: { demand_forecast: [120, 85, 200, 150, 90] },
+      override_data: { time_limit: 30 },
     }),
   }
 );
@@ -442,8 +488,8 @@ const { run_id, status } = await response.json();
 
 ```json
 {
-  "run_id": "run_x1y2z3w4",
-  "status": "queued"
+  "run_id": "trun_x1y2z3w4",
+  "status": "pending"
 }
 ```
 
@@ -452,9 +498,11 @@ const { run_id, status } = await response.json();
 | Status | Description |
 |--------|-------------|
 | 401 | Missing or invalid trigger secret |
+| 403 | The organization or user that owns the trigger is deactivated |
 | 404 | Trigger not found |
 | 409 | Trigger is disabled |
 | 422 | Override validation failed, or the model names a solver this server does not have |
+| 429 | Too many calls: 30 a minute and 2,000 a day per client address, and 10 a minute and 500 a day per trigger |
 
 A 422 still records a run with status `validation_failed`, so the refused call shows in the run history. The body keeps `detail` as `{"error", "run_id"}` and adds a `code` beside it: `trigger.override_unknown_fields`, `trigger.override_missing_required` or `trigger.solver_unavailable`, with the values in `params`.
 
@@ -489,7 +537,7 @@ A refused input answers 422 with the same `code` as `/fire`, and records no run.
 GET /api/v2/triggers/{trigger_id}/runs
 ```
 
-Returns paginated run history for a trigger, newest first.
+Returns paginated run history for a trigger, newest first by default. Each run carries the solver and the objective of the execution it produced.
 
 **Authentication:** API key (organization scope)
 
@@ -497,8 +545,14 @@ Returns paginated run history for a trigger, newest first.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
+| `solver` | string | -- | Only the runs this solver solved: `scip`, `highs`, `cbc`, `glpk`, `jaos` or `hexaly` |
+| `q` | string | -- | Text to find in the run ID or in the ID of the execution it produced (at most 100 characters) |
+| `sort_by` | string | `created_at` | `created_at`, `execution_time_ms` (duration) or `objective_value` |
+| `order` | string | `desc` | `asc` or `desc` |
 | `page` | int | 1 | Page number |
 | `page_size` | int | 20 | Items per page (max 100) |
+
+Runs with no duration or no objective sort last in either direction.
 
 <CodeTabs>
 ```python
@@ -532,20 +586,41 @@ const { items, total } = await response.json();
 {
   "items": [
     {
-      "id": "run_x1y2z3w4",
+      "id": "trun_x1y2z3w4",
       "trigger_id": "trg_a1b2c3d4",
+      "organization_id": "org_b7e4d1a0",
       "status": "completed",
-      "override_data": {"demand_forecast": [120, 85, 200]},
-      "result_data": {"objective_value": 4250.0, "status": "optimal"},
+      "source": "manual",
+      "override_data": {"time_limit": 30},
+      "result_data": {"status": "optimal", "objective_value": 4250.0, "solution": {"units_a": 120.0, "units_b": 85.0}},
+      "error_message": null,
+      "execution_id": "exe_3f9a1c2b7d4e5f60",
+      "solver_name": "highs",
+      "objective_value": 4250.0,
+      "execution_time_ms": 1840,
+      "webhook_delivered": true,
+      "webhook_attempts": 1,
       "created_at": "2026-02-19T06:00:00Z",
       "completed_at": "2026-02-19T06:00:15Z"
     }
   ],
   "total": 47,
   "page": 1,
-  "page_size": 10
+  "page_size": 10,
+  "total_pages": 5,
+  "has_next": true,
+  "has_prev": false
 }
 ```
+
+| Field | Description |
+|-------|-------------|
+| `status` | `pending`, `running`, `completed`, `failed`, `validation_failed`, or `skipped_overlap` (a scheduled run skipped because the previous one was still running) |
+| `source` | What started the run: `manual` (a call to `/fire`), `app` (Run now), `rerun` or `cron` (a schedule) |
+| `result_data` | The solve result, with the same fields as the response of `POST /api/v2/solve` (shortened above) |
+| `execution_id` | The execution the run produced (see [Executions](/docs/api/executions)); null when the run never reached the solver |
+| `solver_name`, `objective_value` | The solver and the objective of that execution |
+| `webhook_delivered`, `webhook_attempts` | Whether the webhook was delivered, and how many attempts were made |
 
 ---
 
@@ -576,7 +651,7 @@ The input is checked first. If it would be refused again, for example the run wa
 <CodeTabs>
 ```python
 response = requests.post(
-    "https://jaot.io/api/v2/triggers/trg_a1b2c3d4/runs/run_x1y2z3w4/rerun",
+    "https://jaot.io/api/v2/triggers/trg_a1b2c3d4/runs/trun_x1y2z3w4/rerun",
     headers={"Authorization": "Bearer ok_live_..."},
 )
 result = response.json()
@@ -585,13 +660,13 @@ print(f"New run: {result['run_id']}")
 
 ```bash
 curl -X POST \
-  https://jaot.io/api/v2/triggers/trg_a1b2c3d4/runs/run_x1y2z3w4/rerun \
+  https://jaot.io/api/v2/triggers/trg_a1b2c3d4/runs/trun_x1y2z3w4/rerun \
   -H "Authorization: Bearer ok_live_..."
 ```
 
 ```javascript
 const response = await fetch(
-  "https://jaot.io/api/v2/triggers/trg_a1b2c3d4/runs/run_x1y2z3w4/rerun",
+  "https://jaot.io/api/v2/triggers/trg_a1b2c3d4/runs/trun_x1y2z3w4/rerun",
   {
     method: "POST",
     headers: { "Authorization": "Bearer ok_live_..." },
@@ -605,7 +680,7 @@ const { run_id, status } = await response.json();
 
 ```json
 {
-  "run_id": "run_new_abc123",
-  "status": "queued"
+  "run_id": "trun_9c8b7a6d5e4f3021",
+  "status": "pending"
 }
 ```

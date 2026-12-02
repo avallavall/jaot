@@ -6,17 +6,18 @@ order: 1
 
 # Building with AI
 
-The AI formulation assistant translates natural language problem descriptions into mathematical optimization models. Describe what you want to optimize, and the assistant generates variables, constraints, and an objective function ready to solve with the SCIP solver.
+The AI formulation assistant translates natural language problem descriptions into mathematical optimization models. Describe what you want to optimize, and the assistant generates variables, constraints, and an objective function, ready to solve with any of the installed solvers.
 
 ## Accessing the AI Assistant
 
-Navigate to the builder from the sidebar: **Builder > AI Assistant**. This creates a new builder document and opens the chat interface where you can start describing your optimization problem.
+The assistant lives inside the [Model Workspace](/docs/studio/model-workspace), as the **Assistant** lens of the Build tab. There are two ways in:
 
-You can also access the assistant from an existing builder document by clicking the **Chat** tab.
+- **A new model** -- choose **New Model** in the sidebar and pick **Describe with AI**. A model is created and the workspace opens on the Assistant lens.
+- **An existing model** -- open the model and go to **Build → Assistant**. The conversation is scoped to that model and is still there when you come back.
 
 ## Describing Your Problem
 
-Type a natural language description of the optimization problem you want to solve. The assistant works best when you include:
+Type a natural language description of the optimization problem you want to solve. An empty chat offers a few example prompts to start from. The assistant works best when you include:
 
 - **What you are deciding** -- the quantities or assignments you need to determine
 - **What you want to optimize** -- whether to minimize cost, maximize profit, etc.
@@ -37,34 +38,20 @@ The assistant analyzes this description and produces a structured mathematical f
 
 ## Understanding the Response
 
-The AI streams its response in real time using Server-Sent Events (SSE), so you see the formulation build incrementally rather than waiting for a complete answer.
+The AI streams its response in real time using Server-Sent Events (SSE), so you see progress (generating variables, generating constraints, assembling the formulation) rather than waiting for a complete answer. **Stop generating** cancels a reply in flight. The generation runs on the server side of the workspace, not in the lens: you can switch to another lens or tab while it works, and the result still lands in the model.
 
-Once complete, the formulation is presented in three views:
+When the reply is a formulation, it **becomes the model**: the variables, constraints and objective replace the workspace's current model and are autosaved. There is nothing to accept or apply. A reply that is only a question or an explanation leaves the model untouched.
 
-### Text View
+To review what the assistant built, use the other views of the same model:
 
-A plain-language summary of the model: what each variable represents, what each constraint enforces, and what the objective function optimizes. This view is useful for verifying the assistant understood your intent.
-
-### Visual View
-
-A structured card layout showing variables with their types and bounds, constraints with their expressions, and the objective function. This view makes it easy to scan the model structure at a glance.
-
-### Math View
-
-The formulation rendered in LaTeX notation, showing the model in standard mathematical form:
-
-```
-maximize    50x₁ + 40x₂
-subject to  2x₁ + 3x₂ ≤ 240
-            4x₁ + 2x₂ ≤ 200
-            x₁, x₂ ≥ 0, integer
-```
-
-This view is useful for verification against textbook formulations or academic references.
+- **Canvas** -- the model as a graph of variables, constraints and the objective ([Visual Canvas](/docs/studio/visual-canvas))
+- **JSON** -- the exact model document ([JSON Editor](/docs/studio/json-editor))
+- **Model at a glance** -- the rail beside the workspace: variables by type, constraints, density, problem class, health
+- **Analyze → Explain this model** -- a plain-language account of what the model optimizes, written from its real structure
 
 ## Attaching Files
 
-You can upload files to provide additional context for your problem. Supported formats:
+You can upload a file to provide additional context for your problem. Supported formats:
 
 | Format | Use Case |
 |--------|----------|
@@ -72,9 +59,9 @@ You can upload files to provide additional context for your problem. Supported f
 | **CSV** | Data tables, parameters, demand forecasts |
 | **TXT** | Plain text descriptions, notes |
 
-The maximum file size is **50 MB**. Uploaded files are parsed and their content is included as context for the AI, allowing it to extract parameters, understand data structures, and reference specific values from your documents.
+The maximum file size is **50 MB**. The file is parsed and its text is included as context for the AI, allowing it to extract parameters, understand data structures, and reference specific values from your documents. A conversation holds one attachment at a time: attaching another file replaces the previous one.
 
-To attach a file, click the attachment icon in the chat input area and select your file.
+To attach a file, click the attachment icon in the chat input area, or drag the file onto it.
 
 ## Iterating on the Formulation
 
@@ -85,17 +72,18 @@ The assistant maintains conversation context, so you can refine the formulation 
 - "Make the variables binary instead of integer"
 - "Add a new product: stools with 1 hour assembly, 2 hours finishing, EUR 25 profit"
 
-Each refinement produces an updated formulation while preserving the rest of the model.
+Each refinement returns an updated formulation that preserves the rest of the model, and that formulation replaces the model in the workspace. [Commit a version](/docs/studio/versioning) before a large change if you want a point to restore.
 
-## Applying to Canvas
+## Solving
 
-Once you are satisfied with the formulation, click **Apply to Canvas** to transfer the mathematical model to the visual builder. This populates:
+Go to the **Solve** tab, pick a solver (or leave **Auto**) and run. See [The Model Workspace](/docs/studio/model-workspace) for the solve panel and [Analyzing Results](/docs/studio/analyzing-results) for the result page.
 
-- All decision variables with their types and bounds
-- All constraints with their expressions
-- The objective function with its sense (minimize/maximize)
+## Models and Limits
 
-From the canvas, you can further edit the model visually, add or remove components, adjust bounds, and run solves directly.
+- **Models.** The assistant answers with Claude Sonnet 5.5. The **Advanced model** switch under the chat input answers with Claude Opus 5.5 instead: stronger reasoning, slower, and several times more expensive per call. It is off by default. The operator of a self-hosted instance can configure other models.
+- **Budget.** Calls on the platform's shared key count against a monthly AI budget in EUR, set by the operator. When it is reached the assistant pauses until the start of the next month. An organization that [brings its own Anthropic key](/docs/ai-builder/bring-your-own-api-key) is not affected.
+- **Rate limits and moderation.** Requests are rate-limited per minute and per day, and messages pass content moderation before they reach the model. See [Usage Limits](/docs/reference/usage-limits).
+- **Model size.** A very large model is refused with a notice that it is too large for the assistant to work on. It stays editable and solvable in the workspace.
 
 ## Tips for Better Results
 
