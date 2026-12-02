@@ -1,0 +1,353 @@
+---
+title: Templates, Import & Export
+description: Solve from a template, import model files, and export models and results
+order: 15
+---
+
+# Templates, Import & Export
+
+These endpoints are the ways into and out of a solve that do not start from a hand-written problem: a template that builds the problem from your input, a model file in a standard format, and the export of a model or of a finished run. They all live under `/api/v2/solve`.
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| GET | `/api/v2/solve/templates` | List the templates |
+| GET | `/api/v2/solve/templates/{template_id}` | Read one template, with its input schema and an example |
+| POST | `/api/v2/solve/templates/{template_id}/preview` | Build the problem from your input, without solving |
+| POST | `/api/v2/solve/templates/{template_id}/solve` | Build the problem and solve it |
+| POST | `/api/v2/solve/import/preview` | Parse a model file into a problem, without solving |
+| POST | `/api/v2/solve/import` | Parse a model file and solve it |
+| POST | `/api/v2/solve/export/model/{fmt}` | Download a problem as a file |
+| GET | `/api/v2/solve/export/{execution_id}/{fmt}` | Download the problem or the solution of a run |
+
+**Authentication:** The two `GET` template endpoints are public. Everything else requires an API key or a session cookie.
+
+For the same features in the web app, see the [Templates Gallery](/docs/ai-builder/templates-gallery) and [Importing & Exporting Files](/docs/studio/importing-files).
+
+---
+
+## GET /api/v2/solve/templates
+
+List the templates, one page at a time. No authentication required.
+
+### Query Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `category` | string | -- | Only the templates of this category, for example `logistics` |
+| `featured` | boolean | -- | `true` for the featured templates only, `false` for the rest |
+| `page` | integer | 1 | Page number |
+| `page_size` | integer | 25 | Items per page (max 200) |
+
+### Response
+
+For `?category=logistics&page_size=1`:
+
+```json
+{
+  "templates": [
+    {
+      "id": "knapsack",
+      "name": "Knapsack Optimizer",
+      "display_name": "Item Selection (Knapsack)",
+      "short_description": "Select the best combination of items to maximize value while staying within a single capacity limit.",
+      "category": "logistics",
+      "tags": ["logistics", "selection", "packing", "capacity"],
+      "problem_type_tags": ["MIP"],
+      "generator_type": "knapsack",
+      "is_featured": true,
+      "estimated_variables": 8,
+      "estimated_constraints": 1
+    }
+  ],
+  "total": 5,
+  "page": 1,
+  "page_size": 1
+}
+```
+
+`total` counts every template that matches the filters, not only the page.
+
+## GET /api/v2/solve/templates/\{template_id\}
+
+Read one template. No authentication required. On top of the fields of a list item, the response carries what you need to fill it in:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `description` | string | The full description |
+| `scenario_description` | string | The story behind the example input |
+| `input_schema` | object | JSON Schema of the input |
+| `input_fields` | array | The same input as a list of fields, each with a `name`, `label`, `type` and `description` |
+| `example_input` | object | An input that works. A good starting point for your own |
+
+`template_id` is the `id` of a template. The ID of a published marketplace model that is built from a generator works here too. An unknown ID answers 404.
+
+---
+
+## POST /api/v2/solve/templates/\{template_id\}/preview
+
+Build the problem a template makes from an input, and return it without solving. The body is the input object itself. With no body, the template's `example_input` is used. The response is an [OptimizationProblem](/docs/api/solve), ready to send to `POST /api/v2/solve` or to export.
+
+## POST /api/v2/solve/templates/\{template_id\}/solve
+
+Build the problem from your input and solve it. The run is stored as an execution with the origin `template`.
+
+### Request
+
+The body is the input object, in the shape of the template's `input_schema`. It is required.
+
+| Query parameter | Type | Description |
+|-----------------|------|-------------|
+| `solver_name` | string | Solver to run: `auto`, `scip`, `highs`, `cbc`, `glpk`, `jaos`, or `hexaly` where it is installed. Leave it out for the platform default |
+| `workspace_id` | string | File the run in this workspace. You need the `solver` role there |
+
+### Examples
+
+<CodeTabs>
+```python
+import httpx
+
+API_URL = "https://jaot.io/api/v2"
+headers = {"Authorization": "Bearer ok_live_your_key_here"}
+
+response = httpx.post(
+    f"{API_URL}/solve/templates/knapsack/solve",
+    headers=headers,
+    json={
+        "capacity": 50,
+        "items": [
+            {"name": "laptop", "value": 600, "weight": 10},
+            {"name": "camera", "value": 500, "weight": 5},
+        ],
+    },
+    timeout=120,
+)
+result = response.json()
+print(result["status"], result["objective_value"])
+```
+
+```bash
+curl -X POST https://jaot.io/api/v2/solve/templates/knapsack/solve \
+  -H "Authorization: Bearer ok_live_your_key_here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "capacity": 50,
+    "items": [
+      {"name": "laptop", "value": 600, "weight": 10},
+      {"name": "camera", "value": 500, "weight": 5}
+    ]
+  }'
+```
+
+```javascript
+const response = await fetch(
+  "https://jaot.io/api/v2/solve/templates/knapsack/solve",
+  {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer ok_live_your_key_here",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      capacity: 50,
+      items: [
+        { name: "laptop", value: 600, weight: 10 },
+        { name: "camera", value: 500, weight: 5 },
+      ],
+    }),
+  }
+);
+const result = await response.json();
+```
+</CodeTabs>
+
+### Response
+
+```json
+{
+  "status": "optimal",
+  "objective_value": 1100.0,
+  "variables": [
+    {"name": "laptop", "value": 1.0, "type": "binary"},
+    {"name": "camera", "value": 1.0, "type": "binary"}
+  ],
+  "solution": {"laptop": 1.0, "camera": 1.0},
+  "solve_time_seconds": 0.012,
+  "gap": 0.0,
+  "execution_id": "exe_3f9a1c2b7d4e5f60",
+  "solver_used": "scip"
+}
+```
+
+The response has the fields of `POST /api/v2/solve` (see [Solve](/docs/api/solve)); the example is shortened.
+
+The endpoint waits for the result. When the solve is still running after about 100 seconds, it answers **202** with a task envelope instead (`task_id`, `execution_id`, `poll_url`, `ws_url`), and the result is read with `GET /api/v2/solve/async/{task_id}`. `POST /api/v2/solve/import` does the same.
+
+An input the template cannot turn into a model answers **422**, and `detail` starts with `Could not build a model from this template:` followed by the reason.
+
+---
+
+## POST /api/v2/solve/import/preview
+
+Parse a model file and return the problem it holds, with a few counts. Nothing is solved and nothing is stored.
+
+The body is `multipart/form-data`:
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `file` | file | Yes | A `.mps`, `.lp`, `.cip` or `.json` file. `.mps.gz` and `.lp.gz` are accepted too. The extension decides how it is read |
+| `objective_sense` | string | No | `minimize` or `maximize`. Overrides the direction the file states. Not applied to a `.json` file |
+
+A `.json` file is an `OptimizationProblem`. The file an execution exports as `json`, which wraps the problem under a `problem` key, is accepted as well.
+
+A file may be at most 500 MB, and a `.json` file at most 100 MB. An operator can set a lower ceiling on every request body (see [Usage Limits](/docs/reference/usage-limits)).
+
+```bash
+curl -X POST https://jaot.io/api/v2/solve/import/preview \
+  -H "Authorization: Bearer ok_live_your_key_here" \
+  -F "file=@model.mps"
+```
+
+### Response
+
+```json
+{
+  "problem": {
+    "name": "production",
+    "description": "Imported from file (2 variables, 1 constraints)",
+    "variables": [
+      {"name": "x", "type": "integer", "lower_bound": 0.0, "upper_bound": 40.0},
+      {"name": "y", "type": "continuous", "lower_bound": 0.0, "upper_bound": null}
+    ],
+    "objective": {"sense": "maximize", "expression": "3.0*x + 2.0*y"},
+    "constraints": [
+      {"name": "c1", "expression": "x + y <= 4.0"}
+    ]
+  },
+  "metadata": {
+    "source_format": "mps",
+    "num_variables": 2,
+    "num_constraints": 1,
+    "num_integer": 1,
+    "num_binary": 0,
+    "num_continuous": 1,
+    "file_size_bytes": 412,
+    "original_filename": "model.mps"
+  }
+}
+```
+
+The example is shortened: `problem` carries the other fields of an `OptimizationProblem` too.
+
+## POST /api/v2/solve/import
+
+Parse a model file and solve it. The run is stored as an execution with the origin `import`.
+
+The body is `multipart/form-data`, with the two fields of the preview and these:
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `time_limit_seconds` | number | 60 | Time limit of the solve, from 1 to 3600 |
+| `gap_tolerance` | number | 0.0001 | MIP gap tolerance, from 0 to 1 |
+| `solver_name` | string | -- | Solver to run. Leave it out for the platform default |
+
+```bash
+curl -X POST https://jaot.io/api/v2/solve/import \
+  -H "Authorization: Bearer ok_live_your_key_here" \
+  -F "file=@model.mps" \
+  -F "time_limit_seconds=120" \
+  -F "solver_name=highs"
+```
+
+The response is the result of the solve, with the fields of `POST /api/v2/solve`, or **202** with a task envelope when the solve takes longer than the wait.
+
+To keep an imported model as a project instead of solving it once, preview it and send the `problem` as the `model_json` of `PUT /api/v2/projects/{project_id}/draft` (see [Models](/docs/api/models)).
+
+---
+
+## POST /api/v2/solve/export/model/\{fmt\}
+
+Download a problem as a file, without solving it. The body is an [OptimizationProblem](/docs/api/solve). `fmt` is one of:
+
+| `fmt` | File | Content type |
+|-------|------|--------------|
+| `mps` | MPS | `application/x-mps` |
+| `lp` | LP | `application/x-lp` |
+| `cip` | SCIP's CIP format | `application/x-cip` |
+| `json` | The problem as JSON, which `import` reads back | `application/json` |
+
+The response is the file, sent as an attachment named after the problem.
+
+```bash
+curl -X POST https://jaot.io/api/v2/solve/export/model/lp \
+  -H "Authorization: Bearer ok_live_your_key_here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "production_plan",
+    "variables": [{"name": "x", "type": "integer", "lower_bound": 0}],
+    "constraints": [{"name": "cap", "expression": "x <= 10"}],
+    "objective": {"sense": "maximize", "expression": "3*x"}
+  }' \
+  -o production_plan.lp
+```
+
+## GET /api/v2/solve/export/\{execution_id\}/\{fmt\}
+
+Download the problem or the solution of a stored run.
+
+| `fmt` | What you get |
+|-------|--------------|
+| `mps`, `lp`, `cip` | The problem that was solved, in that format |
+| `json` | One object with the problem under `problem` and the stored result under `result` |
+| `sol` | The solution as a text file: the objective value, then one line per variable (`text/plain`) |
+| `csv` | The solution as a table with the columns `variable_name`, `type`, `lower_bound`, `upper_bound`, `value` (`text/csv`, with a UTF-8 byte order mark so that Excel opens it) |
+
+`sol` and `csv` need a solution: a run that has none answers 422.
+
+<CodeTabs>
+```python
+import httpx
+
+response = httpx.get(
+    "https://jaot.io/api/v2/solve/export/exe_3f9a1c2b7d4e5f60/csv",
+    headers={"Authorization": "Bearer ok_live_your_key_here"},
+)
+with open("solution.csv", "wb") as f:
+    f.write(response.content)
+```
+
+```bash
+curl https://jaot.io/api/v2/solve/export/exe_3f9a1c2b7d4e5f60/csv \
+  -H "Authorization: Bearer ok_live_your_key_here" \
+  -o solution.csv
+```
+
+```javascript
+const response = await fetch(
+  "https://jaot.io/api/v2/solve/export/exe_3f9a1c2b7d4e5f60/csv",
+  { headers: { "Authorization": "Bearer ok_live_your_key_here" } }
+);
+const csv = await response.text();
+```
+</CodeTabs>
+
+```text
+variable_name,type,lower_bound,upper_bound,value
+chairs,integer,0.0,,15.0
+tables,integer,0.0,,70.0
+```
+
+---
+
+## Errors
+
+| HTTP Code | Description |
+|-----------|-------------|
+| 400 | An import that cannot be read: an empty file, an extension that is not supported, a file the parser refuses, a `.json` file over 100 MB, or one that is not an optimization problem. Some refusals carry a `code`: `import.unreadable_file`, `import.unsupported_constraints`, `import.unreadable_constraints` or `import.no_room`. Also a problem sent to `export/model` that fails validation |
+| 401 | Missing or invalid API key |
+| 403 | The run to export belongs to a model filed in a workspace you are not a member of |
+| 404 | `Template not found`, or `execution.not_found` for a run that does not exist or belongs to another organization |
+| 413 | The uploaded file is over 500 MB |
+| 422 | An input the template cannot build a model from, a `fmt` that is not supported, a run with no stored problem, or a `sol` or `csv` export of a run with no solution |
+| 429 | Rate limit exceeded (the two solve endpoints), or the server has no free slot to wait for the result (the task is queued; `detail` names the URL to poll) |
+
+The two solve endpoints queue through the same pipeline as `POST /api/v2/solve`, so that endpoint's checks and caps apply as well. See the [Error Reference](/docs/reference/errors) for the response bodies.

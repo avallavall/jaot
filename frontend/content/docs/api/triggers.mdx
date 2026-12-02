@@ -684,3 +684,155 @@ const { run_id, status } = await response.json();
   "status": "pending"
 }
 ```
+
+---
+
+## Schedules
+
+A trigger can carry one cron schedule. The platform then fires the trigger by itself at the times the expression names, with no call from you.
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| POST | `/api/v2/triggers/{trigger_id}/schedule` | Attach a schedule to the trigger |
+| GET | `/api/v2/triggers/{trigger_id}/schedule` | Read the schedule |
+| PATCH | `/api/v2/triggers/{trigger_id}/schedule` | Change the expression or the timezone, pause or resume |
+| DELETE | `/api/v2/triggers/{trigger_id}/schedule` | Remove the schedule |
+| POST | `/api/v2/schedules/validate` | Check an expression and see its next runs |
+
+**Authentication:** API key (organization scope). The trigger secret is not used here. For a trigger filed in a workspace, creating, changing and removing a schedule needs the editor role, and reading it needs the viewer role.
+
+A scheduled run works like a call to `/fire` with no `override_data`: every override field takes its `default`. The run shows in the run history with `source` set to `cron`, and its webhook is delivered as usual.
+
+### Create a schedule
+
+```text
+POST /api/v2/triggers/{trigger_id}/schedule
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `cron_expression` | string | Yes | A cron expression with 5 fields: minute, hour, day of month, month, day of week. 9 to 100 characters |
+| `timezone` | string | No | IANA timezone the expression is read in, for example `Europe/Madrid`. Default `UTC` |
+
+The trigger must be enabled, and it can have only one schedule.
+
+An expression may not fire more often than the instance allows: 60 minutes between two runs by default (the platform setting `instance_min_cron_interval_minutes`). The check looks at the shortest gap between the coming runs, so `*/5 9 * * *` is refused even though it runs only one hour a day. An operator can also cap how many schedules an organization keeps (`instance_max_cron_schedules`; no cap by default). See [Usage Limits](/docs/reference/usage-limits).
+
+<CodeTabs>
+```python
+import requests
+
+response = requests.post(
+    "https://jaot.io/api/v2/triggers/trg_a1b2c3d4/schedule",
+    headers={"Authorization": "Bearer ok_live_..."},
+    json={"cron_expression": "0 9 * * 1-5", "timezone": "Europe/Madrid"},
+)
+schedule = response.json()
+print(f"Next run: {schedule['next_run_at']}")
+```
+
+```bash
+curl -X POST https://jaot.io/api/v2/triggers/trg_a1b2c3d4/schedule \
+  -H "Authorization: Bearer ok_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{"cron_expression": "0 9 * * 1-5", "timezone": "Europe/Madrid"}'
+```
+
+```javascript
+const response = await fetch(
+  "https://jaot.io/api/v2/triggers/trg_a1b2c3d4/schedule",
+  {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer ok_live_...",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      cron_expression: "0 9 * * 1-5",
+      timezone: "Europe/Madrid",
+    }),
+  }
+);
+const schedule = await response.json();
+```
+</CodeTabs>
+
+Response (201 Created):
+
+```json
+{
+  "id": "tsch_6d5c4b3a2f1e0d98",
+  "trigger_id": "trg_a1b2c3d4",
+  "cron_expression": "0 9 * * 1-5",
+  "timezone": "Europe/Madrid",
+  "is_enabled": true,
+  "consecutive_failures": 0,
+  "last_run_at": null,
+  "next_run_at": "2026-12-03T08:00:00Z",
+  "created_at": "2026-12-02T10:15:00Z",
+  "updated_at": "2026-12-02T10:15:00Z"
+}
+```
+
+`next_run_at` and `last_run_at` are in UTC, whatever the timezone of the schedule. While a trigger has a schedule that is switched on, the trigger's `has_active_schedule` is `true`.
+
+### Read, update and delete
+
+```text
+GET    /api/v2/triggers/{trigger_id}/schedule
+PATCH  /api/v2/triggers/{trigger_id}/schedule
+DELETE /api/v2/triggers/{trigger_id}/schedule
+```
+
+`GET` returns the schedule. For a trigger with no schedule it answers **200** with the body `null`, not a 404.
+
+`PATCH` takes any of `cron_expression`, `timezone` and `is_enabled`, and returns the schedule. `{"is_enabled": false}` pauses it: `next_run_at` becomes null and nothing fires until you send `true` again. Resuming sets `consecutive_failures` back to 0.
+
+`DELETE` removes the schedule and answers **204**. The trigger stays, and so does its run history.
+
+```bash
+curl -X PATCH https://jaot.io/api/v2/triggers/trg_a1b2c3d4/schedule \
+  -H "Authorization: Bearer ok_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{"is_enabled": false}'
+```
+
+### Check an expression
+
+```text
+POST /api/v2/schedules/validate
+```
+
+Takes the same body as creating a schedule and needs no trigger. It answers with the next three runs, in the timezone you sent:
+
+```json
+{
+  "valid": true,
+  "next_runs": [
+    "2026-12-03T09:00:00+01:00",
+    "2026-12-04T09:00:00+01:00",
+    "2026-12-07T09:00:00+01:00"
+  ]
+}
+```
+
+An expression that would be refused answers 400 with the reason in `detail`. The response never has `"valid": false`.
+
+### What stops a scheduled run
+
+| Case | What happens |
+|------|--------------|
+| The trigger or the schedule is switched off | Nothing fires, and no run is recorded |
+| The organization or the user that owns the trigger is deactivated | Nothing fires, and no run is recorded |
+| The previous scheduled run is still pending or running | The run is recorded with the status `skipped_overlap` and does not solve |
+| 5 scheduled runs in a row fail | The schedule is switched off (`is_enabled` becomes `false`) and a `trigger.schedule.auto_disabled` event is sent to the trigger's webhook (see [Webhooks](/docs/api/webhooks)). A run that succeeds sets the count back to 0 |
+
+### Schedule errors
+
+| Status | Description |
+|--------|-------------|
+| 400 | The expression or the timezone is not valid, or the schedule fires too often. `detail` says which, for example `Schedule fires too frequently (5 min interval). Minimum interval is 60 minutes.` |
+| 403 | The organization has reached its schedule limit, or your role in the trigger's workspace is too low |
+| 404 | `Trigger not found`, or `No schedule found for this trigger` on `PATCH` and `DELETE` |
+| 409 | `Cannot schedule a disabled trigger`, or `Trigger already has a schedule` |
+| 422 | The body does not match the schema, for example an expression shorter than 9 characters |

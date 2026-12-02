@@ -68,6 +68,11 @@ export const docsNavigation: DocsNavItem[] = [
       { title: "Health", slug: "api/health" },
       { title: "Admin", slug: "api/admin" },
       { title: "WebSocket Protocol", slug: "api/websocket" },
+      { title: "Datasets", slug: "api/datasets" },
+      { title: "JModel", slug: "api/jmodel" },
+      { title: "Templates, Import & Export", slug: "api/import-export" },
+      { title: "Analytics", slug: "api/analytics" },
+      { title: "Workspaces", slug: "api/workspaces" },
     ],
   },
   {

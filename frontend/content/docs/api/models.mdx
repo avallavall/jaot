@@ -172,7 +172,7 @@ Create a new blank model project.
 |-------|------|----------|-------------|
 | `name` | string | No | Project name (default `"Untitled Project"`, at most 255 characters) |
 | `description` | string | No | Project description |
-| `workspace_id` | string | No | Workspace to attach the project to |
+| `workspace_id` | string | No | Workspace to attach the project to (see [Workspaces](/docs/api/workspaces)) |
 
 Returns **201** with the project (id prefixed `mp_`).
 
@@ -286,7 +286,7 @@ The request body carries the presentation: `display_name`, `description`, `short
 | Concern | Endpoints | Docs |
 |---------|-----------|------|
 | Commit / list / diff / restore versions | `POST /projects/{id}/commit`, `GET /projects/{id}/versions`, `GET /projects/{id}/versions/{a}/diff/{b}`, `POST /projects/{id}/versions/{vid}/restore` | [Versions API](/docs/api/versions) |
-| Datasets & scenarios | `GET/POST /projects/{id}/datasets`, `POST /projects/{id}/datasets/import`, `POST /projects/{id}/datasets/{did}/solve` | [Datasets & Scenarios](/docs/studio/datasets-scenarios) |
+| Datasets & scenarios | `GET/POST /projects/{id}/datasets`, `POST /projects/{id}/datasets/import`, `POST /projects/{id}/datasets/{did}/solve` | [Datasets API](/docs/api/datasets) |
 | Solve the draft or a version | `POST /projects/{id}/solve?version_id=&solver_name=&solution_filter=nonzero` | [Solve API](/docs/api/solve) |
 | Execution results | `GET /api/v2/models/executions/all`, `GET /api/v2/models/executions/{id}` | [Executions API](/docs/api/executions) |
 

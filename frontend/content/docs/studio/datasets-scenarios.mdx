@@ -42,4 +42,4 @@ This is the classic what-if workflow: change the data, never the model, and let 
 | Read / update / delete | `GET/PUT/DELETE /api/v2/projects/{id}/datasets/{dataset_id}` |
 | Solve one dataset | `POST /api/v2/projects/{id}/datasets/{dataset_id}/solve` |
 
-`.../datasets/{dataset_id}/solve` compiles the project's JModel source against the dataset server-side and returns an async task envelope; a compile error returns **422** with the message and source position. See the [Models API](/docs/api/models).
+`.../datasets/{dataset_id}/solve` compiles the project's JModel source against the dataset server-side and returns an async task envelope; a compile error returns **422** with the message and source position. See the [Datasets API](/docs/api/datasets) for the data format, the fields and the errors.

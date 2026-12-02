@@ -1,0 +1,316 @@
+---
+title: JModel
+description: Compile, inspect, render and generate JModel sources over the REST API
+order: 14
+---
+
+# JModel
+
+JModel is JAOT's modeling language: sets, params and indexed families that the compiler expands into the flat problem the solvers run. The `/api/v2/dsl` endpoints are what the JModel lens of the studio calls. This page covers the endpoints; for the language itself, see [JModel DSL](/docs/studio/jmodel-dsl).
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| POST | `/api/v2/dsl/compile` | Source (and an optional dataset) to a flat optimization problem |
+| POST | `/api/v2/dsl/inspect` | List the sets and params a source declares, without compiling it |
+| POST | `/api/v2/dsl/latex` | Render a source as mathematical notation |
+| POST | `/api/v2/dsl/deground` | Rebuild a JModel draft from a flat problem |
+| POST | `/api/v2/dsl/generate` | Write a JModel source from a description, with the AI assistant |
+
+**Authentication:** Requires an API key or a session cookie.
+
+None of these endpoints stores anything or solves anything. To solve what `compile` returns, send the `problem` to `POST /api/v2/solve` (see [Solve](/docs/api/solve)). To keep a source, store it in a model project with `PUT /api/v2/projects/{project_id}/draft` (see [Models](/docs/api/models)).
+
+## A bad source is a result, not an HTTP error
+
+`compile`, `inspect` and `latex` answer **200** for a source that does not parse or does not compile. The body then has `"ok": false` and an `error` object:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `message` | string | What is wrong, in English |
+| `position` | integer | 0-based character offset in the source (null when unknown) |
+| `line`, `column` | integer | The same place as a 1-based line and column (null when unknown) |
+| `code` | string | A stable name for the failure, such as `jmodel.unknown_symbol`, `jmodel.unknown_set`, `jmodel.no_objective` or `jmodel.dataset_not_found` (null when the compiler has none) |
+| `params` | object | The values the message needs, for example `{"name": "y"}` (null when there are none) |
+
+```json
+{
+  "ok": false,
+  "problem": null,
+  "error": {
+    "message": "unknown symbol 'y'",
+    "position": 30,
+    "line": 1,
+    "column": 31,
+    "code": "jmodel.unknown_symbol",
+    "params": {"name": "y"}
+  }
+}
+```
+
+That is the answer to the source `var x >= 0; minimize obj: x + y; subject to c: x >= 1;`.
+
+Compiling is budgeted. A source that would expand past the instance's ceiling of grounded elements (variables, constraint rows and summed terms) stops with an error of the same shape. The ceiling is the platform setting `dsl_max_grounded_elements`, 2,000,000 by default; an administrator can raise it or remove it.
+
+---
+
+## POST /api/v2/dsl/compile
+
+Compile a JModel source into an [OptimizationProblem](/docs/api/solve).
+
+### Request Body
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `source` | string | Yes | The JModel source text |
+| `dataset_id` | string | No | A dataset of your organization (`mpd_...`). Its set members and param values fill the declarations of the source. See [Datasets](/docs/api/datasets) |
+
+A `dataset_id` that does not exist, or belongs to another organization, is not a 404: the answer is `"ok": false` with the code `jmodel.dataset_not_found`.
+
+### Response
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `ok` | boolean | Whether the source compiled |
+| `problem` | object | The flat problem (null when `ok` is false) |
+| `error` | object | The error described above (null when `ok` is true) |
+
+Each variable of the problem carries the `family` it was declared as and its `index_tuple`, so `take_a` can be read back as `take[a]`. A constraint that came from an indexed family carries its `family` too.
+
+### Examples
+
+<CodeTabs>
+```python
+import httpx
+
+API_URL = "https://jaot.io/api/v2"
+headers = {"Authorization": "Bearer ok_live_your_key_here"}
+
+source = """
+set ITEMS := {a, b};
+param value{ITEMS} := a 60, b 100;
+param weight{ITEMS} := a 10, b 20;
+param cap := 25;
+var take{ITEMS} binary;
+maximize total_value:
+    sum{i in ITEMS} value[i] * take[i];
+subject to capacity:
+    sum{i in ITEMS} weight[i] * take[i] <= cap;
+"""
+
+compiled = httpx.post(
+    f"{API_URL}/dsl/compile", headers=headers, json={"source": source}
+).json()
+
+if not compiled["ok"]:
+    error = compiled["error"]
+    raise SystemExit(f"line {error['line']}: {error['message']}")
+
+# The problem is a normal solve request
+result = httpx.post(f"{API_URL}/solve", headers=headers, json=compiled["problem"]).json()
+print(result["status"], result["objective_value"])
+```
+
+```bash
+curl -X POST https://jaot.io/api/v2/dsl/compile \
+  -H "Authorization: Bearer ok_live_your_key_here" \
+  -H "Content-Type: application/json" \
+  -d '{"source": "set ITEMS := {a, b};\nparam value{ITEMS} := a 60, b 100;\nparam weight{ITEMS} := a 10, b 20;\nparam cap := 25;\nvar take{ITEMS} binary;\nmaximize total_value: sum{i in ITEMS} value[i] * take[i];\nsubject to capacity: sum{i in ITEMS} weight[i] * take[i] <= cap;"}'
+```
+
+```javascript
+const response = await fetch("https://jaot.io/api/v2/dsl/compile", {
+  method: "POST",
+  headers: {
+    "Authorization": "Bearer ok_live_your_key_here",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ source, dataset_id: "mpd_7c2e9a4b1d3f5e60" }),
+});
+
+const { ok, problem, error } = await response.json();
+if (!ok) console.error(`line ${error.line}: ${error.message}`);
+```
+</CodeTabs>
+
+### Response
+
+```json
+{
+  "ok": true,
+  "problem": {
+    "variables": [
+      {"name": "take_a", "type": "binary", "family": "take", "index_tuple": ["a"]},
+      {"name": "take_b", "type": "binary", "family": "take", "index_tuple": ["b"]}
+    ],
+    "objective": {"sense": "maximize", "expression": "60*take_a + 100*take_b"},
+    "constraints": [
+      {"name": "capacity", "expression": "10*take_a + 20*take_b <= 25", "family": null}
+    ]
+  },
+  "error": null
+}
+```
+
+The example is shortened: the problem also carries the other fields of an `OptimizationProblem`, such as the bounds of each variable and `options`.
+
+---
+
+## POST /api/v2/dsl/inspect
+
+List the sets and params a source declares. The source is parsed and never compiled, so this works for a source whose data comes from a dataset that is not there yet, where `compile` would report a missing value. Use it to build the skeleton of a dataset.
+
+The body is `{"source": "..."}`.
+
+### Response
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `ok` | boolean | Whether the source parsed |
+| `sets[].name` | string | Name of the set |
+| `sets[].has_inline_values` | boolean | `true` when the source gives the members itself (`:=`) |
+| `params[].name` | string | Name of the param |
+| `params[].index_sets` | array | The sets the param is indexed over. Empty for a scalar |
+| `params[].arity` | integer | How many index components a dataset key of this param has. 0 for a scalar |
+| `params[].has_inline_values` | boolean | `true` when the source gives the values itself |
+| `error` | object | The error described above (null when `ok` is true) |
+
+For this source:
+
+```text
+set I;
+param w{I};
+param cap;
+var x{I} binary;
+maximize obj: sum{i in I} w[i] * x[i];
+subject to c: sum{i in I} x[i] <= cap;
+```
+
+the answer is:
+
+```json
+{
+  "ok": true,
+  "sets": [{"name": "I", "has_inline_values": false}],
+  "params": [
+    {"name": "w", "index_sets": ["I"], "arity": 1, "has_inline_values": false},
+    {"name": "cap", "index_sets": [], "arity": 0, "has_inline_values": false}
+  ],
+  "error": null
+}
+```
+
+A dataset for it is `{"sets": {"I": [...]}, "params": {"w": {...}, "cap": 0}}`.
+
+---
+
+## POST /api/v2/dsl/latex
+
+Render a source as mathematical notation: the objective, the constraint families with their quantifiers, and the domain of each variable. Like `inspect`, it only parses, so it needs no data. The body is `{"source": "..."}`.
+
+### Response
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `ok` | boolean | Whether the source parsed |
+| `model.objective` | object | One line: `latex` and `label` (null when the source has no objective) |
+| `model.constraints` | array | One line per constraint declaration, not per expanded row |
+| `model.variables` | array | One line per variable declaration, with its type and bounds |
+| `error` | object | The error described above (null when `ok` is true) |
+
+Each line is `{"latex": "...", "label": "..."}`. `latex` is KaTeX math-mode source, and `label` is the name of the declaration.
+
+---
+
+## POST /api/v2/dsl/deground
+
+The reverse of `compile`: rebuild a compact JModel draft from a flat problem, for a model that was built on the canvas or imported from a file and so has no source.
+
+The draft is recompiled and compared with the problem you sent before it is returned. When no draft passes that check, `source` is null. That is a normal answer, not an error.
+
+### Request Body
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `problem` | object | Yes | An [OptimizationProblem](/docs/api/solve) |
+| `allow_dataset` | boolean | No | `false` (default): the draft holds its own data. `true`: the draft declares its sets and params without values, and the values come back apart, as `dataset` |
+
+### Response
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `source` | string | The JModel draft, or null |
+| `dataset` | object | With `allow_dataset`, the data of the draft in the [dataset format](/docs/api/datasets#the-data-format). Null otherwise, and for a draft with no indexed data |
+| `reason` | string | Only when `source` is null: `too_large` (no compact structure, and too big to write out variable by variable), `not_representable` (no draft passed the check) or `error` |
+
+```json
+{
+  "source": null,
+  "dataset": null,
+  "reason": "not_representable"
+}
+```
+
+With `allow_dataset`, store the `dataset` in the project with `POST /api/v2/projects/{project_id}/datasets` and compile the source against it.
+
+---
+
+## POST /api/v2/dsl/generate
+
+Ask the AI assistant to write a JModel source from a description, from screenshots or PDF files of a formulation, or from both. Each proposal is compiled; a compile error is sent back to the assistant for another try, up to 3 rounds.
+
+### Request Body
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `description` | string | One of the two | The problem in plain language, at most 8,000 characters |
+| `attachments` | array | One of the two | At most 4 files. Each is `{"media_type": "...", "data": "..."}` |
+| `current_source` | string | No | A draft to refine instead of starting from nothing, at most 1,000,000 characters |
+| `use_advanced_model` | boolean | No | Use the advanced model. Default `false` |
+
+Send a `description`, at least one attachment, or both. `media_type` is `image/png`, `image/jpeg`, `image/gif`, `image/webp` or `application/pdf`. `data` is the file in base64, with no `data:` prefix, at most 7,000,000 characters (about 5 MB of file).
+
+```bash
+curl -X POST https://jaot.io/api/v2/dsl/generate \
+  -H "Authorization: Bearer ok_live_your_key_here" \
+  -H "Content-Type: application/json" \
+  -d '{"description": "Pick items to pack. Each item has a value and a weight. Maximize the total value without exceeding the capacity of the bag."}'
+```
+
+### Response
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `ok` | boolean | `true` only when the returned source compiles |
+| `source` | string | The generated source. When `ok` is false it is the best draft, which does not compile |
+| `error` | object | The last compile error, when `ok` is false |
+| `attempts` | integer | How many rounds ran |
+
+```json
+{
+  "ok": true,
+  "source": "set ITEMS := {a, b, c};\nparam value{ITEMS} := a 60, b 100, c 120;\nparam weight{ITEMS} := a 10, b 20, c 30;\nparam cap := 50;\nvar take{ITEMS} binary;\nmaximize total_value: sum{i in ITEMS} value[i] * take[i];\nsubject to capacity: sum{i in ITEMS} weight[i] * take[i] <= cap;",
+  "error": null,
+  "attempts": 1
+}
+```
+
+This endpoint runs under the rules of the AI assistant: the request limits of the assistant, the monthly budget of the instance, and content moderation. An organization with its own Anthropic key uses that key, and the platform budget does not apply to it. See [Usage Limits](/docs/reference/usage-limits) and [Bring Your Own API Key](/docs/ai-builder/bring-your-own-api-key).
+
+Unlike the other four endpoints, `generate` does answer with HTTP errors:
+
+| HTTP Code | Description |
+|-----------|-------------|
+| 403 | The monthly AI budget of the instance is spent. `detail.reason` is `llm_monthly_budget_exhausted` |
+| 422 | No description and no attachment, an attachment of another type, a field over its limit, or a description that content moderation refused |
+| 429 | Too many AI requests for the organization, in a minute or in a day |
+| 502 | The AI service failed. `detail.error` is `ai_error` |
+| 503 | The AI assistant is not configured on this instance. `detail.reason` is `llm_not_configured` |
+
+## Errors
+
+| HTTP Code | Description |
+|-----------|-------------|
+| 401 | Missing or invalid API key |
+| 422 | The body does not match the schema, for example no `source`, or a `problem` that is not an optimization problem |
+
+A source that is wrong is never one of these: it is a **200** with `"ok": false`, as described at the top of this page.

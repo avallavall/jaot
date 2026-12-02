@@ -1,0 +1,341 @@
+---
+title: Datasets
+description: Manage the named data bundles of a model project and solve the model against one
+order: 13
+---
+
+# Datasets
+
+A dataset is a named bundle of set members and param values that belongs to one model project. The project's [JModel](/docs/studio/jmodel-dsl) source declares the sets and params; a dataset fills them. One source can be solved against many datasets, which is what the studio calls scenarios (see [Datasets & Scenarios](/docs/studio/datasets-scenarios)).
+
+All the endpoints sit under a model project (see [Models](/docs/api/models)):
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| GET | `/api/v2/projects/{project_id}/datasets` | List the project's datasets |
+| POST | `/api/v2/projects/{project_id}/datasets` | Create a dataset |
+| POST | `/api/v2/projects/{project_id}/datasets/import` | Parse a data file into a preview |
+| GET | `/api/v2/projects/{project_id}/datasets/{dataset_id}` | Read one dataset with its values |
+| PUT | `/api/v2/projects/{project_id}/datasets/{dataset_id}` | Change the name, the description or the values |
+| DELETE | `/api/v2/projects/{project_id}/datasets/{dataset_id}` | Delete a dataset |
+| POST | `/api/v2/projects/{project_id}/datasets/{dataset_id}/solve` | Compile the source against the dataset and queue a solve |
+
+**Authentication:** Requires an API key or a session cookie.
+
+When the project is filed in a workspace, your role there decides what you can do: reading needs `viewer`, solving needs `solver`, and creating, importing, updating and deleting need `editor` (see [Workspaces](/docs/api/workspaces)). A project in no workspace is open to everybody in the organization.
+
+## The data format
+
+`data_json` is an object with two optional keys, `sets` and `params`. Any other top-level key is refused.
+
+```json
+{
+  "sets": {
+    "WORKERS": ["A", "B", "C"],
+    "TASKS": [1, 2, 3],
+    "ARCS": ["A,B", "B,C"]
+  },
+  "params": {
+    "budget": 50,
+    "cost": {"A,1": 9, "A,2": 2, "A,3": 7, "B,1": 6, "B,2": 4, "B,3": 3, "C,1": 5, "C,2": 8, "C,3": 1}
+  }
+}
+```
+
+| Part | Rule |
+|------|------|
+| A set | A list of members. A member is a non-empty string or an integer |
+| A tuple member | A comma-joined string: `"A,B"` is the pair (A, B) of a 2-dimensional set. Every member of one set has the same number of components |
+| A scalar param | A number |
+| An indexed param | An object from index key to number. A key with several indices is comma-joined: `"A,1"` |
+
+A boolean is never a valid member or value. The serialized `data_json` may be at most 16,000,000 bytes.
+
+Creating a dataset checks this shape and the size. It does not check the dataset against the model: a name the source does not declare, or a declared set left without members, is reported when the dataset is compiled or solved.
+
+---
+
+## GET /api/v2/projects/\{project_id\}/datasets
+
+List the datasets of a project, oldest first. The list leaves out `data_json`, which can be megabytes. Fetch one dataset to read its values.
+
+### Response
+
+```json
+[
+  {
+    "id": "mpd_7c2e9a4b1d3f5e60",
+    "model_project_id": "mp_4b8e1f2a9c3d5e70",
+    "name": "Peak season",
+    "description": "December volumes",
+    "created_by": "usr_3a9f21c4b7d8e9f0",
+    "created_at": "2026-11-20T09:14:03Z",
+    "updated_at": "2026-11-20T09:14:03Z"
+  }
+]
+```
+
+---
+
+## POST /api/v2/projects/\{project_id\}/datasets
+
+Create a dataset. Answers **201** with the dataset, values included.
+
+### Request Body
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | Yes | Name of the dataset, at most 255 characters and not blank. It must be unique within the project |
+| `description` | string | No | Free text |
+| `data_json` | object | Yes | The values, in the format above |
+
+A field that is not in this table is refused with 422.
+
+### Examples
+
+<CodeTabs>
+```python
+import httpx
+
+API_URL = "https://jaot.io/api/v2"
+headers = {"Authorization": "Bearer ok_live_your_key_here"}
+
+response = httpx.post(
+    f"{API_URL}/projects/mp_4b8e1f2a9c3d5e70/datasets",
+    headers=headers,
+    json={
+        "name": "Peak season",
+        "description": "December volumes",
+        "data_json": {
+            "sets": {"WORKERS": ["A", "B"], "TASKS": [1, 2]},
+            "params": {"cost": {"A,1": 9, "A,2": 2, "B,1": 6, "B,2": 4}},
+        },
+    },
+)
+dataset = response.json()
+print(dataset["id"])
+```
+
+```bash
+curl -X POST https://jaot.io/api/v2/projects/mp_4b8e1f2a9c3d5e70/datasets \
+  -H "Authorization: Bearer ok_live_your_key_here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Peak season",
+    "description": "December volumes",
+    "data_json": {
+      "sets": {"WORKERS": ["A", "B"], "TASKS": [1, 2]},
+      "params": {"cost": {"A,1": 9, "A,2": 2, "B,1": 6, "B,2": 4}}
+    }
+  }'
+```
+
+```javascript
+const response = await fetch(
+  "https://jaot.io/api/v2/projects/mp_4b8e1f2a9c3d5e70/datasets",
+  {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer ok_live_your_key_here",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      name: "Peak season",
+      description: "December volumes",
+      data_json: {
+        sets: { WORKERS: ["A", "B"], TASKS: [1, 2] },
+        params: { cost: { "A,1": 9, "A,2": 2, "B,1": 6, "B,2": 4 } },
+      },
+    }),
+  }
+);
+const dataset = await response.json();
+```
+</CodeTabs>
+
+### Response (201 Created)
+
+```json
+{
+  "id": "mpd_7c2e9a4b1d3f5e60",
+  "model_project_id": "mp_4b8e1f2a9c3d5e70",
+  "name": "Peak season",
+  "description": "December volumes",
+  "created_by": "usr_3a9f21c4b7d8e9f0",
+  "created_at": "2026-11-20T09:14:03Z",
+  "updated_at": "2026-11-20T09:14:03Z",
+  "data_json": {
+    "sets": {"WORKERS": ["A", "B"], "TASKS": [1, 2]},
+    "params": {"cost": {"A,1": 9, "A,2": 2, "B,1": 6, "B,2": 4}}
+  }
+}
+```
+
+---
+
+## POST /api/v2/projects/\{project_id\}/datasets/import
+
+Parse an uploaded data file and return what it holds. Nothing is stored: check the preview, then send its `data_json` to the create endpoint with the name you want.
+
+The body is `multipart/form-data`:
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `file` | file | Yes | A `.dat` (AMPL data), `.json` or `.csv` file, in UTF-8, at most 16,000,000 bytes. The extension decides how it is read |
+| `param_name` | string | No | For a CSV file: the name of the param it fills. The default is the file name without its extension |
+
+A `.json` file holds the format above. A `.csv` file fills one param: each row is the index values followed by the number, and a first row whose last cell is not a number is taken as a header.
+
+```bash
+curl -X POST https://jaot.io/api/v2/projects/mp_4b8e1f2a9c3d5e70/datasets/import \
+  -H "Authorization: Bearer ok_live_your_key_here" \
+  -F "file=@cost.csv" \
+  -F "param_name=cost"
+```
+
+### Response
+
+```json
+{
+  "data_json": {
+    "params": {"cost": {"A,1": 9.0, "A,2": 2.0, "B,1": 6.0, "B,2": 4.0}}
+  },
+  "suggested_name": "cost"
+}
+```
+
+`suggested_name` is the file name without its extension. A file that cannot be read answers 422, and `detail` says why, with the line and the column when the parser knows them.
+
+---
+
+## GET /api/v2/projects/\{project_id\}/datasets/\{dataset_id\}
+
+Read one dataset. The response has the fields of the create response, `data_json` included.
+
+## PUT /api/v2/projects/\{project_id\}/datasets/\{dataset_id\}
+
+Update a dataset. Send only the fields to change: `name`, `description`, `data_json`. A `data_json` you send replaces the stored values as a whole and goes through the same checks as on create. The response is the updated dataset.
+
+```bash
+curl -X PUT https://jaot.io/api/v2/projects/mp_4b8e1f2a9c3d5e70/datasets/mpd_7c2e9a4b1d3f5e60 \
+  -H "Authorization: Bearer ok_live_your_key_here" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Peak season 2026"}'
+```
+
+## DELETE /api/v2/projects/\{project_id\}/datasets/\{dataset_id\}
+
+Delete a dataset. Answers **204** with no body. The delete is permanent: a dataset has no archive. The model and the runs already made with the dataset are not touched.
+
+---
+
+## POST /api/v2/projects/\{project_id\}/datasets/\{dataset_id\}/solve
+
+Compile the project's JModel source against the dataset on the server, and queue a solve of the result. The request has no body.
+
+This endpoint is always asynchronous: it answers at once with a task envelope, and the result arrives by polling or over the WebSocket.
+
+The source is the project's draft JModel source, the one `PUT /api/v2/projects/{project_id}/draft` stores as `dsl_source`. A project with no JModel source cannot be solved this way.
+
+### Query Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `solver_name` | string | -- | Solver to run: `auto`, `scip`, `highs`, `cbc`, `glpk`, `jaos`, or `hexaly` where it is installed. Leave it out for the platform default |
+
+### Examples
+
+<CodeTabs>
+```python
+import httpx
+import time
+
+API_URL = "https://jaot.io/api/v2"
+headers = {"Authorization": "Bearer ok_live_your_key_here"}
+
+task = httpx.post(
+    f"{API_URL}/projects/mp_4b8e1f2a9c3d5e70/datasets/mpd_7c2e9a4b1d3f5e60/solve",
+    headers=headers,
+    params={"solver_name": "highs"},
+).json()
+
+# Poll the execution until it settles
+while True:
+    execution = httpx.get(
+        f"{API_URL}/models/executions/{task['execution_id']}",
+        headers=headers,
+    ).json()
+    if execution["status"] not in ("pending", "running"):
+        break
+    time.sleep(2)
+
+print(execution["solver_status"], execution["objective_value"])
+```
+
+```bash
+curl -X POST "https://jaot.io/api/v2/projects/mp_4b8e1f2a9c3d5e70/datasets/mpd_7c2e9a4b1d3f5e60/solve?solver_name=highs" \
+  -H "Authorization: Bearer ok_live_your_key_here"
+```
+
+```javascript
+const response = await fetch(
+  "https://jaot.io/api/v2/projects/mp_4b8e1f2a9c3d5e70/datasets/mpd_7c2e9a4b1d3f5e60/solve?solver_name=highs",
+  {
+    method: "POST",
+    headers: { "Authorization": "Bearer ok_live_your_key_here" },
+  }
+);
+const { execution_id, poll_url } = await response.json();
+```
+</CodeTabs>
+
+### Response
+
+```json
+{
+  "task_id": "b7a3c9e2-1234-5678-abcd-ef0123456789",
+  "execution_id": "exe_3f9a1c2b7d4e5f60",
+  "status": "pending",
+  "message": "Task queued for processing",
+  "ws_url": "/api/v2/ws/executions/b7a3c9e2-1234-5678-abcd-ef0123456789",
+  "poll_url": "/api/v2/solve/async/b7a3c9e2-1234-5678-abcd-ef0123456789"
+}
+```
+
+Read the result with `GET /api/v2/solve/async/{task_id}` (see [Solve](/docs/api/solve)) or `GET /api/v2/models/executions/{execution_id}` (see [Executions](/docs/api/executions)). The execution carries `dataset_id` and `dataset_name`, so the run history shows which dataset each run used.
+
+A source that does not compile against the dataset answers **422**, and `detail` is an object that points at the source:
+
+```json
+{
+  "detail": {
+    "message": "unknown symbol 'y'",
+    "position": 30,
+    "line": 1,
+    "column": 31,
+    "code": "jmodel.unknown_symbol",
+    "params": {"name": "y"}
+  }
+}
+```
+
+`position` is a 0-based character offset in the source; `line` and `column` are 1-based. `code` and `params` are null when the compiler has no stable name for the failure.
+
+## Other places a dataset is used
+
+- `POST /api/v2/dsl/compile` takes an optional `dataset_id` and returns the compiled problem without solving it. See the [JModel API](/docs/api/jmodel).
+- `POST /api/v2/solvers/compare/batches` takes a `project_id` and a list of `dataset_ids`, and runs each dataset on several solvers in one call. See [Solver Comparison](/docs/api/solver-comparison).
+
+## Errors
+
+| HTTP Code | Description |
+|-----------|-------------|
+| 401 | Missing or invalid API key |
+| 403 | The project is filed in a workspace and you are not a member of it, or your role there is too low for the call |
+| 404 | `Project not found` or `Dataset not found`. A dataset of another project or another organization answers the same |
+| 409 | Another dataset of the project already has that name, or the project is archived (reads still work on an archived project) |
+| 422 | The body does not match the schema, `data_json` has the wrong shape or is too large, the file cannot be parsed, the project has no JModel source, or the source does not compile against the dataset |
+| 429 | Rate limit exceeded (the solve endpoint) |
+| 503 | Solving is paused for maintenance (the solve endpoint, `Retry-After: 600`) |
+
+The solve endpoint queues through the same pipeline as `POST /api/v2/solve`, so that endpoint's caps and refusals apply as well. See the [Error Reference](/docs/reference/errors) for the response bodies.

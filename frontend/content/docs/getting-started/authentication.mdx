@@ -233,6 +233,85 @@ A missing, expired or already used refresh token answers `401`.
 
 `POST /api/v2/auth/logout` revokes the refresh token and removes the cookies.
 
+## Sign Up
+
+An account is created with one of two public endpoints. Both make a user and, unless the sign-up comes from an invite, a new organization that the user owns.
+
+| Endpoint | What you get |
+|----------|--------------|
+| `GET /api/v2/auth/signup/status` | `{"enabled": true}` or `{"enabled": false}`: whether this instance takes new accounts |
+| `POST /api/v2/auth/signup/email` | An account with a password, signed in with the session cookies. This is what the web app's sign-up form calls |
+| `POST /api/v2/auth/signup` | An account with no password and one API key, for a client that will only use the API |
+
+**Registration can be closed.** The platform setting `REGISTRATION_ENABLED` decides whether an instance takes new accounts. It is off by default, so a new instance accepts no sign-up until an administrator switches it on. While it is off, both `POST` endpoints answer `503` with `Registration is currently disabled` in `detail`, also for a sign-up from an invite link. Ask `signup/status` first to know.
+
+### With an email address and a password
+
+`POST /api/v2/auth/signup/email` takes:
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `email` | string | Yes | The address of the account. It is trimmed and lowercased |
+| `name` | string | Yes | Name of the person, at least 2 characters |
+| `organization_name` | string | Without an invite | Name of the organization to create, at least 2 characters |
+| `password` | string | Yes | At least 12 characters, and more than one kind of character |
+| `confirm_password` | string | Yes | The same password again |
+| `tos_accepted` | boolean | Yes | Must be `true`: the person accepts the Terms of Service |
+| `locale` | string | No | Language of the emails the account receives, for example `es` |
+| `invite_token` | string | No | The token of a workspace invite. The account then joins the organization that sent the invite, and that workspace, and no organization is created (see [Workspaces](/docs/api/workspaces#invites)) |
+
+```bash
+curl -c cookies.txt -X POST https://jaot.io/api/v2/auth/signup/email \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "alice@example.com",
+    "name": "Alice",
+    "organization_name": "Acme",
+    "password": "a-long-Passphrase-42",
+    "confirm_password": "a-long-Passphrase-42",
+    "tos_accepted": true
+  }'
+```
+
+The answer is `201`. It sets the same session cookies as signing in, so the client is signed in at once, and it sends an email with a link to verify the address:
+
+```json
+{
+  "user_id": "usr_3a9f21c4b7d8e9f0",
+  "organization_id": "org_b7e4d1a09c3f2e18",
+  "message": "Welcome to JAOT! Your account has been created. Please check your email to verify your address.",
+  "email_verified": false,
+  "joined_workspace_id": null
+}
+```
+
+No API key is made here. Create one afterwards with `POST /api/v2/keys/`, as shown above. `joined_workspace_id` is the workspace an invite led to, and null otherwise.
+
+### With an API key only
+
+`POST /api/v2/auth/signup` takes `email`, `name` and `organization_name` (at least 2 characters each). It creates the account and the organization, and answers `200` with the first API key of the account:
+
+```json
+{
+  "user_id": "usr_3a9f21c4b7d8e9f0",
+  "organization_id": "org_b7e4d1a09c3f2e18",
+  "api_key": "ok_live_...",
+  "message": "Welcome to JAOT! Your organization has been created. Save your API key securely - it won't be shown again."
+}
+```
+
+The key is shown only in this response.
+
+### Sign-up errors
+
+| Status | Meaning |
+|--------|---------|
+| 400 | `Email already registered`, or `tos_accepted` is not `true` |
+| 400, 403, 404 | The `invite_token` cannot be used. The body carries a `code` such as `invite.expired`, `invite.other_email` or `invite.not_found`, the same ones as accepting an invite. No account is created |
+| 422 | A field is missing or too short, the two passwords differ, the password has one kind of character only, or there is neither an `organization_name` nor an `invite_token` |
+| 429 | Too many sign-ups from this network address: 10 a minute and 50 a day by default, counted over both endpoints |
+| 503 | Registration is closed on this instance |
+
 ## Your Own Account
 
 These endpoints act on the signed-in account. They answer `401` when nobody is signed in.

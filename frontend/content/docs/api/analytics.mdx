@@ -1,0 +1,280 @@
+---
+title: Analytics
+description: Aggregate figures, trends and side-by-side comparison of your organization's solve history
+order: 16
+---
+
+# Analytics
+
+The Analytics endpoints summarize the solve history of your organization: how many runs there were, how they ended, how long they took, and how each solver did. They read the stored executions (see [Executions](/docs/api/executions)) and change nothing.
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| GET | `/api/v2/solve/analytics/summary` | Totals, success rate and solve times for a period, with a breakdown per solver |
+| GET | `/api/v2/solve/analytics/trends` | The same counts per day or per week |
+| GET | `/api/v2/solve/analytics/compare` | Up to 10 runs side by side |
+
+**Authentication:** Requires an API key or a session cookie.
+
+The figures cover every run of the organization, whichever endpoint started it. There is no separate endpoint per solver: the breakdown is the `by_solver` array of the summary.
+
+## GET /api/v2/solve/analytics/summary
+
+Aggregate figures for the runs created in the last `days` days.
+
+### Query Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `days` | integer | 30 | How far back to look, from 0 to 365. `0` means the longest period, which is 365 days |
+
+### Response
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `total_executions` | integer | Runs in the period |
+| `completed` | integer | Runs with the status `completed` |
+| `failed` | integer | Runs with the status `failed` |
+| `timed_out` | integer | Runs with the status `timeout` |
+| `success_rate` | number | `completed` divided by `total_executions`, from 0 to 1 |
+| `avg_solve_time_ms` | number | Mean duration of the runs that recorded one (null when none did) |
+| `median_solve_time_ms` | number | Median of the same durations |
+| `avg_objective_value` | number | Mean objective of the runs that have one. It mixes every model, so it only means something when the period holds runs of one model |
+| `executions_by_status` | object | Count per execution status |
+| `executions_by_origin` | object | Count per origin (`api`, `template`, `triggered` and the others listed under [Executions](/docs/api/executions)) |
+| `solver_status_distribution` | object | Count per solver verdict (`optimal`, `infeasible`, ...). Runs with no verdict are left out |
+| `by_solver` | array | One entry per solver, the one with the most runs first |
+
+Each entry of `by_solver` has:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `solver` | string | The solver that ran, for example `highs`. A run sent with `auto` counts under the solver that was picked. Null groups the runs that recorded no solver |
+| `executions` | integer | Runs of this solver in the period |
+| `completed`, `failed` | integer | How many of them completed, and how many failed |
+| `success_rate` | number | `completed` divided by `executions`, from 0 to 1 |
+| `avg_solve_time_ms`, `median_solve_time_ms` | number | Mean and median duration of this solver's runs (null when none recorded one) |
+
+A run is `completed` when the solver finished, whatever it concluded: a run that proved the model infeasible counts as completed. Read `solver_status_distribution` for the verdicts.
+
+### Examples
+
+<CodeTabs>
+```python
+import httpx
+
+API_URL = "https://jaot.io/api/v2"
+headers = {"Authorization": "Bearer ok_live_your_key_here"}
+
+summary = httpx.get(
+    f"{API_URL}/solve/analytics/summary",
+    params={"days": 7},
+    headers=headers,
+).json()
+
+print(f"{summary['total_executions']} runs, {summary['success_rate']:.0%} completed")
+for entry in summary["by_solver"]:
+    print(f"{entry['solver']}: {entry['executions']} runs, median {entry['median_solve_time_ms']} ms")
+```
+
+```bash
+curl "https://jaot.io/api/v2/solve/analytics/summary?days=7" \
+  -H "Authorization: Bearer ok_live_your_key_here"
+```
+
+```javascript
+const response = await fetch(
+  "https://jaot.io/api/v2/solve/analytics/summary?days=7",
+  { headers: { "Authorization": "Bearer ok_live_your_key_here" } }
+);
+
+const summary = await response.json();
+summary.by_solver.forEach((entry) => {
+  console.log(`${entry.solver}: ${entry.executions} runs`);
+});
+```
+</CodeTabs>
+
+### Response
+
+```json
+{
+  "total_executions": 40,
+  "completed": 36,
+  "failed": 3,
+  "timed_out": 1,
+  "success_rate": 0.9,
+  "avg_solve_time_ms": 1840.5,
+  "median_solve_time_ms": 620.0,
+  "avg_objective_value": 2310.75,
+  "executions_by_status": {"completed": 36, "failed": 3, "timeout": 1},
+  "executions_by_origin": {"api": 22, "triggered": 12, "template": 6},
+  "solver_status_distribution": {"optimal": 31, "feasible": 3, "infeasible": 2, "time_limit": 1},
+  "by_solver": [
+    {
+      "solver": "highs",
+      "executions": 25,
+      "completed": 24,
+      "failed": 1,
+      "success_rate": 0.96,
+      "avg_solve_time_ms": 410.2,
+      "median_solve_time_ms": 380.0
+    },
+    {
+      "solver": "scip",
+      "executions": 15,
+      "completed": 12,
+      "failed": 2,
+      "success_rate": 0.8,
+      "avg_solve_time_ms": 4224.3,
+      "median_solve_time_ms": 2950.0
+    }
+  ]
+}
+```
+
+A period with no runs answers with zeros, nulls and empty objects, and an empty `by_solver`.
+
+---
+
+## GET /api/v2/solve/analytics/trends
+
+The runs of the period, counted per day or per week.
+
+### Query Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `days` | integer | 30 | How far back to look, from 0 to 365. `0` means 365 days |
+| `bucket` | string | `day` | `day` or `week` |
+
+### Response
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `days` | integer | The `days` you asked for |
+| `bucket` | string | The `bucket` you asked for |
+| `data` | array | One entry per bucket that has at least one run, oldest first |
+| `data[].date` | string | The day, as `YYYY-MM-DD`. For a week, the Monday it starts on |
+| `data[].executions` | integer | Runs created in the bucket |
+| `data[].completed`, `data[].failed` | integer | How many of them completed, and how many failed |
+| `data[].avg_solve_time_ms` | number | Mean duration of the bucket's runs (null when none recorded one) |
+
+A day or a week with no runs has no entry, so fill the gaps yourself before drawing a chart.
+
+```bash
+curl "https://jaot.io/api/v2/solve/analytics/trends?days=14&bucket=week" \
+  -H "Authorization: Bearer ok_live_your_key_here"
+```
+
+```json
+{
+  "days": 14,
+  "bucket": "week",
+  "data": [
+    {"date": "2026-11-16", "executions": 18, "completed": 16, "failed": 2, "avg_solve_time_ms": 2105.4},
+    {"date": "2026-11-23", "executions": 22, "completed": 20, "failed": 1, "avg_solve_time_ms": 1623.8}
+  ]
+}
+```
+
+---
+
+## GET /api/v2/solve/analytics/compare
+
+Return the key figures of several runs in one call, to put them side by side.
+
+### Query Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `ids` | string | Yes | Execution IDs separated by commas, at most 10 |
+
+### Response
+
+`executions` holds one entry per run, in the order of `ids`:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | string | Execution ID |
+| `status` | string | Execution status |
+| `solver_status` | string | What the solver concluded |
+| `solver_name` | string | The solver that ran |
+| `objective_value` | number | Objective of the solution (null when there is none) |
+| `execution_time_ms` | integer | Duration in milliseconds |
+| `gap` | number | Optimality gap of the stored result (null when there is none) |
+| `num_variables`, `num_constraints` | integer | Size of the problem that was solved |
+| `origin` | string | Where the solve came from |
+| `created_at` | string | ISO 8601 timestamp |
+
+An ID that does not exist, or that belongs to another organization, is left out without an error. Check the length of `executions` if you need every run to be there.
+
+<CodeTabs>
+```python
+import httpx
+
+response = httpx.get(
+    "https://jaot.io/api/v2/solve/analytics/compare",
+    params={"ids": "exe_3f9a1c2b7d4e5f60,exe_8a1b2c3d4e5f6071"},
+    headers={"Authorization": "Bearer ok_live_your_key_here"},
+)
+for run in response.json()["executions"]:
+    print(run["solver_name"], run["objective_value"], run["execution_time_ms"])
+```
+
+```bash
+curl "https://jaot.io/api/v2/solve/analytics/compare?ids=exe_3f9a1c2b7d4e5f60,exe_8a1b2c3d4e5f6071" \
+  -H "Authorization: Bearer ok_live_your_key_here"
+```
+
+```javascript
+const ids = ["exe_3f9a1c2b7d4e5f60", "exe_8a1b2c3d4e5f6071"];
+const response = await fetch(
+  `https://jaot.io/api/v2/solve/analytics/compare?ids=${ids.join(",")}`,
+  { headers: { "Authorization": "Bearer ok_live_your_key_here" } }
+);
+const { executions } = await response.json();
+```
+</CodeTabs>
+
+```json
+{
+  "executions": [
+    {
+      "id": "exe_3f9a1c2b7d4e5f60",
+      "status": "completed",
+      "solver_status": "optimal",
+      "objective_value": 1250.5,
+      "execution_time_ms": 2340,
+      "created_at": "2026-11-20T10:05:00.412311+00:00",
+      "origin": "api",
+      "num_variables": 120,
+      "num_constraints": 45,
+      "gap": 0.0,
+      "solver_name": "scip"
+    },
+    {
+      "id": "exe_8a1b2c3d4e5f6071",
+      "status": "completed",
+      "solver_status": "optimal",
+      "objective_value": 1250.5,
+      "execution_time_ms": 410,
+      "created_at": "2026-11-20T10:07:31.090254+00:00",
+      "origin": "api",
+      "num_variables": 120,
+      "num_constraints": 45,
+      "gap": 0.0,
+      "solver_name": "highs"
+    }
+  ]
+}
+```
+
+This endpoint compares runs that already exist. To run one problem on several solvers and get them compared for you, see [Solver Comparison](/docs/api/solver-comparison).
+
+## Errors
+
+| HTTP Code | Description |
+|-----------|-------------|
+| 401 | Missing or invalid API key |
+| 422 | `days` outside 0 to 365, a `bucket` that is not `day` or `week`, no `ids`, or more than 10 IDs (`Maximum 10 execution IDs allowed.`) |
