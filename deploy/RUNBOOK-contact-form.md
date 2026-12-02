@@ -1,4 +1,4 @@
-# Contact Form — Operator Runbook (Phase 9 v2.2)
+# Contact Form — Operator Runbook
 
 **Scope:** Operates the public `/contact`
 subsystem on the JAOT production host — daily checks, alert response, GDPR delete handling,
@@ -7,10 +7,9 @@ Source of truth for the alert rule definitions: `monitoring/prometheus/alert_rul
 (group `contact_form`). Runbook style: terse, command-first, two human-action sections
 called out.
 
-**Production target:** the server, IP `<SERVER_IP>`. SSH user: `jaot`.
-SSH key: `~/.ssh/id_ed25519_ci`. Deploy directory on the server: `/opt/jaot`. Production database:
-`jaot` on the same Postgres instance as `jaot_test`. All `docker compose` invocations use
-`-f /opt/jaot/deploy/docker-compose.prod.yml --env-file .env.production`.
+**Where to run:** every command runs on the production server (deploy directory
+`/opt/jaot`, database `jaot`). They address the containers by name with `docker exec` and
+`docker logs`, so they need no compose flags.
 
 **Subsystem invariants (do not violate without a deploy):**
 
@@ -19,7 +18,7 @@ SSH key: `~/.ssh/id_ed25519_ci`. Deploy directory on the server: `/opt/jaot`. Pr
   (D-01, D-02). No CAPTCHA in v1 (D-01); see §4 for the promotion criterion.
 - Delivery: synchronous DB-store then async Celery `send_contact_email` with
   max_retries=5 and exponential backoff 60→120→240→480→960s (D-04).
-- Recipient: PSS key `CONTACT_RECIPIENT` (default `admin@jaot.io`), runtime-editable (D-07).
+- Recipient: PSS key `CONTACT_RECIPIENT` (default `info@jaot.io`), runtime-editable (D-07).
 - Persistence is additive-only — never `DROP TABLE contact_messages` as part of a release;
   schema rollback is a destructive operation reserved for unrecoverable corruption (§8).
 
@@ -40,16 +39,15 @@ SSH key: `~/.ssh/id_ed25519_ci`. Deploy directory on the server: `/opt/jaot`. Pr
 
 ## 1. Daily operations
 
-**View the 20 most recent submissions** (from any operator box with SSH access to the server):
+**View the 20 most recent submissions:**
 
 ```bash
-ssh jaot@<SERVER_IP> 'docker compose -f /opt/jaot/deploy/docker-compose.prod.yml \
-  exec -T postgres psql -U jaot -d jaot -c "
+docker exec jaot_prod_postgres psql -U jaot -d jaot -c "
     SELECT id, created_at, status, name, email, subject, attempts
     FROM contact_messages
     ORDER BY created_at DESC
     LIMIT 20;
-  "'
+  "
 ```
 
 Columns interpretation:
@@ -60,8 +58,8 @@ Columns interpretation:
 **View Celery worker logs for the last 24h, filtered to contact:**
 
 ```bash
-ssh jaot@<SERVER_IP> 'docker compose -f /opt/jaot/deploy/docker-compose.prod.yml \
-  logs --since 24h celery_worker_default | grep -E "contact_(submission|send_attempt|messages|email)"'
+docker logs --since 24h jaot_prod_celery_default 2>&1 \
+  | grep -E "contact_(submission|send_attempt|messages|email)"
 ```
 
 The grep pattern matches both `contact_submission` (route emissions) and
@@ -70,7 +68,7 @@ The grep pattern matches both `contact_submission` (route emissions) and
 
 **PSS keys to know about:**
 
-- `CONTACT_RECIPIENT` (default `admin@jaot.io`) — recipient mailbox; change via admin panel
+- `CONTACT_RECIPIENT` (default `info@jaot.io`) — recipient mailbox; change via admin panel
   at `/admin/settings`. Takes effect on the next Celery task execution (no redeploy).
 - `EMAIL_BACKEND` (`smtp` in prod, `console` in dev) — controls whether `EmailService.send`
   actually transmits. If you accidentally set this to `console` in prod, emails will be
@@ -107,7 +105,7 @@ curl -sf -X POST https://jaot.io/api/v2/contact \
 ```
 
 Expected: a `ctc_*` id (the public contact id). Anything else → STOP, the endpoint is broken;
-read `docker compose logs api` for the immediate exception.
+read `docker logs jaot_prod_api` for the immediate exception.
 
 **Step 2 — Inbox check (manual, mailbox-dependent):**
 
@@ -123,10 +121,9 @@ queued/stuck or hit a terminal `failed` immediately.
 **Step 3 — DB confirmation:**
 
 ```bash
-ssh jaot@<SERVER_IP> 'docker compose -f /opt/jaot/deploy/docker-compose.prod.yml \
-  exec -T postgres psql -U jaot -d jaot -c "
-    SELECT status, sent_at FROM contact_messages WHERE id='\''<the-id-from-step-1>'\'';
-  "'
+docker exec jaot_prod_postgres psql -U jaot -d jaot -c "
+    SELECT status, sent_at FROM contact_messages WHERE id='<the-id-from-step-1>';
+  "
 ```
 
 Expected: `status='sent'`, `sent_at` populated (within ~60s of the POST).
@@ -146,14 +143,13 @@ and re-verify D-01 / `app/api/v2/contact.py` was deployed correctly.
 **Step 5 — Metric scrape sanity:**
 
 ```bash
-ssh jaot@<SERVER_IP> \
-  'curl -sf "http://localhost:9090/api/v1/query?query=jaot_contact_message_send_attempts_total" \
-   | jq ".data.result | length"'
+curl -sf "http://localhost:9090/api/v1/query?query=jaot_contact_message_send_attempts_total" \
+  | jq ".data.result | length"
 ```
 
 Expected: `>= 1`. If `0` → the counter is registered but Prometheus has not scraped a value
 yet (wait 30s and retry) OR the api container is failing to expose `/metrics` (read
-`docker compose logs api`).
+`docker logs jaot_prod_api`).
 
 ---
 
@@ -173,14 +169,13 @@ fired (best-effort admin email).
 1. **Pull failed rows** (last 20):
 
    ```bash
-   ssh jaot@<SERVER_IP> 'docker compose -f /opt/jaot/deploy/docker-compose.prod.yml \
-     exec -T postgres psql -U jaot -d jaot -c "
+   docker exec jaot_prod_postgres psql -U jaot -d jaot -c "
        SELECT id, created_at, attempts, left(last_error, 200) AS last_error
        FROM contact_messages
-       WHERE status='\''failed'\''
+       WHERE status='failed'
        ORDER BY created_at DESC
        LIMIT 20;
-     "'
+     "
    ```
 
    The `last_error` column carries the exception name + message (truncated to 1000 chars
@@ -196,14 +191,13 @@ fired (best-effort admin email).
      provider's reputation dashboard.
    - `OSError: [Errno ...] ...` → network/DNS issue between the worker and SMTP host.
      Check the server's network from inside the worker container:
-     `docker compose exec celery_worker_default getent hosts <SMTP_HOST>`.
+     `docker exec jaot_prod_celery_default getent hosts <SMTP_HOST>`.
 
 3. **Manual replay** of a single failed row (after fixing the underlying cause):
 
    ```bash
-   ssh jaot@<SERVER_IP> 'docker compose -f /opt/jaot/deploy/docker-compose.prod.yml \
-     exec celery_worker_default celery -A app.shared.core.celery_app \
-     call app.tasks.contact_tasks.send_contact_email --args='\''["<the-id>"]'\'''
+   docker exec jaot_prod_celery_default celery -A app.shared.core.celery_app \
+     call app.tasks.contact_tasks.send_contact_email --args='["<the-id>"]'
    ```
 
    The task will re-attempt delivery and (if successful) flip `status` back to `sent`.
@@ -217,9 +211,9 @@ fired (best-effort admin email).
    `/admin/settings` and rerun the replay. The Celery task reads the recipient at task
    execution time (D-07), so the change propagates immediately to subsequent retries.
 
-5. **Silence the alert** during a known maintenance window: use Alertmanager's silence UI
-   (accessible via the same SSH-tunnel pattern as Grafana). Default silence duration
-   should match the maintenance window — never silence indefinitely.
+5. **Silence the alert** during a known maintenance window with `amtool` (see
+   `deploy/DISASTER-RECOVERY.md` §5.5; Alertmanager publishes no port on the host). The
+   silence should match the maintenance window — never silence indefinitely.
 
 ---
 
@@ -239,9 +233,9 @@ captcha-promotion decision (D-01).
 1. **Break down the spam-blocked rate by reason:**
 
    ```bash
-   ssh jaot@<SERVER_IP> 'curl -sf \
+   curl -sf \
      "http://localhost:9090/api/v1/query?query=sum(rate(jaot_contact_spam_blocked_total[1h]))%20by%20(reason)" \
-     | jq .data.result'
+     | jq .data.result
    ```
 
    Each entry is `{ "metric": { "reason": "honeypot" | "rate_limit_minute" | "rate_limit_day" | "validation" }, "value": [<timestamp>, "<rate>"] }`.
@@ -255,8 +249,8 @@ captcha-promotion decision (D-01).
      abuse. Pull the top offenders from the API logs:
 
      ```bash
-     ssh jaot@<SERVER_IP> 'docker compose -f /opt/jaot/deploy/docker-compose.prod.yml \
-       logs --since 1h api | grep -E "rate_limited" | sort | uniq -c | sort -nr | head -20'
+     docker logs --since 1h jaot_prod_api 2>&1 \
+       | grep -E "rate_limited" | sort | uniq -c | sort -nr | head -20
      ```
 
      The `contact_submission` log line carries `ip_redacted` (last octet masked), which is
@@ -268,8 +262,7 @@ captcha-promotion decision (D-01).
      (emitted by `contact_validation_exception_handler` per Plan 09-01 Task 2 step 3):
 
      ```bash
-     ssh jaot@<SERVER_IP> 'docker compose -f /opt/jaot/deploy/docker-compose.prod.yml \
-       logs --since 1h api | grep -E "validation_error" | head -50'
+     docker logs --since 1h jaot_prod_api 2>&1 | grep -E "validation_error" | head -50
      ```
 
      The log line contains ONLY the field locations and Pydantic error type codes — never
@@ -300,40 +293,41 @@ captcha-promotion decision (D-01).
 
 ## 5. GDPR delete-on-request
 
-T-09-06 mitigation. When a visitor emails `admin@jaot.io` (or the configured
+T-09-06 mitigation. When a visitor emails `info@jaot.io` (or the configured
 `CONTACT_RECIPIENT`) requesting deletion of their submission, follow this procedure.
 
-**Always run inside an explicit `BEGIN; ... COMMIT;` transaction.** Verify the `SELECT`
-returns the expected rows BEFORE issuing the `DELETE`.
+**Run the `SELECT` first, as its own command.** Verify it returns the expected rows, and
+only then run the `DELETE`. (A single `psql -c` with both statements would delete before
+you could read the result.)
 
 **Delete by single submission id** (preferred when the requestor cites a specific
 ticket / reply thread):
 
 ```bash
-ssh jaot@<SERVER_IP> 'docker compose -f /opt/jaot/deploy/docker-compose.prod.yml \
-  exec -T postgres psql -U jaot -d jaot -c "
-    BEGIN;
-    SELECT id, email, created_at FROM contact_messages WHERE id = '\''ctc_xxx'\'';
-    -- Verify the row matches the requestor — if yes, run the next line:
-    DELETE FROM contact_messages WHERE id = '\''ctc_xxx'\'';
-    COMMIT;
-  "'
+docker exec jaot_prod_postgres psql -U jaot -d jaot -c "
+    SELECT id, email, created_at FROM contact_messages WHERE id = 'ctc_xxx';
+  "
+
+# Only if the row matches the requestor:
+docker exec jaot_prod_postgres psql -U jaot -d jaot -c "
+    DELETE FROM contact_messages WHERE id = 'ctc_xxx';
+  "
 ```
 
 **Delete by email + age** (when the requestor cites only their email and asks for *all* old
 submissions to be wiped):
 
 ```bash
-ssh jaot@<SERVER_IP> 'docker compose -f /opt/jaot/deploy/docker-compose.prod.yml \
-  exec -T postgres psql -U jaot -d jaot -c "
-    BEGIN;
+docker exec jaot_prod_postgres psql -U jaot -d jaot -c "
     SELECT id, created_at, status FROM contact_messages
-    WHERE email = '\''visitor@example.com'\'' AND created_at < now() - interval '\''30 days'\'';
-    -- Verify the rows match the requestor — if yes, run the next line:
+    WHERE email = 'visitor@example.com' AND created_at < now() - interval '30 days';
+  "
+
+# Only if the rows match the requestor:
+docker exec jaot_prod_postgres psql -U jaot -d jaot -c "
     DELETE FROM contact_messages
-    WHERE email = '\''visitor@example.com'\'' AND created_at < now() - interval '\''30 days'\'';
-    COMMIT;
-  "'
+    WHERE email = 'visitor@example.com' AND created_at < now() - interval '30 days';
+  "
 ```
 
 **Audit-trail note.** Postgres `DELETE` is destructive (no soft-delete column in v1 — by
@@ -359,26 +353,27 @@ and the retention schedule below.
 **Warm storage** (live `contact_messages` table): keep 90 days. Anything older is a
 candidate for the monthly sweep.
 
-**Cold storage**: monthly `pg_dump` archive of the `contact_messages` table is preserved
-as part of the standard daily DB backup that runs from
-`deploy/scripts/backup-postgres.sh` (referenced by `deploy/RUNBOOK-disaster-recovery.md`).
-Cold-storage retention follows the platform-wide 1-year rule (see DR runbook).
+**Cold storage**: `contact_messages` is part of the daily full-database `pg_dump` that
+`deploy/backup.sh` takes (see `deploy/DISASTER-RECOVERY.md` §7.3). Those dumps are kept in
+daily, weekly and monthly tiers; the monthly tier keeps at least 3 dumps and prunes older
+ones after 90 days. A row deleted from the live table therefore stays in the dumps until
+they age out.
 
 **Manual sweep** (operator-run; **NOT automated in v1** — by design):
 
 ```bash
-ssh jaot@<SERVER_IP> 'docker compose -f /opt/jaot/deploy/docker-compose.prod.yml \
-  exec -T postgres psql -U jaot -d jaot -c "
-    BEGIN;
+docker exec jaot_prod_postgres psql -U jaot -d jaot -c "
     SELECT COUNT(*) FROM contact_messages
-    WHERE created_at < now() - interval '\''90 days'\''
-      AND status IN ('\''sent'\'', '\''failed'\'');
-    -- Verify the count is what you expect, then:
+    WHERE created_at < now() - interval '90 days'
+      AND status IN ('sent', 'failed');
+  "
+
+# Only if the count is what you expect:
+docker exec jaot_prod_postgres psql -U jaot -d jaot -c "
     DELETE FROM contact_messages
-    WHERE created_at < now() - interval '\''90 days'\''
-      AND status IN ('\''sent'\'', '\''failed'\'');
-    COMMIT;
-  "'
+    WHERE created_at < now() - interval '90 days'
+      AND status IN ('sent', 'failed');
+  "
 ```
 
 Recommended cadence: **monthly**, first business day. After each sweep, append a row to
@@ -411,17 +406,17 @@ crosses ~10k rows/month, revisit and add automation.
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `CONTACT_RECIPIENT` | `admin@jaot.io` | Recipient email for inbound contact-form messages. Runtime-editable; takes effect on next Celery task. |
-| `EMAIL_BACKEND` | `smtp` (prod) | `console` (dev) or `smtp` (prod). MUST be `smtp` in prod or no email is actually sent. |
-| `SMTP_HOST` | (prod-set) | SMTP server hostname. |
-| `SMTP_PORT` | (prod-set) | SMTP server port (typically 587 for STARTTLS). |
-| `SMTP_USER` | (prod-set) | SMTP authentication username. |
-| `SMTP_PASSWORD` | (prod-set, secret) | SMTP authentication password. |
+| `CONTACT_RECIPIENT` | `info@jaot.io` | Recipient email for inbound contact-form messages. Runtime-editable; takes effect on next Celery task. |
+| `EMAIL_BACKEND` | `console` | `console` (dev) or `smtp` (prod). MUST be `smtp` in prod or no email is actually sent. |
+| `SMTP_HOST` | `smtp.resend.com` | SMTP server hostname. |
+| `SMTP_PORT` | `587` | SMTP server port. |
+| `SMTP_USER` | `resend` | SMTP authentication username. |
+| `SMTP_PASSWORD` | (secret, set in the admin panel) | SMTP authentication password. |
 | `SMTP_USE_TLS` | `true` | STARTTLS enabled. |
-| `SMTP_TIMEOUT` | `30` | Socket timeout in seconds. |
+| `SMTP_TIMEOUT` | `10` | Socket timeout in seconds. |
 
-These SMTP keys are Phase 1F vintage — Phase 9 does NOT touch them. If SMTP delivery is
-broken globally, the failure surface is wider than just /contact (e.g., signup welcome
+The SMTP keys are shared by every email the platform sends. If SMTP delivery is broken
+globally, the failure surface is wider than just /contact (verification and password-reset
 emails would also fail) — investigate at the email-service tier.
 
 **Rate-limit configuration** (hardcoded in `app/api/v2/contact.py`, per D-02):
@@ -440,9 +435,8 @@ risk per D-01; the captcha-promotion criterion in §4 step 5 is the operational 
 re-evaluate.
 
 **Email-recipient context.** `CONTACT_RECIPIENT` is intentionally a JAOT-internal admin
-address (`*@jaot.io`), NOT any personal operator email. Confirm with the team owner which
-mailbox they want this routed to before each new deploy; the default
-`admin@jaot.io` is a placeholder, not a commitment.
+address (`*@jaot.io`), NOT any personal operator email. The default is `info@jaot.io`;
+change it in the admin panel if another mailbox should receive the messages.
 
 ---
 
@@ -459,31 +453,20 @@ would still be able to submit — to disable for them too, also remove the
 switch in v1, by design — toggling /contact on/off without a deploy trail is precisely
 the kind of operator footgun we avoid in this codebase.
 
-**To rollback the schema** (destructive — last resort):
-
-```bash
-ssh jaot@<SERVER_IP> 'cd /opt/jaot && \
-  docker compose -f deploy/docker-compose.prod.yml run --rm migrate \
-  alembic -c infra/alembic.ini downgrade 20260424c_phase74_byol_teardown'
-```
-
-This drops the `contact_messages` table. **Warning:** all submission history is lost —
-including any rows in `pending` (Celery tasks will start logging "vanished" warnings) and
-any rows the team has not yet replied to. Cold-storage backups (§6) can be used to restore
-the table contents, but the operator must coordinate the restore manually.
-
-This rollback path exists but is reserved for unrecoverable schema corruption only. A
-rollback of the app restores the container image, not the schema, so dropping this table
-is a separate decision and needs a backup first. Do NOT use it as a "let me try the migration
-again" shortcut — the additive shape of `contact_messages` means a re-up has nothing to
-roll back to in practice.
+**To drop the table** (destructive — last resort): there is no downgrade command to run.
+`contact_messages` was added by `20260516_add_contact_messages`, and many migrations have
+been applied since; `alembic downgrade` to the revision before it would undo all of them.
+Dropping the table today needs a new forward migration, and a database backup first: a
+rollback of the app restores the container image, not the schema. All submission history
+is lost with the table — including `pending` rows (their Celery tasks will log "vanished"
+warnings) and rows the team has not yet replied to.
 
 ---
 
 ### Cross-references
 
 - `monitoring/prometheus/alert_rules.yml` — alert rule definitions (group `contact_form`).
-- `deploy/RUNBOOK-disaster-recovery.md` — DB backup and restore procedures (cold storage).
+- `deploy/DISASTER-RECOVERY.md` — DB backup and restore procedures (§7), alert silences (§5.5).
 - `app/api/v2/contact.py`, `app/tasks/contact_tasks.py`,
   `app/shared/core/prometheus_metrics.py` — source of truth for the producers of the
   counters referenced throughout this runbook.

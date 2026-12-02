@@ -2,9 +2,16 @@
 
 Domain: jaot.io
 Deploy directory on the server: `/opt/jaot`
-Compose file: `/opt/jaot/deploy/docker-compose.prod.yml`
-SSH user: `jaot`
-SSH key: `~/.ssh/id_ed25519_jaot` (override with `SSH_KEY` env var)
+Compose files: `deploy/docker-compose.prod.yml` plus the overlay `deploy/docker-compose.home.yml`
+
+All commands run on the server. The `docker compose` commands assume this shorthand, set once per shell:
+
+```bash
+cd /opt/jaot
+COMPOSE="docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.home.yml --env-file .env.production"
+```
+
+Always pass both files and the env file. `up -d` with the base file alone would recreate the containers without the overlay: registry images instead of the locally built ones, and Caddy's Let's Encrypt config instead of the tunnel one.
 
 ---
 
@@ -22,12 +29,10 @@ SSH key: `~/.ssh/id_ed25519_jaot` (override with `SSH_KEY` env var)
 
 ## 1. Database Restore
 
-All commands run on the server unless otherwise noted.
-
 ### 1.1 List Available Backups
 
 ```bash
-/opt/jaot/deploy/restore.sh --list
+bash /opt/jaot/deploy/restore.sh --list
 ```
 
 This prints all backups organized by tier (daily, weekly, monthly) from `/opt/jaot/backups/`.
@@ -35,16 +40,16 @@ This prints all backups organized by tier (daily, weekly, monthly) from `/opt/ja
 ### 1.2 Restore from a Local Backup
 
 ```bash
-/opt/jaot/deploy/restore.sh /opt/jaot/backups/daily/jaot_2026-03-25_0300.dump
+bash /opt/jaot/deploy/restore.sh /opt/jaot/backups/daily/jaot_2026-03-25_0300.dump
 ```
 
 The restore process:
 
 1. Validates the backup file with `pg_restore --list`
-2. Stops application services (api, celery_worker, celery_beat, frontend)
+2. Stops application services (api, the seven Celery workers other than Hexaly, celery_beat, frontend). If they cannot be stopped, the restore aborts
 3. Runs `pg_restore -U jaot -d jaot --clean --if-exists` inside the `jaot_prod_postgres` container
 4. Verifies the restore (table count, row count sanity check on `users` and `organizations`)
-5. Restarts application services
+5. Starts the stopped services again
 
 **Note:** `pg_restore` may return a non-zero exit code for non-fatal warnings (e.g., "relation does not exist" during `--clean`). The script treats these as warnings, not failures.
 
@@ -54,10 +59,10 @@ Requires `STORAGEBOX_USER` set in `/opt/jaot/.env.production`.
 
 ```bash
 # Restore the most recent offsite backup
-/opt/jaot/deploy/restore.sh --from-offsite
+bash /opt/jaot/deploy/restore.sh --from-offsite
 
 # Restore a backup from a specific date
-/opt/jaot/deploy/restore.sh --from-offsite 2026-03-20
+bash /opt/jaot/deploy/restore.sh --from-offsite 2026-03-20
 ```
 
 The script:
@@ -74,7 +79,7 @@ If backups were encrypted with GPG (indicated by a `.gpg` extension), the restor
 
 ```bash
 # Works the same as a normal restore -- decryption is automatic
-/opt/jaot/deploy/restore.sh /opt/jaot/backups/daily/jaot_2026-03-25_0300.dump.gpg
+bash /opt/jaot/deploy/restore.sh /opt/jaot/backups/daily/jaot_2026-03-25_0300.dump.gpg
 ```
 
 If the key is missing, the script exits with:
@@ -100,8 +105,9 @@ docker exec jaot_prod_postgres psql -U jaot -d jaot -c \
 docker exec jaot_prod_postgres psql -U jaot -d jaot -c \
   "SELECT 'users' as tbl, count(*) FROM users UNION ALL SELECT 'organizations', count(*) FROM organizations;"
 
-# Verify the API is responding
-curl -s http://localhost:8001/api/v2/health/status
+# Verify the API is responding (port 8001 is not published on the host)
+docker inspect --format='{{.State.Health.Status}}' jaot_prod_api
+curl -s https://jaot.io/api/v2/health/status
 ```
 
 ---
@@ -128,6 +134,7 @@ curl -s http://localhost:8001/api/v2/health/status
 | Celery Beat | `jaot_prod_beat` | 128 MB |
 | Frontend (Next.js) | `jaot_prod_frontend` | 1 GB |
 | Caddy (reverse proxy) | `jaot_prod_caddy` | 256 MB |
+| cloudflared (Cloudflare tunnel) | `jaot_home_cloudflared` | 128 MB |
 | Prometheus | `jaot_prod_prometheus` | 512 MB |
 | Grafana | `jaot_prod_grafana` | 256 MB |
 | Alertmanager | `jaot_prod_alertmanager` | 64 MB |
@@ -144,14 +151,17 @@ curl -s http://localhost:8001/api/v2/health/status
 cd /opt/jaot
 
 # Restart a single service without touching its dependencies
-docker compose -f deploy/docker-compose.prod.yml up -d --no-deps <service>
+$COMPOSE up -d --no-deps <service>
 
 # Examples:
-docker compose -f deploy/docker-compose.prod.yml up -d --no-deps api
-docker compose -f deploy/docker-compose.prod.yml up -d --no-deps celery_worker
-docker compose -f deploy/docker-compose.prod.yml up -d --no-deps frontend
-docker compose -f deploy/docker-compose.prod.yml up -d --no-deps caddy
+$COMPOSE up -d --no-deps api
+$COMPOSE up -d --no-deps celery_worker_scip
+$COMPOSE up -d --no-deps frontend
+$COMPOSE up -d --no-deps caddy
+$COMPOSE up -d --no-deps cloudflared
 ```
+
+There is no service called `celery_worker`: each queue has its own worker (`celery_worker_default`, `_scip`, `_highs`, `_cbc`, `_glpk`, `_jaos`, `_compare`).
 
 ### 2.3 Restart the Entire Stack
 
@@ -159,29 +169,19 @@ docker compose -f deploy/docker-compose.prod.yml up -d --no-deps caddy
 cd /opt/jaot
 
 # Graceful restart (recommended)
-docker compose -f deploy/docker-compose.prod.yml down
-docker compose -f deploy/docker-compose.prod.yml up -d
+$COMPOSE down
+$COMPOSE up -d
 
 # Hard restart (if containers are stuck)
-docker compose -f deploy/docker-compose.prod.yml kill
-docker compose -f deploy/docker-compose.prod.yml up -d
+$COMPOSE kill
+$COMPOSE up -d
 ```
 
 ### 2.4 Check Service Health
 
-**From your local machine:**
-
-```bash
-./deploy/deploy.sh status
-```
-
-This SSHes into the server and checks the Docker health status of all core services.
-
-**From the server:**
-
 ```bash
 # All services at once
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml ps
+$COMPOSE ps
 
 # Specific container health
 docker inspect --format='{{.State.Health.Status}}' jaot_prod_api
@@ -208,24 +208,25 @@ docker inspect --format='{{json .State.Health}}' jaot_prod_api
 cd /opt/jaot
 
 # Follow logs for a specific service
-docker compose -f deploy/docker-compose.prod.yml logs -f api
-docker compose -f deploy/docker-compose.prod.yml logs -f celery_worker
-docker compose -f deploy/docker-compose.prod.yml logs -f frontend
-docker compose -f deploy/docker-compose.prod.yml logs -f postgres
-docker compose -f deploy/docker-compose.prod.yml logs -f caddy
+$COMPOSE logs -f api
+$COMPOSE logs -f celery_worker_default
+$COMPOSE logs -f celery_worker_scip
+$COMPOSE logs -f frontend
+$COMPOSE logs -f postgres
+$COMPOSE logs -f caddy
 
 # Last 100 lines of a service
-docker compose -f deploy/docker-compose.prod.yml logs --tail=100 api
+$COMPOSE logs --tail=100 api
 
 # All services (combined)
-docker compose -f deploy/docker-compose.prod.yml logs -f
+$COMPOSE logs -f
 
 # Direct Docker logs (with timestamps)
 docker logs --since 30m jaot_prod_api
-docker logs --since 1h --timestamps jaot_prod_celery
+docker logs --since 1h --timestamps jaot_prod_celery_scip
 ```
 
-**Log configuration:** All containers use the `json-file` log driver with `max-size: 50m` and `max-file: 10` (500 MB max per service).
+**Log configuration:** All containers use the `json-file` log driver with `max-size: 50m` and `max-file: 10` (500 MB max per service); `cloudflared` keeps 5 files of 10 MB.
 
 **Backup logs:**
 - Backup log: `/opt/jaot/backups/backup.log`
@@ -237,70 +238,36 @@ docker logs --since 1h --timestamps jaot_prod_celery
 
 ### 3.1 Rollback a Deploy
 
-**From your local machine:**
+There is no rollback command and no `:rollback` image tag. The deploy workflow (`.github/workflows/deploy.yml`) always builds `origin/main` on the server and prunes the images it replaced, so going back means building the older code again.
+
+**Preferred: revert on `main`.** Revert the bad commit and push. When CI passes, the deploy workflow rebuilds and restarts the stack like any other deploy.
 
 ```bash
-./deploy/deploy.sh rollback
+git revert <bad-commit>
+git push origin main
 ```
 
-This command:
+### 3.2 Rollback by Hand on the Server
 
-1. SSHes into the server
-2. For each app service (api, celery_worker, celery_beat, frontend), restores the `:rollback` tagged image to `:latest`
-3. Restarts all app services with `docker compose up -d --no-deps api celery_worker celery_beat frontend`
-4. Waits for services to stabilize (health checks on api, celery, frontend)
-
-**Important:** Rollback images are tagged automatically during `deploy.sh deploy` before new images are built. The rollback only restores the **previous** deploy's images.
-
-### 3.2 Rollback to a Specific Version
-
-There is no built-in command for multi-version rollback. The system only keeps one rollback tag (`:rollback` = the previous deploy).
-
-**Manual approach:**
+Use this when CI is unavailable or too slow for the incident.
 
 ```bash
-# On the server: list all image tags for a service
-docker images --filter "reference=*jaot*" --format "{{.Repository}}:{{.Tag}} {{.CreatedAt}}"
-
-# If the desired image exists locally, tag it and restart
-docker tag <image-id> <repository>:latest
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml up -d --no-deps api
-```
-
-**If the image no longer exists locally:** You must rebuild from git.
-
-```bash
-# On the server
 cd /opt/jaot
+git log --oneline -10            # find the last known-good commit
 git checkout <commit-hash>
-docker compose -f deploy/docker-compose.prod.yml build api
-docker compose -f deploy/docker-compose.prod.yml up -d --no-deps api
+$COMPOSE up -d --build
 ```
 
-### 3.3 What to Do if Rollback Images Do Not Exist
+The next deploy runs `git checkout main` and `git reset --hard origin/main`, so this state lasts only until then. Fix or revert `main` before the next push.
 
-This happens on the very first deploy or if Docker images have been pruned.
+### 3.3 If Only the Database Needs Fixing
 
-1. **Rebuild from the last known-good commit:**
-   ```bash
-   # From your local machine, deploy a specific commit
-   git checkout <last-known-good-commit>
-   ./deploy/deploy.sh deploy
-   ```
+```bash
+bash /opt/jaot/deploy/restore.sh --list
+bash /opt/jaot/deploy/restore.sh /opt/jaot/backups/daily/<latest-good-backup>.dump
+```
 
-2. **If the server has the git history:**
-   ```bash
-   # On the server
-   cd /opt/jaot
-   docker compose -f deploy/docker-compose.prod.yml build
-   docker compose -f deploy/docker-compose.prod.yml up -d
-   ```
-
-3. **If you only need to fix the database:**
-   ```bash
-   /opt/jaot/deploy/restore.sh --list
-   /opt/jaot/deploy/restore.sh /opt/jaot/backups/daily/<latest-good-backup>.dump
-   ```
+Every deploy takes a dump right before it migrates. The one the bad deploy took (the last file in `daily/` written before its migration ran) is the pre-migration state; anything written to the database after it is lost on restore.
 
 ### 3.4 Database Rollback Warning
 
@@ -347,7 +314,8 @@ docker exec jaot_prod_postgres psql -U jaot -d jaot -c \
   "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE state = 'idle' AND query_start < now() - interval '5 minutes';"
 
 # 2. Restart the API and Celery to reset all connection pools
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml restart api celery_worker celery_beat
+$COMPOSE restart api celery_worker_default celery_worker_scip celery_worker_highs \
+  celery_worker_cbc celery_worker_glpk celery_worker_jaos celery_worker_compare celery_beat
 ```
 
 ### 4.2 Redis Memory Full
@@ -359,6 +327,9 @@ docker compose -f /opt/jaot/deploy/docker-compose.prod.yml restart api celery_wo
 **Diagnosis:**
 
 ```bash
+# The password is not in your shell: read it from the env file first
+REDIS_PASSWORD=$(grep '^REDIS_PASSWORD=' /opt/jaot/.env.production | cut -d= -f2-)
+
 # Check memory usage
 docker exec jaot_prod_redis redis-cli -a "$REDIS_PASSWORD" INFO memory
 
@@ -368,14 +339,15 @@ docker exec jaot_prod_redis redis-cli -a "$REDIS_PASSWORD" --bigkeys
 
 **Resolution:**
 
-Redis is configured with `allkeys-lru` eviction, so it will automatically evict least-recently-used keys when memory is full. The data stored (rate limit counters, Celery result backends) is ephemeral.
+Redis is configured with `allkeys-lru` eviction, so it will automatically evict least-recently-used keys when memory is full. The data stored (rate limit counters, the Celery result backend) is ephemeral.
 
 ```bash
-# If you need to flush immediately (safe -- rate limits and cache will rebuild)
+# If you need to flush immediately. Rate limits and cache rebuild, but solves that are
+# running or not yet fetched lose their stored result.
 docker exec jaot_prod_redis redis-cli -a "$REDIS_PASSWORD" FLUSHALL
 
 # Restart Redis
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml restart redis
+$COMPOSE restart redis
 ```
 
 ### 4.3 RabbitMQ Queue Backlog
@@ -390,26 +362,27 @@ docker compose -f /opt/jaot/deploy/docker-compose.prod.yml restart redis
 # Check queue status via management API (bound to 127.0.0.1:15672)
 docker exec jaot_prod_rabbitmq rabbitmqctl list_queues name messages_ready messages_unacknowledged consumers
 
-# Check if Celery workers are connected
-docker exec jaot_prod_celery celery -A app.shared.core.celery_app inspect active
-docker exec jaot_prod_celery celery -A app.shared.core.celery_app inspect reserved
+# Check if Celery workers are connected (inspect asks every worker, from any worker container)
+docker exec jaot_prod_celery_default celery -A app.shared.core.celery_app inspect active
+docker exec jaot_prod_celery_default celery -A app.shared.core.celery_app inspect reserved
 ```
+
+Queues: `jaot_default` (email, webhooks, cron) and one per solver worker — `solve_scip`, `solve_highs`, `solve_cbc`, `solve_glpk`, `solve_jaos`, `solve_compare` (plus `solve_hexaly` with the Hexaly profile). The service for a queue is `celery_worker_<name>`, its container `jaot_prod_celery_<name>`.
 
 **Resolution:**
 
 ```bash
-# 1. Check if Celery worker is alive
-docker inspect --format='{{.State.Health.Status}}' jaot_prod_celery
+# 1. Check if the worker of the backed-up queue is alive (example: solve_scip)
+docker inspect --format='{{.State.Health.Status}}' jaot_prod_celery_scip
 
-# 2. Restart Celery worker (processes queues: default, solve)
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml restart celery_worker
+# 2. Restart that worker
+$COMPOSE restart celery_worker_scip
 
-# 3. If queues are poisoned (stuck messages), purge them
-docker exec jaot_prod_rabbitmq rabbitmqctl purge_queue default
-docker exec jaot_prod_rabbitmq rabbitmqctl purge_queue solve
+# 3. If the queue is poisoned (stuck messages), purge it. The messages are lost.
+docker exec jaot_prod_rabbitmq rabbitmqctl purge_queue solve_scip
 
 # 4. Restart Celery Beat (cron scheduler) if scheduled tasks are affected
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml restart celery_beat
+$COMPOSE restart celery_beat
 ```
 
 ### 4.4 Disk Space Full
@@ -446,7 +419,7 @@ docker image prune -a -f
 ls -la /opt/jaot/backups/daily/
 rm /opt/jaot/backups/daily/jaot_2026-03-01_0300.dump  # remove specific old backups
 
-# 4. Clear Docker build cache
+# 4. Clear Docker build cache (each deploy already trims it to 10 GB)
 docker builder prune -f
 
 # 5. Check and truncate large log files
@@ -457,7 +430,7 @@ truncate -s 0 /opt/jaot/backups/backup.log
 
 **Alert:** `TlsCertExpiringSoon` (warning, <7 days until expiry)
 
-Caddy handles TLS certificates automatically via Let's Encrypt. Issues are typically caused by DNS misconfiguration or rate limiting.
+With the tunnel overlay, TLS ends at the Cloudflare edge. Caddy runs with `auto_https off` (`deploy/config/Caddyfile.home`) and holds no certificate, so the certificate the alert probes on `jaot.io:443` is the one Cloudflare serves. Restarting Caddy does not renew anything.
 
 **Diagnosis:**
 
@@ -465,31 +438,14 @@ Caddy handles TLS certificates automatically via Let's Encrypt. Issues are typic
 # Check current certificate from outside
 openssl s_client -connect jaot.io:443 -servername jaot.io </dev/null 2>/dev/null | openssl x509 -noout -dates
 
-# Check Caddy logs for ACME errors
-docker logs --since 1h jaot_prod_caddy | grep -i -E "acme|certificate|tls|error"
-
-# Verify DNS resolves to the server IP
-dig jaot.io A +short
+# Check that the tunnel is connected
+docker logs --since 1h jaot_home_cloudflared 2>&1 | tail -50
 ```
 
-**Resolution:**
+**Resolution:** the certificate is managed on the Cloudflare side. If the site is unreachable rather than serving an old certificate, restart the tunnel:
 
 ```bash
-# 1. Verify DNS points to the server
-dig jaot.io A +short
-# Should return the server IP
-
-# 2. Restart Caddy (triggers certificate renewal)
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml restart caddy
-
-# 3. If Caddy data volume is corrupted, reset it
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml stop caddy
-docker volume rm jaot_caddy_data jaot_caddy_config
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml up -d caddy
-
-# 4. Check that ports 80 and 443 are open
-ufw status
-# Should show 80/tcp ALLOW and 443/tcp ALLOW
+$COMPOSE restart cloudflared
 ```
 
 ### 4.6 OOM Kills
@@ -513,10 +469,10 @@ docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}"
 
 ```bash
 # 1. Restart the killed container
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml up -d --no-deps <service>
+$COMPOSE up -d --no-deps <service>
 
-# 2. Check if the problem is the SCIP solver (api or celery_worker, 4GB limit each)
-docker logs --since 30m jaot_prod_celery | grep -i "memory\|oom\|killed"
+# 2. Check if the problem is the SCIP solver (celery_worker_scip, or the api on import/export)
+docker logs --since 30m jaot_prod_celery_scip | grep -i "memory\|oom\|killed"
 docker logs --since 30m jaot_prod_api | grep -i "memory\|oom\|killed"
 
 # 3. If OOM kills are recurring, check for memory leaks
@@ -524,14 +480,7 @@ docker stats --format "table {{.Name}}\t{{.MemUsage}}"
 # Watch for steadily increasing memory over time
 ```
 
-**Container memory limits for reference:**
-- API: 4 GB (4 Uvicorn workers + SCIP solver)
-- Celery Worker: 4 GB (SCIP solver on large MIP models can use 1-2 GB per solve)
-- Frontend: 512 MB
-- PostgreSQL: 1536 MB
-- RabbitMQ: 512 MB
-- Redis: 256 MB
-- Celery Beat: 128 MB
+The memory limit of every container is in the table in [§2.1](#21-container-names).
 
 ---
 
@@ -539,12 +488,13 @@ docker stats --format "table {{.Name}}\t{{.MemUsage}}"
 
 ### 5.1 Where to Check Alerts
 
-**Alertmanager** runs at `127.0.0.1:9093` on the server (not exposed publicly).
+**Alertmanager** publishes no port on the host: it is reachable only inside the `monitoring` Docker network. Two ways to see what is firing:
 
 ```bash
-# SSH tunnel to access Alertmanager UI
-ssh -L 9093:127.0.0.1:9093 -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP>
-# Then open http://localhost:9093 in your browser
+# Prometheus UI (see 5.3): http://localhost:9090/alerts
+
+# Or ask Alertmanager from inside its container
+docker exec jaot_prod_alertmanager amtool alert query --alertmanager.url=http://localhost:9093
 ```
 
 **Alert routing:** All alerts are sent via email to the address in `ALERT_EMAIL_RECIPIENT` (set in `.env.production`, substituted into the Alertmanager config at container start) through Resend SMTP (`smtp.resend.com:587`). Critical alerts repeat every 1 hour; warnings repeat every 4 hours.
@@ -561,7 +511,7 @@ Grafana runs at `127.0.0.1:3001` on the server.
 
 ```bash
 # SSH tunnel to access Grafana
-ssh -L 3001:127.0.0.1:3001 -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP>
+ssh -L 3001:127.0.0.1:3001 <user>@<your-server>
 # Then open http://localhost:3001 in your browser
 ```
 
@@ -575,7 +525,7 @@ ssh -L 3001:127.0.0.1:3001 -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP>
 
 ```bash
 # SSH tunnel
-ssh -L 9090:127.0.0.1:9090 -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP>
+ssh -L 9090:127.0.0.1:9090 <user>@<your-server>
 # Then open http://localhost:9090 in your browser
 ```
 
@@ -585,7 +535,7 @@ Prometheus retains data for 15 days (`--storage.tsdb.retention.time=15d`).
 
 ```bash
 # SSH tunnel
-ssh -L 15672:127.0.0.1:15672 -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP>
+ssh -L 15672:127.0.0.1:15672 <user>@<your-server>
 # Then open http://localhost:15672 in your browser
 ```
 
@@ -593,39 +543,24 @@ Credentials: `RABBITMQ_USER` and `RABBITMQ_PASS` from `.env.production`.
 
 ### 5.5 Silence Alerts During Maintenance
 
-**Via Alertmanager UI:**
-
-1. Open SSH tunnel to `127.0.0.1:9093`
-2. Go to http://localhost:9093/#/silences
-3. Click "New Silence"
-4. Set matchers (e.g., `alertname=~".*"` to silence all)
-5. Set duration and comment
-
-**Via command line:**
+Alertmanager has no published port, so silences are managed with `amtool` inside its container:
 
 ```bash
-# Create a 2-hour silence for all alerts (replace <SERVER_IP>)
-ssh -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP> \
-  'curl -s -X POST http://localhost:9093/api/v2/silences -H "Content-Type: application/json" -d "{
-    \"matchers\": [{\"name\": \"alertname\", \"value\": \".*\", \"isRegex\": true, \"isEqual\": true}],
-    \"startsAt\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",
-    \"endsAt\": \"$(date -u -d '+2 hours' +%Y-%m-%dT%H:%M:%SZ)\",
-    \"createdBy\": \"operator\",
-    \"comment\": \"Planned maintenance\"
-  }"'
+AM="docker exec jaot_prod_alertmanager amtool --alertmanager.url=http://localhost:9093"
+
+# Create a 2-hour silence for all alerts
+$AM silence add 'alertname=~".+"' --duration=2h --author=operator --comment="Planned maintenance"
 
 # List active silences
-ssh -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP> \
-  'curl -s http://localhost:9093/api/v2/silences | jq ".[] | select(.status.state==\"active\") | {id, comment, endsAt}"'
+$AM silence query
 
 # Delete a silence
-ssh -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP> \
-  'curl -s -X DELETE http://localhost:9093/api/v2/silence/<silence-id>'
+$AM silence expire <silence-id>
 ```
 
 ### 5.6 Active Alert Rules
 
-**41 alert rules across 13 groups** (see `monitoring/prometheus/alert_rules.yml`):
+**45 alert rules across 14 groups** (see `monitoring/prometheus/alert_rules.yml`):
 
 | Alert | Severity | Condition |
 |-------|----------|-----------|
@@ -652,7 +587,7 @@ ssh -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP> \
 | RedisDown | critical | Redis unreachable for 1m |
 | RedisHighMemoryUsage | warning | >85% of maxmemory for 5m |
 | **Celery** | | |
-| CeleryExporterDown | warning | Celery exporter unreachable |
+| CeleryExporterDown | critical | Celery exporter unreachable for 5m |
 | CeleryTaskFailureRateHigh | warning | >10% task failure rate |
 | CeleryQueueDepthHigh | warning | >50 messages in any queue |
 | **Containers** | | |
@@ -660,7 +595,10 @@ ssh -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP> \
 | CeleryWorkerDown | critical | Container not seen for 2m |
 | ContainerHighMemoryUsage | warning | >85% of memory limit for 5m |
 | ContainerRestarting | warning | >2 restarts in 15m |
-| *(+ 16 more rules across jaot-hexaly-platform-license, jaot-qdrant, jaot-llm, jaot-security, contact_form, jaot-queue-routing groups)* | | |
+| **Backups** | | |
+| BackupTooOld | critical | No successful backup in the last 28 hours |
+| BackupMetricAbsent | critical | Backup metric missing for 2h |
+| *(+ 19 more rules: 2 in jaot-api, 3 in jaot-celery, and the jaot-hexaly-platform-license, jaot-qdrant, jaot-llm, jaot-security, contact_form, jaot-queue-routing groups)* | | |
 
 ### 5.7 Contact Information
 
@@ -673,19 +611,19 @@ ssh -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP> \
 
 ## 6. Solver License Management (Hexaly BYOL)
 
-Phase 7.4 (D-01) introduced an instance-level platform license model for Hexaly. The deploy operator mounts a single `.lic` file (BYOL) at `/etc/jaot/hexaly.lic` into the `celery_worker_hexaly` container. There is no per-organization license upload, no database table for licenses, and no encryption key rotation — the license is a plaintext file on the deploy host.
+Hexaly uses an instance-level platform license. The deploy operator mounts a single `.lic` file (BYOL) at `/etc/jaot/hexaly.lic` into the `celery_worker_hexaly` container. There is no per-organization license upload, no database table for licenses, and no encryption key rotation — the license is a plaintext file on the deploy host.
 
 ### 6.1 Hexaly Worker Recovery
 
 The `celery_worker_hexaly` service runs a dedicated Docker image (`jaot-worker-hexaly`) that carries the `hexaly` SDK. The base `jaot-worker` image does NOT have the SDK — routing a Hexaly task to a base worker would fail with `Hexaly SDK is not installed on this worker`.
 
-At container startup `HexalyAdapter.__init__` reads `/etc/jaot/hexaly.lic` and fails fast (RuntimeError → Docker healthcheck marks the container unhealthy) if the file is missing or already expired. Other workers (default/scip/highs) are unaffected.
+At container startup `HexalyAdapter.__init__` reads `/etc/jaot/hexaly.lic` and fails fast (RuntimeError → Docker healthcheck marks the container unhealthy) if the file is missing or already expired. The other workers are unaffected.
 
 **Verify the Hexaly worker is healthy:**
 
 ```bash
 docker inspect --format='{{.State.Health.Status}}' jaot_prod_celery_hexaly
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml logs --tail=50 celery_worker_hexaly | grep -E "Q solve_hexaly|ready"
+docker logs --tail=50 jaot_prod_celery_hexaly 2>&1 | grep -E "solve_hexaly|ready"
 ```
 
 Expected log lines at worker startup:
@@ -699,19 +637,18 @@ Platform Hexaly license loaded: fingerprint=<8-hex> expires_at=...
 **Restart only the Hexaly worker:**
 
 ```bash
-cd /opt/jaot
-docker compose -f deploy/docker-compose.prod.yml up -d --no-deps celery_worker_hexaly
+$COMPOSE --profile hexaly up -d --no-deps celery_worker_hexaly
 ```
 
-**Pull a new image after a CI build:**
+**Build the image.** Neither compose file builds `jaot-worker-hexaly` and CI does not publish it. Build it on the host from `deploy/docker/Dockerfile.worker.hexaly`, which extends the base worker image (built by a normal deploy) and installs `requirements-hexaly.txt`, then start the worker:
 
 ```bash
 cd /opt/jaot
-docker compose -f deploy/docker-compose.prod.yml --env-file .env.production pull celery_worker_hexaly
-docker compose -f deploy/docker-compose.prod.yml --env-file .env.production up -d --no-deps celery_worker_hexaly
+docker build -f deploy/docker/Dockerfile.worker.hexaly -t ghcr.io/avallavall/jaot-worker-hexaly:latest .
+$COMPOSE --profile hexaly up -d --no-deps celery_worker_hexaly
 ```
 
-**If the Hexaly image is missing from the registry:** build it from `deploy/docker/Dockerfile.worker.hexaly` (it extends the base worker image and installs `requirements-hexaly.txt`) and push it to your registry. Deployments without Hexaly can leave the service absent or scale to zero — no image publish, no pull failure, the rest of the stack is unaffected.
+Rebuild it after a deploy that changes the worker code: the deploy workflow rebuilds the base worker image but not this one. Deployments without Hexaly leave the profile off; the rest of the stack is unaffected.
 
 ### 6.2 `hexaly` Wheel Source
 
@@ -734,7 +671,7 @@ The Hexaly worker image installs the pinned SDK from `requirements-hexaly.txt` (
 4. **Restart the Hexaly worker** so `HexalyAdapter.__init__` picks up the new file:
    ```bash
    cd /opt/jaot
-   docker compose -f deploy/docker-compose.prod.yml --env-file .env.production up -d --no-deps celery_worker_hexaly
+   $COMPOSE --profile hexaly up -d --no-deps celery_worker_hexaly
    ```
 5. **Verify the worker is healthy** (see §6.1 above). The startup log should include `Platform Hexaly license loaded` with the file's sha256-prefix fingerprint and parsed `expires_at`.
 6. **Per-solve activation:** `hexaly_license_scope()` injects the license plaintext into `HX_LICENSE_CONTENT` for the duration of the solve only, then clears it — defense-in-depth so a leaked exception cannot carry the license to the next task on the same worker process.
@@ -756,7 +693,7 @@ License rotation = swap the `.lic` file on the deploy host and restart the Hexal
 2. **Restart the Hexaly worker:**
    ```bash
    cd /opt/jaot
-   docker compose -f deploy/docker-compose.prod.yml --env-file .env.production up -d --no-deps celery_worker_hexaly
+   $COMPOSE --profile hexaly up -d --no-deps celery_worker_hexaly
    ```
 
 3. **Confirm the worker picked up the new license** — the startup log must show the new fingerprint (sha256[:8] of the new `.lic`):
@@ -776,7 +713,7 @@ License rotation = swap the `.lic` file on the deploy host and restart the Hexal
 ### 7.1 Dry-Run Restore (Validate Without Restoring)
 
 ```bash
-/opt/jaot/deploy/restore.sh --dry-run /opt/jaot/backups/daily/jaot_2026-03-25_0300.dump
+bash /opt/jaot/deploy/restore.sh --dry-run /opt/jaot/backups/daily/jaot_2026-03-25_0300.dump
 ```
 
 This:
@@ -789,15 +726,13 @@ This:
 ### 7.2 Verify Backup Integrity
 
 ```bash
-# Validate that a backup file is readable by pg_restore
-docker exec -i jaot_prod_postgres pg_restore --list < /opt/jaot/backups/daily/jaot_2026-03-25_0300.dump > /dev/null
+# Read the whole archive, not just its table of contents: this is the check backup.sh runs.
+# (`pg_restore --list` passes a dump that was truncated mid-write.)
+docker exec -i jaot_prod_postgres pg_restore -f /dev/null < /opt/jaot/backups/daily/jaot_2026-03-25_0300.dump
 echo $?  # 0 = valid, non-zero = corrupt
 
 # Check file size (should be non-zero, typically several MB)
 ls -lh /opt/jaot/backups/daily/
-
-# If pg_restore is available on the host (outside Docker)
-pg_restore --list /opt/jaot/backups/daily/jaot_2026-03-25_0300.dump > /dev/null
 ```
 
 ### 7.3 Backup Schedule and Retention
@@ -814,7 +749,7 @@ Install or reinstall the cron job:
 /opt/jaot/deploy/backup.sh --install-cron
 ```
 
-**Backup format:** `pg_dump` custom format (`-Fc`), compressed by default, supports parallel restore.
+**Backup format:** `pg_dump` custom format (`-Fc`), compressed by default, supports parallel restore. `backup.sh` writes the dump as `.partial`, reads it back in full, and only then names it `.dump`; one that fails the check is kept as `.corrupt` and never restored or pruned by the scripts.
 
 **Retention policy:**
 
@@ -848,6 +783,8 @@ tail -50 /opt/jaot/backups/backup.log
 crontab -l | grep backup
 ```
 
+Each successful run also writes `jaot_backup_last_success_timestamp_seconds` to `/opt/jaot/backups/metrics/jaot_backup.prom`, which node-exporter exposes. The `BackupTooOld` and `BackupMetricAbsent` alerts fire from it.
+
 ### 7.5 Manual Backup
 
 ```bash
@@ -864,39 +801,36 @@ crontab -l | grep backup
 ## Quick Reference: Emergency Commands
 
 ```bash
-# SSH into the server
-ssh -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP>
+# On the server, once per shell
+cd /opt/jaot
+COMPOSE="docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.home.yml --env-file .env.production"
 
-# Check all service health (from local machine)
-./deploy/deploy.sh status
+# Check all containers
+$COMPOSE ps
 
-# Check all containers (from the server)
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml ps
+# Restart everything
+$COMPOSE down && $COMPOSE up -d
 
-# Restart everything (from the server)
-cd /opt/jaot && docker compose -f deploy/docker-compose.prod.yml down && docker compose -f deploy/docker-compose.prod.yml up -d
+# Roll back: revert the commit on main and let the deploy workflow run (see 3.1)
 
-# Rollback deploy (from local machine)
-./deploy/deploy.sh rollback
+# List backups
+bash /opt/jaot/deploy/restore.sh --list
 
-# List backups (from the server)
-/opt/jaot/deploy/restore.sh --list
+# Restore latest daily backup
+bash /opt/jaot/deploy/restore.sh $(ls -1t /opt/jaot/backups/daily/*.dump* | head -1)
 
-# Restore latest daily backup (from the server)
-/opt/jaot/deploy/restore.sh $(ls -1t /opt/jaot/backups/daily/*.dump* | head -1)
+# Restore from offsite
+bash /opt/jaot/deploy/restore.sh --from-offsite
 
-# Restore from offsite (from the server)
-/opt/jaot/deploy/restore.sh --from-offsite
-
-# View live logs (from the server)
-docker compose -f /opt/jaot/deploy/docker-compose.prod.yml logs -f api celery_worker
+# View live logs
+$COMPOSE logs -f api celery_worker_default celery_worker_scip
 
 # Open Grafana (from local machine, then visit http://localhost:3001)
-ssh -L 3001:127.0.0.1:3001 -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP>
+ssh -L 3001:127.0.0.1:3001 <user>@<your-server>
 
-# Open Alertmanager (from local machine, then visit http://localhost:9093)
-ssh -L 9093:127.0.0.1:9093 -i ~/.ssh/id_ed25519_jaot jaot@<SERVER_IP>
+# Firing alerts (Alertmanager has no published port)
+docker exec jaot_prod_alertmanager amtool alert query --alertmanager.url=http://localhost:9093
 
-# Free disk space (from the server)
+# Free disk space
 docker system prune -f --filter 'until=168h' && docker image prune -a -f
 ```

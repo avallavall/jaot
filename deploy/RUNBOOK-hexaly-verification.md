@@ -9,21 +9,18 @@
 > below are the expected procedure and verification criteria to run on the
 > first Hexaly-enabled deployment. Check off items as you execute them then.
 
-**Scope:** Closes Phase 7 HUMAN-UAT items #1 (runtime `.lic` solve) and #5
-(Celery beat 24h tick). Run this runbook on the first deploy of a
-Hexaly-worker-enabled release (i.e. `jaot-worker-hexaly:<sha>` present in
-`docker-compose.prod.yml`) where a real `.lic` file is available.
+**Scope:** Two checks that need a real license: a runtime Hexaly solve, and the
+daily Celery beat expiry sweep. Run this runbook on the first deployment that
+starts the Hexaly worker (compose profile `hexaly`) with a real `.lic` file.
 
 **Prerequisites:**
 
-- Production (or staging) server with
-  `docker-compose -f deploy/docker-compose.prod.yml` up
+- A server with the stack up (see `docs/operations/DEPLOYMENT.md`)
 - A valid Hexaly `.lic` file mounted at `/etc/jaot/hexaly.lic` (see
   `DISASTER-RECOVERY.md §6.3`) — the container must report healthy before
   starting these checks
-- `jaot-worker-hexaly` container healthy (see section 0)
-- SSH access as user `jaot` to the server
-- `kubectl`-free environment — we use `docker exec` and `docker logs` directly
+- `jaot_prod_celery_hexaly` container healthy (see section 0)
+- Shell access to the server; every command below runs there
 
 ---
 
@@ -38,10 +35,9 @@ Hexaly-worker-enabled release (i.e. `jaot-worker-hexaly:<sha>` present in
 
 ## 0. Preflight — Hexaly worker healthy
 
-1. SSH to the server:
+1. On the server:
 
    ```bash
-   ssh -i ~/.ssh/id_ed25519_ci jaot@<SERVER_IP>
    cd /opt/jaot
    ```
 
@@ -64,10 +60,10 @@ Hexaly-worker-enabled release (i.e. `jaot-worker-hexaly:<sha>` present in
 4. Verify the Hexaly worker is running:
 
    ```bash
-   docker compose -f deploy/docker-compose.prod.yml ps celery_worker_hexaly
+   docker inspect --format='{{.State.Status}} {{.State.Health.Status}}' jaot_prod_celery_hexaly
    ```
 
-   **Expected:** state = `running` (Up), health = `healthy`.
+   **Expected:** `running healthy`.
 
 5. Check `/health/status`:
 
@@ -78,7 +74,7 @@ Hexaly-worker-enabled release (i.e. `jaot-worker-hexaly:<sha>` present in
    **Expected:**
 
    ```json
-   {"name": "solver_worker_hexaly", "status": "healthy", "message": null}
+   {"name": "solver_worker_hexaly", "status": "healthy", "message": null, "latency_ms": ...}
    ```
 
    **If `status: degraded`:** inspect worker logs
@@ -88,8 +84,6 @@ Hexaly-worker-enabled release (i.e. `jaot-worker-hexaly:<sha>` present in
 ---
 
 ## 1. Runtime Hexaly solve end-to-end with a real `.lic`
-
-Closes **07-HUMAN-UAT.md item #1**.
 
 The activation model is instance-level: the `.lic` is mounted at worker
 startup (see `DISASTER-RECOVERY.md §6.3`). There is no per-organization
@@ -107,37 +101,41 @@ can request a Hexaly solve.
      -d '{
        "solver_name": "hexaly",
        "variables": [
-         {"name": "x", "type": "continuous", "lb": 0, "ub": 10},
-         {"name": "y", "type": "continuous", "lb": 0, "ub": 10}
+         {"name": "x", "type": "continuous", "lower_bound": 0, "upper_bound": 10},
+         {"name": "y", "type": "continuous", "lower_bound": 0, "upper_bound": 10}
        ],
        "constraints": [
-         {"expression": "x + y", "operator": "<=", "rhs": 10}
+         {"expression": "x + y <= 10"}
        ],
-       "objective": {"expression": "x * y", "direction": "maximize"}
+       "objective": {"expression": "x * y", "sense": "maximize"}
      }'
    ```
 
-   **Expected:** HTTP 202 with `{"task_id": "tsk_...", "status": "queued"}`.
+   **Expected:** HTTP 200 with a `task_id`, an `execution_id`, a `poll_url` and
+   `"status": "pending"`.
 
 2. Poll the task to completion:
 
    ```bash
-   TASK_ID=tsk_xxx  # from step 1
+   TASK_ID=<task_id>  # from step 1
    curl -s "https://jaot.io/api/v2/solve/async/$TASK_ID" \
      -H "Authorization: Bearer $OWNER_API_KEY" | jq
    ```
 
-   **Expected result on first activation** — after ≤60s (Hexaly time limit,
-   configurable via `hexaly_default_time_limit_seconds` in PlatformSettings):
+   **Expected result on first activation** — within the Hexaly time limit
+   (`hexaly_default_time_limit_seconds` in PlatformSettings, default 300 s) the
+   status goes from `pending` / `running` to:
 
    ```json
    {
-     "status": "OPTIMAL",
+     "status": "completed",
      "solver_used": "hexaly",
      "objective_value": 25.0,
-     "variable_values": {"x": 5.0, "y": 5.0}
+     "result": { ... }
    }
    ```
+
+   The variable values (x = 5, y = 5) are inside `result`.
 
    **Tolerance:** `objective_value` within ±1e-3 of 25.0; `x + y` within
    ±1e-4 of 10.
@@ -153,9 +151,10 @@ can request a Hexaly solve.
    # 3b. Plaintext not in Hexaly worker logs
    docker logs jaot_prod_celery_hexaly 2>&1 | grep -c "BEGIN HEXALY" || true
 
-   # 3c. Plaintext not in Celery result backend (Redis)
-   docker exec jaot_prod_redis redis-cli --scan --pattern 'celery-task-meta-*' \
-     | xargs -I {} docker exec jaot_prod_redis redis-cli GET {} \
+   # 3c. Plaintext not in Celery result backend (Redis; it needs the password)
+   REDIS_PASSWORD=$(grep '^REDIS_PASSWORD=' /opt/jaot/.env.production | cut -d= -f2-)
+   docker exec -e REDISCLI_AUTH="$REDIS_PASSWORD" jaot_prod_redis redis-cli --scan --pattern 'celery-task-meta-*' \
+     | xargs -I {} docker exec -e REDISCLI_AUTH="$REDIS_PASSWORD" jaot_prod_redis redis-cli GET {} \
      | grep -c "BEGIN HEXALY" || true
 
    # 3d. Plaintext not in audit_logs
@@ -170,8 +169,8 @@ can request a Hexaly solve.
 
 ### Exit criteria (Item #1)
 
-- [ ] Step 1 returns HTTP 202 with a valid task id
-- [ ] Step 2 poll returns `status: OPTIMAL`, `objective_value ≈ 25.0`,
+- [ ] Step 1 returns HTTP 200 with a task id
+- [ ] Step 2 poll returns `status: completed`, `objective_value ≈ 25.0`,
       `solver_used: "hexaly"`
 - [ ] Step 3 all 4 plaintext-hygiene checks return 0
 - [ ] Record Test #1 `result: [pass]` in the Hexaly UAT checklist
@@ -194,22 +193,20 @@ can request a Hexaly solve.
 
 ## 2. Celery Beat 24h tick — expiry notification + Prometheus
 
-Closes **07-HUMAN-UAT.md item #5**.
-
 The `hexaly_platform_license_expiry_sweep` Celery Beat task reads the
 instance-level `.lic` file directly (no database row) and updates the
 `HEXALY_LICENSE_DAYS_REMAINING` Prometheus gauge.
 
 ### Steps
 
-1. Place a `.lic` file whose `EXPIRES=` line is within the 7-day warning
-   window (3 days out is convenient for testing), then restart the worker so
+1. Place a `.lic` file whose `EXPIRES=` line is within the 30-day alert
+   threshold (3 days out is convenient for testing), then restart the worker so
    `HexalyAdapter.__init__` loads it.
 
 2. Trigger the beat task manually (don't wait 24h):
 
    ```bash
-   docker exec jaot_prod_celery_beat celery -A app.shared.core.celery_app \
+   docker exec jaot_prod_beat celery -A app.shared.core.celery_app \
      call hexaly_platform_license_expiry_sweep
    ```
 
@@ -246,7 +243,7 @@ instance-level `.lic` file directly (no database row) and updates the
 
 ### Troubleshooting
 
-- **Beat task never runs:** `docker logs jaot_prod_celery_beat` should show
+- **Beat task never runs:** `docker logs jaot_prod_beat` should show
   `hexaly_platform_license_expiry_sweep` in the `beat_schedule`. If missing,
   check `app/shared/core/celery_app.py::beat_schedule`.
 - **Gauge is -1 (sentinel):** the `.lic` file is missing from the mount path
@@ -261,7 +258,6 @@ instance-level `.lic` file directly (no database row) and updates the
 - [ ] Section 0 preflight green
 - [ ] Section 1 Exit criteria all checked
 - [ ] Section 2 Exit criteria all checked
-- [ ] `07-HUMAN-UAT.md` frontmatter updated to `status: resolved`
 
 ## Version
 
