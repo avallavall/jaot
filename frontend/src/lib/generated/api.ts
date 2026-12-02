@@ -903,7 +903,8 @@ export interface paths {
          *
          *     Needs the current password. Every other session of the account ends: its
          *     refresh token is revoked, so it lasts at most until its access token
-         *     expires. The session that made the change keeps working.
+         *     expires. The session that made the change keeps working. API keys are not
+         *     sessions and keep working too; they are revoked on their own page.
          */
         post: operations["change_password_api_v2_auth_password_post"];
         delete?: never;
