@@ -115,7 +115,9 @@ sequenceDiagram
 - **Change email** — `POST /auth/email` with `new_email` and `current_password`.
   Nothing changes yet. A token of type `email_change` goes to the new address.
   It carries fingerprints of the current address and password, so it works once
-  and dies if the password changes first. The current address gets a notice.
+  and dies if the password changes first. It also carries a nonce stored in
+  `users.email_change_nonce`: asking again stores a new one, so only the latest
+  link works, and using a link clears it. The current address gets a notice.
   Opening the link calls `POST /auth/verify-email`, which switches the address
   and marks it verified (409 `auth.email_taken` if another account took it in
   between).

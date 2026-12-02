@@ -689,13 +689,19 @@ def _apply_email_change(db: Session, user: User, payload: dict[str, Any]) -> Ver
     still has the address and the password it had when the change was asked for:
     once the switch happens, the same link no longer matches, and a password
     change in between ends it.
+
+    It must also be the latest link the account asked for. Someone who mistypes
+    the new address and asks again must not leave the first link working in a
+    stranger's inbox, and a change made and then undone must not bring an old
+    link back to life.
     """
     new_email = payload.get("email")
     if not isinstance(new_email, str) or not new_email:
         raise _invalid_verification_link()
     same_email = payload.get("ef") == JWTService.email_fingerprint(user.email)
     same_password = payload.get("pwf") == JWTService.password_fingerprint(user.password_hash)
-    if not (same_email and same_password):
+    latest = bool(user.email_change_nonce) and payload.get("n") == user.email_change_nonce
+    if not (same_email and same_password and latest):
         raise _invalid_verification_link()
 
     taken = db.query(User.id).filter(User.email == new_email, User.id != user.id).first()
@@ -705,6 +711,7 @@ def _apply_email_change(db: Session, user: User, payload: dict[str, Any]) -> Ver
     user.email = new_email
     user.email_verified = True
     user.email_verified_at = utcnow()
+    user.email_change_nonce = None
     try:
         db.commit()
     except IntegrityError:
@@ -1214,8 +1221,13 @@ def request_email_change(
 
     from app.services import email_layout
 
+    # Stored before the email goes out: from here on, only this link is good.
+    nonce = secrets.token_urlsafe(16)
+    user.email_change_nonce = nonce
+    db.commit()
+
     token = JWTService.create_email_change_token(
-        user.id, new_email, user.email, user.password_hash, db=db
+        user.id, new_email, user.email, user.password_hash, nonce, db=db
     )
     confirm_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
     subject, html = email_layout.email_change_confirm(confirm_url, user.locale)

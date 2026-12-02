@@ -35,6 +35,9 @@ class User(Base):
     email_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # The one email-change link that is still good. Asking for a change writes a
+    # new value, which ends any link sent before; using the link clears it.
+    email_change_nonce: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     # GDPR / Terms of Service
     tos_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

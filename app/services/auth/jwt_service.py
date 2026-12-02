@@ -183,6 +183,7 @@ class JWTService:
         new_email: str,
         current_email: str,
         password_hash: str | None,
+        nonce: str,
         db: Session | None = None,
     ) -> str:
         """Create the token that confirms a new email address (24 hours).
@@ -190,7 +191,9 @@ class JWTService:
         The link goes to the new address. The account switches to it only when
         someone opens the link. The token carries fingerprints of the current
         address and password, so it is spent once the switch happens, and it
-        dies if the password changes first.
+        dies if the password changes first. It also carries the nonce stored on
+        the account (``users.email_change_nonce``): a later request stores a new
+        one, which ends this link.
         """
         now = datetime.now(timezone.utc)
         payload = {
@@ -199,6 +202,7 @@ class JWTService:
             "email": new_email,
             "ef": JWTService.email_fingerprint(current_email),
             "pwf": JWTService.password_fingerprint(password_hash),
+            "n": nonce,
             "exp": now + timedelta(hours=24),
             "iat": now,
         }

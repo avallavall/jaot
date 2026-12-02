@@ -450,6 +450,77 @@ class TestChangeEmail:
         assert again.status_code == 400
         assert again.json()["code"] == "auth.verification_link_invalid"
 
+    def _confirm_tokens(self, outbox, to: str) -> list[str]:
+        # The notice to the current address goes to the same inbox and has no token.
+        return [
+            _token_of(_link_in(mail["html"]))
+            for mail in outbox
+            if mail["to"] == to and _LINK.search(mail["html"])
+        ]
+
+    # CONTRACT-TEST: asking again ends the email-change link sent before
+    def test_asking_again_ends_the_earlier_link(self, client, db_session, outbox):
+        """A mistyped address must not keep a working link in a stranger's inbox."""
+        user = _make_user(db_session)
+        _sign_in(client)
+        assert self._ask(client, new_email="mvoed@example.com").status_code == 200
+        assert self._ask(client).status_code == 200
+        (mistyped,) = self._confirm_tokens(outbox, "mvoed@example.com")
+        (intended,) = self._confirm_tokens(outbox, NEW_EMAIL)
+
+        refused = client.post("/api/v2/auth/verify-email", json={"token": mistyped})
+
+        assert refused.status_code == 400
+        assert refused.json()["code"] == "auth.verification_link_invalid"
+        db_session.refresh(user)
+        assert user.email == EMAIL
+        opened = client.post("/api/v2/auth/verify-email", json={"token": intended})
+        assert opened.status_code == 200, opened.text
+        db_session.refresh(user)
+        assert user.email == NEW_EMAIL
+
+    def test_a_change_made_and_undone_does_not_revive_the_first_link(
+        self, client, db_session, outbox
+    ):
+        """Back on the old address, the first link matched the account again."""
+        user = _make_user(db_session)
+        _sign_in(client)
+        self._ask(client)
+        (first,) = self._confirm_tokens(outbox, NEW_EMAIL)
+        assert client.post("/api/v2/auth/verify-email", json={"token": first}).status_code == 200
+        assert self._ask(client, new_email=EMAIL).status_code == 200
+        (back,) = self._confirm_tokens(outbox, EMAIL)
+        assert client.post("/api/v2/auth/verify-email", json={"token": back}).status_code == 200
+
+        again = client.post("/api/v2/auth/verify-email", json={"token": first})
+
+        assert again.status_code == 400
+        db_session.refresh(user)
+        assert user.email == EMAIL
+        assert user.email_change_nonce is None, "a used link leaves nothing pending"
+
+    def test_a_link_that_names_no_request_is_refused(self, client, db_session):
+        """A well-signed token with no nonce, as one sent before the nonce existed."""
+        user = _make_user(db_session)
+        token = JWTService._encode(
+            {
+                "sub": user.id,
+                "type": "email_change",
+                "email": NEW_EMAIL,
+                "ef": JWTService.email_fingerprint(user.email),
+                "pwf": JWTService.password_fingerprint(user.password_hash),
+                "exp": utcnow() + timedelta(hours=1),
+                "iat": utcnow(),
+            },
+            None,
+        )
+
+        response = client.post("/api/v2/auth/verify-email", json={"token": token})
+
+        assert response.status_code == 400
+        db_session.refresh(user)
+        assert user.email == EMAIL
+
     def test_a_password_change_ends_a_pending_link(self, client, db_session, outbox):
         user = _make_user(db_session)
         _sign_in(client)
