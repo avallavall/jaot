@@ -7,8 +7,7 @@ from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse, Response
 
 from app.api.deps import DBSession
-from app.api.v2.auth import get_current_organization, get_current_user
-from app.config import settings
+from app.api.v2.auth import clear_session_cookies, get_current_organization, get_current_user
 from app.models import Organization, User
 from app.schemas.gdpr import AccountDeleteRequest
 from app.services.auth import PasswordService
@@ -16,9 +15,6 @@ from app.services.gdpr_service import delete_user_account, export_user_data
 from app.shared.core.http_errors import CodedHTTPException
 
 logger = logging.getLogger(__name__)
-
-# Cookie security: derive from DEBUG setting (secure=True in production)
-_cookie_secure = not settings.DEBUG
 
 router = APIRouter(prefix="/user")
 
@@ -72,12 +68,9 @@ def delete_account(
     delete_user_account(db, user)
     db.commit()
 
-    # Build response -- clear auth cookies
+    # Build response -- clear the session cookies and the session hint
     response = JSONResponse(
         content={"success": True, "message": "Account deleted successfully"},
     )
-    response.delete_cookie("jaot_access_token", path="/", secure=_cookie_secure, samesite="lax")
-    response.delete_cookie(
-        "jaot_refresh_token", path="/api/v2/auth", secure=_cookie_secure, samesite="lax"
-    )
+    clear_session_cookies(response)
     return response

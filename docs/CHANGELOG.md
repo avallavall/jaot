@@ -36,11 +36,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 - **Refusal fallback for the AI assistant.** When Sonnet 5.5 or Opus 5.5 declines a request, Anthropic answers it with another model inside the same call, so a harmless request that is declined by mistake still gets an answer.
 - **Filter, search and sort the run lists.** The executions list and a trigger's run history can be filtered by solver, searched by run id or model name, and sorted by date, duration or objective; runs with no duration or objective sort last. A trigger's history also shows the solver and objective of each run.
 - **Solve analytics per solver.** A "By solver" tab shows each solver's runs, failures, success rate and average and median time, under its brand name. The status chart and the comparison table say verdicts in words ("Out of time") instead of raw codes.
+- **Change your password and email address from My Profile.** Both need the current password. A new password signs out your other sessions; a new address takes effect when you open the link sent to it, and the old address is told about the change.
+- **Send the verification email again.** The banner for an unverified address has a button for it, so a lost email no longer leaves the account unverified for good.
+- **Accounts an administrator creates get an invitation.** The person receives a link to choose a password (valid 7 days), and the users page can send it again. Before, such an account had no way to sign in.
 
 ### Changed
 - **The cookie banner is a notice.** JAOT sets essential cookies only, so the banner says so and has one OK button. The accept-or-reject choice and the "Cookie Settings" link are gone, and the privacy policy no longer describes a cookie choice.
 - **The AI assistant runs on Claude Sonnet 5.5 / Opus 5.5.** Sonnet 5.5 costs the same per token as Sonnet 5 and Opus 5.5 costs 20% less than Opus 5. A data-only migration moves existing installs and leaves a model you pinned on purpose alone.
 - **The cost of Sonnet 5 is counted at its real price.** JAOT counted it at $3/$15 per million tokens; Anthropic kept the $2/$10 launch price. The monthly budget fills more slowly for installs that stay on Sonnet 5.
+- **Public pages make no sign-in calls for visitors who are not signed in.** Each page view used to try three calls that failed and logged errors in the browser console.
+- **Creating a user in the admin panel needs an email address.** It is where the invitation goes; a user created without one, or edited to have none, used to fail with a server error.
 
 ### Removed
 - **Plausible analytics.** The three Plausible containers, the tracking script on the public pages and the `PLAUSIBLE_*` settings are gone, and the privacy policy no longer names it. A production host now runs 24 containers instead of 27. An existing server keeps the old containers and volumes until you remove them by hand.

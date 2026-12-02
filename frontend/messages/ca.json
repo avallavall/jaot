@@ -1295,8 +1295,6 @@
     "resetPassword": {
       "brandName": "JAOT",
       "subtitle": "Estableix una nova contrasenya",
-      "invalidLinkTitle": "Enllaç no vàlid",
-      "invalidLinkMessage": "Aquest enllaç de restabliment no és vàlid o li falta el token. Sol·licita'n un de nou.",
       "requestNewLink": "Sol·licitar nou enllaç",
       "passwordLabel": "Nova contrasenya",
       "passwordPlaceholder": "Com a mínim 12 caràcters",
@@ -1306,10 +1304,20 @@
       "resetting": "Restablint...",
       "successMessage": "La teva contrasenya s'ha restablert correctament. Ja pots iniciar sessió amb la teva nova contrasenya.",
       "goToLogin": "Anar a l'inici de sessió",
-      "invalidResetLink": "Enllaç no vàlid. Sol·licita'n un de nou.",
       "passwordsNoMatch": "Les contrasenyes no coincideixen",
       "passwordMinLength": "La contrasenya ha de tenir com a mínim 12 caràcters",
-      "resetFailed": "Error en restablir. L'enllaç pot haver expirat."
+      "resetFailed": "Error en restablir. L'enllaç pot haver expirat.",
+      "incompleteTitle": "Aquest enllaç està incomplet",
+      "incompleteMessage": "L'enllaç no té codi de restabliment o li falta una part. Alguns programes de correu tallen els enllaços llargs. Demana'n un de nou.",
+      "expiredTitle": "Aquest enllaç ha caducat",
+      "expiredMessage": "Un enllaç de restabliment funciona durant una hora. Demana'n un de nou.",
+      "inviteExpiredTitle": "Aquesta invitació ha caducat",
+      "inviteExpiredMessage": "Una invitació funciona durant 7 dies. Demana a l'administrador d'aquest lloc que te n'enviï una de nova.",
+      "inviteSubtitle": "Tria una contrasenya per al teu nou compte",
+      "inviteSubmit": "Desar la contrasenya",
+      "inviteSubmitting": "Desant...",
+      "inviteSuccess": "La teva contrasenya està desada. Ja pots iniciar la sessió.",
+      "passwordTooSimple": "Aquesta contrasenya només porta lletres minúscules. Afegeix una majúscula, un número o un símbol."
     },
     "verifyEmail": {
       "brandName": "JAOT",
@@ -1320,7 +1328,8 @@
       "invalidLink": "Enllaç de verificació no vàlid. No s'ha proporcionat cap token.",
       "defaultSuccess": "El teu correu electrònic s'ha verificat correctament.",
       "defaultError": "La verificació ha fallat. Torna-ho a provar.",
-      "verificationFailed": "La verificació ha fallat. L'enllaç pot haver expirat."
+      "verificationFailed": "La verificació ha fallat. L'enllaç pot haver expirat.",
+      "emailChanged": "La teva adreça de correu ara és {email}. Fes-la servir per iniciar la sessió."
     },
     "join": {
       "processing": "Processant la teva invitació...",
@@ -1339,7 +1348,12 @@
       "signOutAndCreate": "Tancar la sessió i crear un compte"
     },
     "emailBanner": {
-      "message": "Verifica el teu correu electrònic. Busca l'enllaç de verificació a la teva safata d'entrada."
+      "message": "Verifica el teu correu electrònic. Busca l'enllaç de verificació a la teva safata d'entrada.",
+      "resend": "Tornar a enviar el correu",
+      "sending": "Enviant...",
+      "sent": "Hem enviat un nou enllaç de verificació a {email}. Funciona durant 24 hores.",
+      "sendFailed": "No s'ha pogut enviar el correu. Torna-ho a provar més tard.",
+      "alreadyVerified": "La teva adreça de correu ja està verificada."
     },
     "protectedRoute": {
       "loading": "Carregant..."
@@ -2092,6 +2106,32 @@
       "permanentlyDelete": "Eliminar Compte Permanentment",
       "deleting": "Eliminant...",
       "deleteError": "Error en eliminar el compte"
+    },
+    "accountSecurity": {
+      "title": "Inici de sessió i seguretat",
+      "description": "Canvia la teva contrasenya o l'adreça de correu amb què inicies la sessió.",
+      "passwordTitle": "Contrasenya",
+      "passwordDescription": "Necessites la teva contrasenya actual. Quan la contrasenya canvia, es tanquen les teves altres sessions.",
+      "currentPassword": "Contrasenya actual",
+      "newPassword": "Nova contrasenya",
+      "newPasswordPlaceholder": "Almenys 12 caràcters",
+      "confirmPassword": "Confirma la nova contrasenya",
+      "changePassword": "Canviar la contrasenya",
+      "saving": "Desant...",
+      "passwordsNoMatch": "Les noves contrasenyes no coincideixen.",
+      "passwordMinLength": "La nova contrasenya necessita almenys 12 caràcters.",
+      "passwordTooSimple": "Aquesta contrasenya només porta lletres minúscules. Afegeix una majúscula, un número o un símbol.",
+      "passwordChanged": "La teva contrasenya ha canviat. Les teves altres sessions s'han tancat.",
+      "passwordChangeFailed": "No s'ha pogut canviar la contrasenya. Torna-ho a provar.",
+      "emailTitle": "Adreça de correu",
+      "currentEmail": "Inicies la sessió amb {email}.",
+      "notVerified": "Aquesta adreça encara no està verificada.",
+      "emailDescription": "Enviem un enllaç a la nova adreça. El teu compte passa a fer-la servir quan obres aquest enllaç. També avisem la teva adreça actual.",
+      "newEmail": "Nova adreça de correu",
+      "changeEmail": "Canviar el correu",
+      "emailLinkSent": "Hem enviat un enllaç de confirmació a {email}. La teva adreça canvia quan l'obris.",
+      "emailNotSent": "No s'ha pogut enviar el correu de confirmació. Torna-ho a provar més tard.",
+      "emailChangeFailed": "No s'ha pogut canviar l'adreça de correu. Torna-ho a provar."
     }
   },
   "admin": {
@@ -2402,7 +2442,11 @@
       "pageOf": "Pàgina {page} de {totalPages}",
       "operationFailed": "L'operació ha fallat. Torna-ho a provar.",
       "loadError": "No s'ha pogut carregar. Torna-ho a provar.",
-      "retry": "Torna-ho a provar"
+      "retry": "Torna-ho a provar",
+      "invitationHint": "La persona rep un correu amb un enllaç per triar una contrasenya.",
+      "invitationSent": "S'ha enviat una invitació a {email}.",
+      "invitationNotSent": "No s'ha pogut enviar el correu d'invitació. Revisa la configuració del correu i fes servir \"Enviar invitació\".",
+      "sendInvitation": "Enviar invitació"
     },
     "marketplace": {
       "platformTotals": "Analitiques globals del marketplace",
@@ -4766,7 +4810,14 @@
         "verification_link_invalid": "Aquest enllaç de verificació no és vàlid.",
         "reset_link_invalid": "Aquest enllaç de restabliment ha caducat o no és vàlid.",
         "sign_in_rate_minute": "Massa intents d'accés ara mateix. Espera un minut i torna-ho a provar.",
-        "sign_in_rate_day": "Massa intents d'accés des d'aquesta adreça avui. El límit compta la xarxa des d'on entres, no el teu compte, així que es pot compartir amb altres persones de la mateixa connexió. Torna-ho a provar d'aquí a {hours, plural, one {# hora} other {# hores}}."
+        "sign_in_rate_day": "Massa intents d'accés des d'aquesta adreça avui. El límit compta la xarxa des d'on entres, no el teu compte, així que es pot compartir amb altres persones de la mateixa connexió. Torna-ho a provar d'aquí a {hours, plural, one {# hora} other {# hores}}.",
+        "email_taken": "Un altre compte ja fa servir {email}.",
+        "password_not_set": "Aquest compte encara no té contrasenya. Demana a l'administrador d'aquest lloc que t'enviï una invitació.",
+        "wrong_current_password": "La contrasenya actual no és correcta.",
+        "password_unchanged": "La nova contrasenya és igual que l'actual.",
+        "email_unchanged": "Aquesta ja és l'adreça de correu d'aquest compte.",
+        "too_many_attempts": "Massa intents. Espera un minut i torna-ho a provar.",
+        "too_many_emails": "Has demanat massa correus. Torna-ho a provar d'aquí a {minutes, plural, one {# minut} other {# minuts}}."
       },
       "execution": {
         "not_found": "Aquesta execució no existeix, o és d'una altra organització."
@@ -4837,7 +4888,10 @@
         "email_taken": "Un altre compte ja fa servir aquesta adreça de correu.",
         "cannot_demote_self": "No pots treure't el teu propi accés d'administrador. Demana-ho a un altre administrador.",
         "cannot_deactivate_self": "No pots desactivar el compte amb què has iniciat la sessió. Demana-ho a un altre administrador.",
-        "cannot_disable_own_org": "No pots desactivar ni esborrar l'organització a la qual pertanys. Demana-ho a un administrador d'una altra organització."
+        "cannot_disable_own_org": "No pots desactivar ni esborrar l'organització a la qual pertanys. Demana-ho a un administrador d'una altra organització.",
+        "user_has_password": "Aquesta persona ja ha triat una contrasenya. Si l'ha perdut, pot fer servir \"Has oblidat la contrasenya?\".",
+        "user_inactive": "Aquest compte està desactivat. Activa'l abans d'enviar la invitació.",
+        "email_required": "Un compte necessita una adreça de correu."
       },
       "listing": {
         "image_storage_off": "Aquesta instal·lació encara no pot desar imatges, així que els logotips i les captures no estan disponibles. La resta de la teva fitxa funciona. Demana a qui l'administra que configuri l'emmagatzematge d'imatges."

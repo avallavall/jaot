@@ -100,6 +100,62 @@ sequenceDiagram
 - If refresh_token does not exist: 401 (token expired or invalid)
 - Logout: UPDATE refresh_tokens SET revoked_at=now()
 
+## Account self-service (signed in)
+
+- **Change password** — `POST /auth/password` with `current_password` and
+  `new_password`. A wrong current password answers 403
+  (`auth.wrong_current_password`), not 401, because the web client reads 401 as
+  "session expired". Every other refresh token of the user is revoked. The
+  current one (read from the `jaot_refresh_token` cookie, whose path is
+  `/api/v2/auth`) is kept. Other sessions last at most until their access token
+  expires (30 minutes by default). API keys are not sessions and keep working;
+  they are revoked on their own. The change locks the user row first, as
+  `/auth/refresh` and `/auth/reset-password` do, so a rotation in flight cannot
+  leave behind a new token that the revocation misses.
+- **Change email** — `POST /auth/email` with `new_email` and `current_password`.
+  Nothing changes yet. A token of type `email_change` goes to the new address.
+  It carries fingerprints of the current address and password, so it works once
+  and dies if the password changes first. The current address gets a notice.
+  Opening the link calls `POST /auth/verify-email`, which switches the address
+  and marks it verified (409 `auth.email_taken` if another account took it in
+  between).
+- **Resend verification** — `POST /auth/resend-verification`. Signed-in only, so
+  it reveals nothing about which addresses have accounts. A verified address
+  gets `already_verified: true` and no email. Verification tokens now carry an
+  address fingerprint (`ef`): a link sent to an address the account no longer
+  has verifies nothing. Older tokens without `ef` still work.
+- **Rate limits** — `AUTH_ACCOUNT_CHANGE_RATE_LIMIT_PER_MINUTE` / `_PER_DAY`
+  (per user, both changes) and `AUTH_ACCOUNT_EMAIL_RATE_LIMIT_PER_HOUR` (per
+  user, resend and email-change links; email-change links are also counted per
+  new address, so several accounts cannot flood one inbox).
+
+## Admin-created accounts
+
+`POST /admin/users` requires an email address and sends an invitation: a token
+of type `invite` (7 days, same password fingerprint as a reset token, so it works
+once, plus the fingerprint of the address it went to, so it dies if the address
+is corrected) that opens `/reset-password`. `POST /auth/reset-password` accepts it and
+marks the address verified. `POST /admin/users/{id}/invitation` sends it again
+to an active account that still has no password.
+
+## Session hint cookie
+
+`jaot_session=1` (not httpOnly, path `/`, no secret) is set with the session
+cookies on login, signup and refresh, with the refresh cookie's lifetime. It is
+removed on logout, account deletion and any refused refresh. The frontend asks
+`/auth/me` on page load only when the hint, a stored API key or cached sign-in
+info (`jaot_user_info`) is present. Anonymous page views make no auth call. A
+page wrapped in `ProtectedRoute` always asks (`ensureSession`) before it
+redirects to `/login`, and a successful `/auth/me` on a cookie session sets the
+hint when it is missing. That is how a session from before the hint existed is
+found.
+
+## Links in the log (DEBUG only)
+
+Every email that carries a link goes through `send_link_email`
+(`app/services/email_service.py`). With `DEBUG=True` and the console backend, or
+a failed send, the link is logged at INFO. With `DEBUG=False` it is never logged.
+
 ## Relevant Files
 
 - `app/api/v2/auth.py:signup()` — signup + org creation + APIKey

@@ -81,6 +81,9 @@ setup("authenticate", async ({ page }) => {
           if (resp.ok()) {
             await dismissWizard(page);
             await purgeOwnProjects(page);
+            // /auth/me adds the `jaot_session` hint to a session saved before
+            // the hint existed. Save it, or public pages see no session.
+            await page.context().storageState({ path: authFile });
             return;
           }
         } catch {

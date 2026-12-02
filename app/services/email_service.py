@@ -423,6 +423,11 @@ class EmailService:
         )
 
     @classmethod
+    def uses_console(cls) -> bool:
+        """True when no mail server is configured and emails only reach the log."""
+        return isinstance(cls._backend, ConsoleBackend)
+
+    @classmethod
     def send_batch(
         cls,
         recipients: list[str],
@@ -443,3 +448,40 @@ class EmailService:
             if cls.send(to=to, subject=subject, html=html, from_email=from_email, db=db):
                 sent += 1
         return sent
+
+
+def send_link_email(
+    *,
+    to: str,
+    subject: str,
+    html: str,
+    link: str,
+    purpose: str,
+    db: "Session | None" = None,
+) -> bool:
+    """Send an email that carries a link the reader must open. Returns True when sent.
+
+    Used for the verification, password-reset and invitation emails. A local
+    instance usually has no mail server. Its console backend logs the recipient
+    and the subject only, so nobody could verify an address, reset a password or
+    accept an invitation there.
+
+    When ``DEBUG`` is on, the link is logged at INFO if the console backend is in
+    use or the send failed. When ``DEBUG`` is off, the link is never logged: it
+    works as a password for whoever holds it, and production runs with ``DEBUG``
+    off.
+    """
+    from app.config import settings
+
+    try:
+        sent = EmailService.send(to=to, subject=subject, html=html, db=db)
+    except Exception:
+        logger.warning("The %s email could not be sent", purpose, exc_info=True)
+        sent = False
+    else:
+        if not sent:
+            logger.warning("The %s email could not be sent", purpose)
+
+    if settings.DEBUG and (not sent or EmailService.uses_console()):
+        logger.info("[EMAIL LINK] %s link for %s: %s", purpose, to, link)
+    return sent

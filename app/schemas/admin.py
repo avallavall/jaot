@@ -60,7 +60,9 @@ class UserCreate(BaseModel):
 
     organization_id: str
     name: str
-    email: NormalizedEmail | None = None
+    # Required: the column is NOT NULL, so a user without one answered 500. The
+    # address is also where the invitation to choose a password goes.
+    email: NormalizedEmail
     is_admin: bool = False
     can_build_plugins: bool = False
 
@@ -92,8 +94,21 @@ class UserResponse(BaseModel):
     can_build_plugins: bool
     is_active: bool
     created_at: datetime
+    #: False until the person chooses a password (an account an administrator
+    #: created starts without one). The panel offers "Send invitation" then.
+    has_password: bool = False
+    #: Only on the answer to a create: whether the invitation email was sent.
+    invitation_sent: bool | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class InvitationResponse(BaseModel):
+    """The answer to "send the invitation again"."""
+
+    #: False when the mail server refused the email.
+    sent: bool
+    email: str
 
 
 class APIKeyCreate(BaseModel):

@@ -136,7 +136,9 @@ def create_email_invite(
 
     # The invite used to go nowhere: nothing sent it, the response does not
     # carry the token, and the only copy of it was this log line, readable by
-    # anyone with access to the logs. The link is emailed now and never logged.
+    # anyone with access to the logs. The link is emailed now. It reaches the
+    # log only on an instance with DEBUG on and no working mail server (see
+    # send_link_email).
     _send_invite_email(db, str(body.email), plaintext, workspace.name, user.locale)
     logger.info(
         "Email invite created: workspace=%s role=%s invite_id=%s",
@@ -154,16 +156,17 @@ def _send_invite_email(
     """Email the join link. Best effort: the invite exists either way."""
     from app.config import settings  # noqa: PLC0415
     from app.services import email_layout  # noqa: PLC0415
-    from app.services.email_service import EmailService  # noqa: PLC0415
+    from app.services.email_service import send_link_email  # noqa: PLC0415
 
+    join_url = f"{settings.FRONTEND_URL}/join/{token}"
     try:
-        subject, html = email_layout.workspace_invite(
-            f"{settings.FRONTEND_URL}/join/{token}", workspace_name, locale
-        )
-        if not EmailService.send(to=to, subject=subject, html=html, db=db):
-            logger.warning("The workspace invite email could not be sent")
+        subject, html = email_layout.workspace_invite(join_url, workspace_name, locale)
     except Exception:
-        logger.warning("The workspace invite email could not be sent", exc_info=True)
+        logger.warning("The workspace invite email could not be built", exc_info=True)
+        return
+    send_link_email(
+        to=to, subject=subject, html=html, link=join_url, purpose="workspace invite", db=db
+    )
 
 
 # POST /{workspace_id}/invites/link — Create shareable link invite

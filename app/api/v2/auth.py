@@ -10,15 +10,20 @@ import secrets
 from datetime import timedelta
 from typing import Any, cast
 
+import jwt as pyjwt
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import Organization, RefreshToken, User
 from app.schemas.auth import (
+    ChangePasswordRequest,
+    EmailChangeRequest,
     EmailLoginRequest,
+    EmailSentResponse,
     EmailSignupRequest,
     ForgotPasswordRequest,
     LoginRequest,
@@ -30,10 +35,12 @@ from app.schemas.auth import (
     SignupResponse,
     SignupStatusResponse,
     VerifyEmailRequest,
+    VerifyEmailResponse,
 )
 from app.schemas.common import SuccessResponse
 from app.services.auth import APIKeyService, JWTService, PasswordService
 from app.services.auth.password_service import DUMMY_HASH
+from app.services.email_service import EmailService, send_link_email
 from app.services.platform_settings_service import PlatformSettingsService as PSS
 from app.services.workspace_invite_service import (
     add_member_from_invite,
@@ -108,6 +115,83 @@ def _sign_in_rate_limit_or_raise(key: str, limit_per_minute: int, limit_per_day:
 
 # Cookie security: derive from DEBUG setting (secure=True in production)
 _cookie_secure = not settings.DEBUG
+
+#: A cookie the browser's scripts can read. It says "this browser has a session"
+#: and nothing else: its value is always "1". The real session cookies are
+#: httpOnly, so the page could not tell whether to ask /auth/me, and every
+#: anonymous page view made three failing calls (/auth/me, /auth/refresh,
+#: /auth/me). The page asks only when this cookie is there. It is set and
+#: cleared with the session cookies.
+SESSION_HINT_COOKIE = "jaot_session"
+
+
+def _set_session_hint(response: Response, max_age: int) -> None:
+    response.set_cookie(
+        key=SESSION_HINT_COOKIE,
+        value="1",
+        httponly=False,
+        secure=_cookie_secure,
+        samesite="lax",
+        path="/",
+        max_age=max_age,
+    )
+
+
+def clear_session_cookies(response: Response) -> None:
+    """Remove both session cookies and the session hint from the browser."""
+    response.delete_cookie("jaot_access_token", path="/", secure=_cookie_secure, samesite="lax")
+    response.delete_cookie(
+        "jaot_refresh_token", path="/api/v2/auth", secure=_cookie_secure, samesite="lax"
+    )
+    response.delete_cookie(SESSION_HINT_COOKIE, path="/", secure=_cookie_secure, samesite="lax")
+
+
+def _session_hint_clear_header() -> str:
+    """The Set-Cookie value that removes the session hint."""
+    carrier = Response()
+    carrier.delete_cookie(SESSION_HINT_COOKIE, path="/", secure=_cookie_secure, samesite="lax")
+    return carrier.headers["set-cookie"]
+
+
+def _refresh_refused(detail: str) -> HTTPException:
+    """A 401 from /auth/refresh. It also removes the session hint.
+
+    The session is over, so the next page view should not ask for it again.
+    """
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail=detail,
+        headers={"set-cookie": _session_hint_clear_header()},
+    )
+
+
+def _refresh_payload(request: Request, db: Session) -> dict[str, Any] | None:
+    """The decoded refresh cookie of this request, or None."""
+    cookie = request.cookies.get("jaot_refresh_token")
+    if not cookie:
+        return None
+    try:
+        payload = JWTService.decode_token(cookie, db=db)
+    except pyjwt.InvalidTokenError:
+        return None
+    if payload.get("type") != "refresh":
+        return None
+    return payload
+
+
+def _session_hint_max_age(request: Request, db: Session) -> int:
+    """Seconds the hint should live: as long as the refresh cookie does.
+
+    Without a readable refresh cookie, the default session length. If the hint
+    outlives the session, the next page view asks once, is refused, and the
+    hint is removed.
+    """
+    payload = _refresh_payload(request, db)
+    exp = payload.get("exp") if payload else None
+    if isinstance(exp, (int, float)):
+        return max(0, int(exp - utcnow().timestamp()))
+    return PSS.get_int(db, "JWT_REFRESH_TOKEN_EXPIRE_DAYS") * 86400
+
 
 # Account lockout constants
 MAX_FAILED_ATTEMPTS = 5
@@ -184,6 +268,8 @@ def _set_auth_cookies(
         path="/api/v2/auth",
         max_age=max_age,
     )
+    # Lives exactly as long as the refresh cookie, so both end together.
+    _set_session_hint(response, max_age)
 
 
 def _build_auth_response_data(user: User, org: Organization) -> dict[str, Any]:
@@ -523,18 +609,7 @@ def signup_email(
     db.refresh(user)
 
     # Send verification email (best-effort)
-    try:
-        verification_token = JWTService.create_verification_token(user_id, db=db)
-        verify_url = f"{settings.FRONTEND_URL}/verify-email?token={verification_token}"
-        logger.debug("Verification email sent to %s", body.email)
-
-        from app.services import email_layout
-        from app.services.email_service import EmailService
-
-        subject, html = email_layout.verify_email(verify_url, body.locale)
-        EmailService.send(to=body.email, subject=subject, html=html, db=db)
-    except Exception as e:
-        logger.warning(f"Failed to send verification email: {e}")
+    _send_verification_email(db, user_id, str(body.email), body.locale)
 
     # Fire-and-forget: log signup and org creation analytics events
     try:
@@ -574,16 +649,90 @@ def signup_email(
     return response
 
 
-@router.post("/verify-email", response_model=SuccessResponse)
-def verify_email(body: VerifyEmailRequest, db: DBSession) -> SuccessResponse:
-    """Verify user email with a token."""
+def _send_verification_email(db: Session, user_id: str, email: str, locale: str | None) -> bool:
+    """Email the "verify your address" link. Returns True when it was sent."""
+    from app.services import email_layout
+
+    token = JWTService.create_verification_token(user_id, db=db, email=email)
+    verify_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
+    try:
+        subject, html = email_layout.verify_email(verify_url, locale)
+    except Exception:
+        logger.warning("The verification email could not be built", exc_info=True)
+        return False
+    return send_link_email(
+        to=email, subject=subject, html=html, link=verify_url, purpose="verify email", db=db
+    )
+
+
+def _invalid_verification_link() -> CodedHTTPException:
+    return CodedHTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Invalid verification token",
+        code="auth.verification_link_invalid",
+    )
+
+
+def _email_taken(email: str) -> CodedHTTPException:
+    return CodedHTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="Another account already uses that email address.",
+        code="auth.email_taken",
+        params={"email": email},
+    )
+
+
+def _apply_email_change(db: Session, user: User, payload: dict[str, Any]) -> VerifyEmailResponse:
+    """Switch the account to the address the link was sent to.
+
+    The link names the address it was sent to. It is good only while the account
+    still has the address and the password it had when the change was asked for:
+    once the switch happens, the same link no longer matches, and a password
+    change in between ends it.
+    """
+    new_email = payload.get("email")
+    if not isinstance(new_email, str) or not new_email:
+        raise _invalid_verification_link()
+    same_email = payload.get("ef") == JWTService.email_fingerprint(user.email)
+    same_password = payload.get("pwf") == JWTService.password_fingerprint(user.password_hash)
+    if not (same_email and same_password):
+        raise _invalid_verification_link()
+
+    taken = db.query(User.id).filter(User.email == new_email, User.id != user.id).first()
+    if taken:
+        raise _email_taken(new_email)
+
+    user.email = new_email
+    user.email_verified = True
+    user.email_verified_at = utcnow()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Another account took the address between the check and the commit.
+        db.rollback()
+        raise _email_taken(new_email) from None
+
+    return VerifyEmailResponse(
+        success=True,
+        message="Your email address has been changed",
+        email_changed=True,
+        email=new_email,
+    )
+
+
+@router.post("/verify-email", response_model=VerifyEmailResponse)
+def verify_email(body: VerifyEmailRequest, db: DBSession) -> VerifyEmailResponse:
+    """Verify user email with a token.
+
+    The same endpoint confirms a new address asked for on My Profile. That link
+    carries a token of type ``email_change``, and opening it switches the
+    account to the new address.
+    """
     _rate_limit_or_raise(
         f"verify_email:{_token_bucket(body.token)}",
         PSS.get_int(db, "AUTH_VERIFY_EMAIL_RATE_LIMIT_PER_MINUTE"),
         PSS.get_int(db, "AUTH_VERIFY_EMAIL_RATE_LIMIT_PER_DAY"),
     )
-
-    import jwt as pyjwt
 
     try:
         payload = JWTService.decode_token(body.token, db=db)
@@ -600,12 +749,9 @@ def verify_email(body: VerifyEmailRequest, db: DBSession) -> SuccessResponse:
             code="auth.verification_link_invalid",
         ) from None
 
-    if payload.get("type") != "verify" or not payload.get("sub"):
-        raise CodedHTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid verification token",
-            code="auth.verification_link_invalid",
-        )
+    token_type = payload.get("type")
+    if token_type not in ("verify", "email_change") or not payload.get("sub"):
+        raise _invalid_verification_link()
 
     user = db.query(User).filter(User.id == payload["sub"]).first()
     if not user:
@@ -617,11 +763,19 @@ def verify_email(body: VerifyEmailRequest, db: DBSession) -> SuccessResponse:
             code="auth.verification_link_invalid",
         )
 
+    if token_type == "email_change":
+        return _apply_email_change(db, user, payload)
+
+    # A link sent to an address the account no longer has verifies nothing.
+    # Links issued before the fingerprint existed carry no "ef" and still work.
+    if "ef" in payload and payload["ef"] != JWTService.email_fingerprint(user.email):
+        raise _invalid_verification_link()
+
     user.email_verified = True
     user.email_verified_at = utcnow()
     db.commit()
 
-    return SuccessResponse(success=True, message="Email verified successfully")
+    return VerifyEmailResponse(success=True, message="Email verified successfully")
 
 
 @router.post("/forgot-password", response_model=SuccessResponse)
@@ -642,15 +796,19 @@ def forgot_password(body: ForgotPasswordRequest, db: DBSession) -> SuccessRespon
     user = db.query(User).filter(User.email == body.email).first()
     if user and user.password_hash:
         try:
+            from app.services import email_layout
+
             reset_token = JWTService.create_reset_token(user.id, user.password_hash, db=db)
             reset_url = f"{settings.FRONTEND_URL}/reset-password?token={reset_token}"
-            logger.debug("Reset email sent to %s", body.email)
-
-            from app.services import email_layout
-            from app.services.email_service import EmailService
-
             subject, html = email_layout.reset_password(reset_url, user.locale)
-            EmailService.send(to=body.email, subject=subject, html=html, db=db)
+            send_link_email(
+                to=str(body.email),
+                subject=subject,
+                html=html,
+                link=reset_url,
+                purpose="password reset",
+                db=db,
+            )
         except Exception as e:
             logger.warning(f"Failed to send reset email: {e}")
 
@@ -663,14 +821,16 @@ def forgot_password(body: ForgotPasswordRequest, db: DBSession) -> SuccessRespon
 
 @router.post("/reset-password", response_model=SuccessResponse)
 def reset_password(body: ResetPasswordRequest, db: DBSession) -> SuccessResponse:
-    """Reset password using a token."""
+    """Reset password using a token.
+
+    Also takes the token of an invitation an administrator sent (type
+    ``invite``). The new account's owner chooses a first password here.
+    """
     _rate_limit_or_raise(
         f"reset_password:{_token_bucket(body.token)}",
         PSS.get_int(db, "AUTH_RESET_TOKEN_RATE_LIMIT_PER_MINUTE"),
         PSS.get_int(db, "AUTH_RESET_TOKEN_RATE_LIMIT_PER_DAY"),
     )
-
-    import jwt as pyjwt
 
     try:
         payload = JWTService.decode_token(body.token, db=db)
@@ -681,15 +841,28 @@ def reset_password(body: ResetPasswordRequest, db: DBSession) -> SuccessResponse
             code="auth.reset_link_invalid",
         ) from None
 
-    if payload.get("type") != "reset" or not payload.get("sub"):
+    token_type = payload.get("type")
+    if token_type not in ("reset", "invite") or not payload.get("sub"):
         raise CodedHTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Reset link has expired or is invalid",
             code="auth.reset_link_invalid",
         )
 
-    user = db.query(User).filter(User.id == payload["sub"]).first()
+    # Locked like /auth/refresh locks it, so a rotation in flight cannot leave a
+    # token behind that the revocation below misses.
+    user = db.query(User).filter(User.id == payload["sub"]).with_for_update().first()
     if not user:
+        raise CodedHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Reset link has expired or is invalid",
+            code="auth.reset_link_invalid",
+        )
+
+    # An invitation names the address it went to. An administrator who
+    # corrects a mistyped address and sends it again leaves the first link
+    # behind, and that one must not let its reader in.
+    if token_type == "invite" and payload.get("ef") != JWTService.email_fingerprint(user.email):
         raise CodedHTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Reset link has expired or is invalid",
@@ -716,6 +889,12 @@ def reset_password(body: ResetPasswordRequest, db: DBSession) -> SuccessResponse
     user.locked_until = None
     user.failed_login_attempts = 0
 
+    # The invitation went to this address and somebody opened it, so the
+    # address is theirs.
+    if token_type == "invite" and not user.email_verified:
+        user.email_verified = True
+        user.email_verified_at = utcnow()
+
     # Revoke all existing refresh tokens (force re-login everywhere)
     db.query(RefreshToken).filter(
         RefreshToken.user_id == user.id,
@@ -735,35 +914,30 @@ def refresh_token(request: Request, db: DBSession) -> Response:
     """Refresh access token using refresh token cookie.
 
     Implements token rotation: old refresh token is revoked and a new one
-    is issued.
+    is issued. A refusal also removes the session hint cookie.
     """
-    import jwt as pyjwt
-
     refresh_cookie = request.cookies.get("jaot_refresh_token")
     if not refresh_cookie:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="No refresh token",
-        )
+        raise _refresh_refused("No refresh token")
 
     try:
         payload = JWTService.decode_token(refresh_cookie, db=db)
     except pyjwt.ExpiredSignatureError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Refresh token expired",
-        ) from None
+        raise _refresh_refused("Refresh token expired") from None
     except pyjwt.InvalidTokenError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid refresh token",
-        ) from None
+        raise _refresh_refused("Invalid refresh token") from None
 
-    if payload.get("type") != "refresh" or not payload.get("jti"):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid refresh token",
-        )
+    if payload.get("type") != "refresh" or not payload.get("jti") or not payload.get("sub"):
+        raise _refresh_refused("Invalid refresh token")
+
+    # The user row is locked before the rotation, as a password change and a
+    # reset lock it before they revoke the tokens. Without it, a change that
+    # ran while a rotation was in flight revoked the old token (already
+    # revoked) and missed the new one, which was not committed yet: a stolen
+    # session that kept refreshing survived the change.
+    user = db.query(User).filter(User.id == payload["sub"]).with_for_update().first()
+    if not user or not user.is_active:
+        raise _refresh_refused("User not found")
 
     # Rotation in one statement. It read the row and then marked it, so two
     # requests with the same token both found it unrevoked and both got a new
@@ -775,24 +949,11 @@ def refresh_token(request: Request, db: DBSession) -> Response:
     )
     if rotated.rowcount != 1:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Refresh token revoked",
-        )
-
-    user = db.query(User).filter(User.id == payload["sub"]).first()
-    if not user or not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
-        )
+        raise _refresh_refused("Refresh token revoked")
 
     org = db.query(Organization).filter(Organization.id == user.organization_id).first()
     if not org or not org.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Organization not found",
-        )
+        raise _refresh_refused("Organization not found")
 
     new_access_token = JWTService.create_access_token(
         user_id=user.id,
@@ -827,8 +988,6 @@ def refresh_token(request: Request, db: DBSession) -> Response:
 @router.post("/logout")
 def logout(request: Request, db: DBSession) -> Response:
     """Log out by clearing cookies and revoking refresh token."""
-    import jwt as pyjwt
-
     # Revoke refresh token if present
     refresh_cookie = request.cookies.get("jaot_refresh_token")
     if refresh_cookie:
@@ -844,24 +1003,32 @@ def logout(request: Request, db: DBSession) -> Response:
             pass  # Token already invalid, just clear cookies
 
     response = JSONResponse(content={"success": True, "message": "Logged out"})
-    response.delete_cookie("jaot_access_token", path="/", secure=_cookie_secure, samesite="lax")
-    response.delete_cookie(
-        "jaot_refresh_token", path="/api/v2/auth", secure=_cookie_secure, samesite="lax"
-    )
+    clear_session_cookies(response)
     return response
 
 
 @router.get("/me", response_model=MeResponse)
 def get_me(
     request: Request,
+    response: Response,
     db: DBSession,
 ) -> MeResponse:
     """Get current authenticated user info.
 
     Works with both JWT cookie and API key authentication.
+
+    A cookie session with no session hint gets one here. A browser signed in
+    before the hint existed has the session cookies and no hint. Its first
+    successful call to this endpoint adds the hint.
     """
     user = get_current_user(request)
     org = get_current_organization(request)
+
+    cookie_session = bool(request.cookies.get("jaot_access_token")) and (
+        getattr(request.state, "api_key", None) is None
+    )
+    if cookie_session and SESSION_HINT_COOKIE not in request.cookies:
+        _set_session_hint(response, _session_hint_max_age(request, db))
 
     limits = PSS.get_instance_limits(db)
     plan_limits = PlanLimitsResponse(
@@ -889,6 +1056,225 @@ def get_me(
         guidance_state=user.guidance_state,
         email_verified=getattr(user, "email_verified", False),
         plan_limits=plan_limits,
+    )
+
+
+# -- The signed-in user's own account: password, email, verification ---------
+#
+# These three endpoints are NOT in PUBLIC_PATHS: the middleware answers 401
+# before they run when nobody is signed in. They live under /api/v2/auth so the
+# browser sends the refresh cookie (its path is /api/v2/auth), which is how a
+# password change tells the current session from the others.
+
+
+def _account_owner(request: Request, db: Session, *, lock: bool = False) -> User:
+    """The signed-in user, loaded in this request's session so it can be changed.
+
+    ``lock`` takes the row lock that /auth/refresh takes before it rotates a
+    token. A password change needs it to see every token it must revoke.
+    """
+    principal = get_current_user(request)
+    query = db.query(User).filter(User.id == principal.id)
+    user = (query.with_for_update() if lock else query).first()
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+    return user
+
+
+def _account_change_rate_limit_or_raise(db: Session, user_id: str) -> None:
+    """Per-user guard on password and email changes.
+
+    Each attempt checks the current password, so the guard also slows down
+    somebody who holds a session and guesses the password.
+    """
+    allowed, rate_info = check_rate_limit(
+        f"account_change:{user_id}",
+        PSS.get_int(db, "AUTH_ACCOUNT_CHANGE_RATE_LIMIT_PER_MINUTE"),
+        PSS.get_int(db, "AUTH_ACCOUNT_CHANGE_RATE_LIMIT_PER_DAY"),
+    )
+    if not allowed:
+        raise CodedHTTPException(
+            status_code=429,
+            detail=rate_info,
+            code="auth.too_many_attempts",
+        )
+
+
+def _account_email_rate_limit_or_raise(db: Session, key: str) -> None:
+    """Per-user guard on the emails a signed-in user can make JAOT send."""
+    allowed, rate_info = check_rate_limit_hourly(
+        key, limit_per_hour=PSS.get_int(db, "AUTH_ACCOUNT_EMAIL_RATE_LIMIT_PER_HOUR")
+    )
+    if not allowed:
+        info: dict[str, Any] = dict(rate_info or {})
+        minutes = max(1, math.ceil(int(info.get("retry_after") or 0) / 60))
+        raise CodedHTTPException(
+            status_code=429,
+            detail=info,
+            code="auth.too_many_emails",
+            params={"minutes": minutes},
+        )
+
+
+def _require_current_password(user: User, password: str) -> None:
+    """Refuse the change unless ``password`` is the account's password.
+
+    A wrong password answers 403, not 401. The web client reads a 401 as an
+    expired session: it would refresh the session and send the request again.
+    """
+    if not user.password_hash:
+        raise CodedHTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This account has no password yet.",
+            code="auth.password_not_set",
+        )
+    if not PasswordService.verify_password(password, user.password_hash):
+        raise CodedHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="The current password is not correct.",
+            code="auth.wrong_current_password",
+        )
+
+
+@router.post("/password", response_model=SuccessResponse)
+def change_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    db: DBSession,
+) -> SuccessResponse:
+    """Change the password of the signed-in account.
+
+    Needs the current password. Every other session of the account ends: its
+    refresh token is revoked, so it lasts at most until its access token
+    expires. The session that made the change keeps working. API keys are not
+    sessions and keep working too; they are revoked on their own page.
+    """
+    user = _account_owner(request, db, lock=True)
+    _account_change_rate_limit_or_raise(db, user.id)
+    _require_current_password(user, body.current_password)
+
+    if PasswordService.verify_password(body.new_password, user.password_hash or ""):
+        raise CodedHTTPException(
+            status_code=422,
+            detail="The new password is the same as the current one.",
+            code="auth.password_unchanged",
+        )
+
+    user.password_hash = PasswordService.hash_password(body.new_password)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+
+    others = db.query(RefreshToken).filter(
+        RefreshToken.user_id == user.id,
+        RefreshToken.revoked.is_(False),
+    )
+    current = _refresh_payload(request, db)
+    if current and current.get("sub") == user.id and isinstance(current.get("jti"), str):
+        others = others.filter(RefreshToken.jti != current["jti"])
+    others.update({"revoked": True}, synchronize_session=False)
+    db.commit()
+
+    return SuccessResponse(
+        success=True,
+        message="Your password has been changed. Your other sessions have been signed out.",
+    )
+
+
+@router.post("/email", response_model=EmailSentResponse)
+def request_email_change(
+    body: EmailChangeRequest,
+    request: Request,
+    db: DBSession,
+) -> EmailSentResponse:
+    """Ask to move the signed-in account to another email address.
+
+    Needs the current password. Nothing changes yet: a link goes to the new
+    address, and the account switches when someone opens it (POST
+    /auth/verify-email). The current address is told that a change was asked
+    for.
+    """
+    user = _account_owner(request, db)
+    _account_change_rate_limit_or_raise(db, user.id)
+    _require_current_password(user, body.current_password)
+
+    new_email = str(body.new_email)
+    if new_email == user.email:
+        raise CodedHTTPException(
+            status_code=422,
+            detail="That is already the email address of this account.",
+            code="auth.email_unchanged",
+        )
+    if db.query(User.id).filter(User.email == new_email, User.id != user.id).first():
+        raise _email_taken(new_email)
+
+    _account_email_rate_limit_or_raise(db, f"email_change:{user.id}")
+    # Counted per new address too: each account has its own budget, so several
+    # throwaway accounts could otherwise fill one stranger's inbox.
+    _account_email_rate_limit_or_raise(db, f"email_change_to:{new_email}")
+
+    from app.services import email_layout
+
+    token = JWTService.create_email_change_token(
+        user.id, new_email, user.email, user.password_hash, db=db
+    )
+    confirm_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
+    subject, html = email_layout.email_change_confirm(confirm_url, user.locale)
+    sent = send_link_email(
+        to=new_email,
+        subject=subject,
+        html=html,
+        link=confirm_url,
+        purpose="email change",
+        db=db,
+    )
+
+    # The current owner hears about it, whatever happened to the other email.
+    try:
+        subject, html = email_layout.email_change_notice(
+            new_email, f"{settings.FRONTEND_URL}/forgot-password", user.locale
+        )
+        if not EmailService.send(to=user.email, subject=subject, html=html, db=db):
+            logger.warning("The email-change notice could not be sent")
+    except Exception:
+        logger.warning("The email-change notice could not be sent", exc_info=True)
+
+    return EmailSentResponse(
+        success=True,
+        sent=sent,
+        message=(
+            "We sent a confirmation link to the new address."
+            if sent
+            else "The confirmation email could not be sent. Try again later."
+        ),
+    )
+
+
+@router.post("/resend-verification", response_model=EmailSentResponse)
+def resend_verification(request: Request, db: DBSession) -> EmailSentResponse:
+    """Send the "verify your address" email again to the signed-in user.
+
+    Signed-in only, so it tells nobody whether an address has an account. An
+    address that is verified already gets nothing, and the answer says so.
+    """
+    user = _account_owner(request, db)
+    if user.email_verified:
+        return EmailSentResponse(
+            success=True,
+            sent=False,
+            already_verified=True,
+            message="This email address is already verified.",
+        )
+
+    _account_email_rate_limit_or_raise(db, f"resend_verify:{user.id}")
+    sent = _send_verification_email(db, user.id, user.email, user.locale)
+    return EmailSentResponse(
+        success=True,
+        sent=sent,
+        message=(
+            "We sent a new verification link."
+            if sent
+            else "The verification email could not be sent. Try again later."
+        ),
     )
 
 

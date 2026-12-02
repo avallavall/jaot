@@ -41,6 +41,12 @@ Open `/admin → Settings` in the app and configure, at minimum:
   Set `EMAIL_BACKEND=smtp` plus `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and
   `EMAIL_FROM`. The default `console` backend only logs emails (fine for local
   dev, not for production).
+  With `DEBUG=True`, an instance that has no mail server, or whose mail server
+  refuses an email, writes the link of that email to the API log at INFO:
+  `[EMAIL LINK] <purpose> link for <address>: <url>`. This covers the
+  verification, password-reset, email-change, account-invitation and workspace
+  invitation emails, so a local instance can finish those flows. With
+  `DEBUG=False` (production) the link is never logged.
 - **AI assistant** — set a platform-wide `ANTHROPIC_API_KEY`, **or** let each
   organization bring its own key (BYOK) from its workspace settings. Without
   either, the AI formulation assistant is disabled but the rest of the platform

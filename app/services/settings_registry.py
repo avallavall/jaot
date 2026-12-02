@@ -677,6 +677,45 @@ SETTINGS_REGISTRY.extend(
             min_value=1,
             max_value=100000,
         ),
+        SettingDefinition(
+            key="AUTH_ACCOUNT_CHANGE_RATE_LIMIT_PER_MINUTE",
+            label="Account-Change Rate Limit per Minute",
+            description=(
+                "Max password or email changes a signed-in user can try per minute "
+                "before a 429. Each try checks the current password, so this also "
+                "slows down guessing it."
+            ),
+            category=SettingCategory.SECURITY,
+            setting_type=SettingType.INT,
+            default_value="5",
+            min_value=1,
+            max_value=1000,
+        ),
+        SettingDefinition(
+            key="AUTH_ACCOUNT_CHANGE_RATE_LIMIT_PER_DAY",
+            label="Account-Change Rate Limit per Day",
+            description=(
+                "Max password or email changes a signed-in user can try per day before a 429."
+            ),
+            category=SettingCategory.SECURITY,
+            setting_type=SettingType.INT,
+            default_value="30",
+            min_value=1,
+            max_value=100000,
+        ),
+        SettingDefinition(
+            key="AUTH_ACCOUNT_EMAIL_RATE_LIMIT_PER_HOUR",
+            label="Account Email Rate Limit per Hour",
+            description=(
+                "Max verification emails a signed-in user can ask for per hour, and max "
+                "email-change confirmations, before a 429."
+            ),
+            category=SettingCategory.SECURITY,
+            setting_type=SettingType.INT,
+            default_value="3",
+            min_value=1,
+            max_value=1000,
+        ),
     ]
 )
 

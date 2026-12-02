@@ -29,7 +29,7 @@ import { toast } from "sonner";
 import type { AdminListResponse } from "@/lib/types";
 
 interface AdminOrganizationSummary { id: string; name: string; }
-interface AdminUser { id: string; name: string; email: string; organization_id: string; role: string; is_admin?: boolean; can_build_plugins?: boolean; is_active: boolean; created_at: string; last_login_at: string | null; updated_at: string; }
+interface AdminUser { id: string; name: string; email: string; organization_id: string; role: string; is_admin?: boolean; can_build_plugins?: boolean; is_active: boolean; has_password?: boolean; created_at: string; last_login_at: string | null; updated_at: string; }
 
 export default function UsersPage() {
   const t = useTranslations("admin.users");
@@ -87,15 +87,23 @@ export default function UsersPage() {
   };
 
   const handleCreate = async (formData: FormData) => {
+    const email = (formData.get("email") as string).trim();
     try {
-      await api.admin.createUser({
+      const created = (await api.admin.createUser({
         organization_id: formData.get("organization_id") as string,
         name: formData.get("name") as string,
-        email: formData.get("email") as string || undefined,
+        email,
         is_admin: formData.get("is_admin") === "on",
         can_build_plugins: formData.get("can_build_plugins") === "on",
-      });
+      })) as unknown as { invitation_sent?: boolean | null };
       setIsCreateOpen(false);
+      // The new account has no password. The invitation is how its owner gets
+      // one, so the administrator is told whether it went out.
+      if (created.invitation_sent) {
+        toast.success(t("invitationSent", { email }));
+      } else {
+        toast.warning(t("invitationNotSent"));
+      }
       loadUsers();
     } catch (err) {
       // The three mutations swallowed the server's reason. An address already
@@ -120,6 +128,19 @@ export default function UsersPage() {
       });
       setEditingUser(null);
       loadUsers();
+    } catch (err) {
+      toast.error(translateApiError(err, tError, t("operationFailed")));
+    }
+  };
+
+  const handleSendInvitation = async (userId: string) => {
+    try {
+      const result = await api.admin.sendInvitation(userId);
+      if (result.sent) {
+        toast.success(t("invitationSent", { email: result.email }));
+      } else {
+        toast.warning(t("invitationNotSent"));
+      }
     } catch (err) {
       toast.error(translateApiError(err, tError, t("operationFailed")));
     }
@@ -189,7 +210,16 @@ export default function UsersPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">{t("emailLabel")}</Label>
-                <Input id="email" name="email" type="email" />
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  required
+                  aria-describedby="email-invitation-hint"
+                />
+                <p id="email-invitation-hint" className="text-xs text-muted-foreground">
+                  {t("invitationHint")}
+                </p>
               </div>
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-2">
@@ -302,6 +332,15 @@ export default function UsersPage() {
                         >
                           {t("edit")}
                         </Button>
+                        {user.has_password === false && user.is_active && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleSendInvitation(user.id)}
+                          >
+                            {t("sendInvitation")}
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="sm"
@@ -357,7 +396,7 @@ export default function UsersPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-email">{t("emailLabel")}</Label>
-                <Input id="edit-email" name="email" type="email" defaultValue={editingUser.email || ""} />
+                <Input id="edit-email" name="email" type="email" required defaultValue={editingUser.email || ""} />
               </div>
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-2">

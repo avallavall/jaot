@@ -21,9 +21,9 @@ from a clean checkout.
 
 | | |
 |---|---|
-| Backend tests | **5,960** collected across 273 files. That is 3,863 test functions — 1,164 written at module level and 2,699 as methods on test classes — plus what parametrization adds |
-| Line coverage (`app/`) | **87.8%**, enforced in CI at `--cov-fail-under=78` |
-| API surface | 196 paths / 240 operations, counted from the OpenAPI schema |
+| Backend tests | **6,024** collected across 274 files. That is 3,916 test functions — 1,164 written at module level and 2,752 as methods on test classes — plus what parametrization adds |
+| Line coverage (`app/`) | **87.6%**, enforced in CI at `--cov-fail-under=78` |
+| API surface | 200 paths / 244 operations, counted from the OpenAPI schema |
 | Database in tests | real PostgreSQL — never mocked |
 | Frontend | ESLint + i18n consistency + Vitest unit tests |
 

@@ -200,6 +200,54 @@ class VerifyEmailRequest(BaseModel):
     token: str
 
 
+class VerifyEmailResponse(BaseModel):
+    """What opening a verification link did.
+
+    The same page opens two kinds of link: the one that verifies the address an
+    account signed up with, and the one that confirms a new address. The page
+    says which happened.
+    """
+
+    success: bool = True
+    message: str
+    #: True when the link switched the account to a new address.
+    email_changed: bool = False
+    #: The account's address after this link, when it changed.
+    email: str | None = None
+
+
+class ChangePasswordRequest(BaseModel):
+    """Change the password of the signed-in account."""
+
+    current_password: str = Field(..., min_length=1, max_length=1024)
+    new_password: str = Field(..., min_length=12, max_length=1024)
+
+    @field_validator("new_password")
+    @classmethod
+    def _reject_a_password_of_one_kind(cls, value: str) -> str:
+        if _password_is_too_simple(value):
+            raise ValueError(_TOO_SIMPLE_MESSAGE)
+        return value
+
+
+class EmailChangeRequest(BaseModel):
+    """Ask to move the signed-in account to another email address."""
+
+    new_email: NormalizedEmail
+    current_password: str = Field(..., min_length=1, max_length=1024)
+
+
+class EmailSentResponse(BaseModel):
+    """The answer of an endpoint that sends an email with a link in it."""
+
+    success: bool = True
+    message: str
+    #: False when the mail server refused the email. Nothing was delivered.
+    sent: bool
+    #: True when the address was verified already, so nothing was sent.
+    already_verified: bool = False
+
+
 class TokenRefreshResponse(BaseModel):
     """Token refresh response."""
 

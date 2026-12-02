@@ -90,6 +90,11 @@ class User(Base):
         return self.role == "admin"
 
     @property
+    def has_password(self) -> bool:
+        """True once the account has a password to sign in with."""
+        return self.password_hash is not None
+
+    @property
     def full_name(self) -> str:
         """Alias for name field for compatibility."""
         return self.name

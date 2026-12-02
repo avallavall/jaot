@@ -19,6 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useGuidance } from "@/contexts/GuidanceContext";
 import { SkillLevelSelector } from "@/components/guidance/SkillLevelSelector";
 import { AccountDataSection } from "@/components/account/AccountDataSection";
+import { AccountSecuritySection } from "@/components/account/AccountSecuritySection";
 import { useFormatter, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { apiDate } from "@/lib/dates";
@@ -277,6 +278,8 @@ export default function MyProfilePage() {
           onChange={handleSkillLevelChange}
         />
       </div>
+
+      <AccountSecuritySection />
 
       <AccountDataSection />
 

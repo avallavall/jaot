@@ -1295,8 +1295,6 @@
     "resetPassword": {
       "brandName": "JAOT",
       "subtitle": "Set a new password",
-      "invalidLinkTitle": "Invalid Reset Link",
-      "invalidLinkMessage": "This password reset link is invalid or missing a token. Please request a new one.",
       "requestNewLink": "Request a new reset link",
       "passwordLabel": "New Password",
       "passwordPlaceholder": "At least 12 characters",
@@ -1306,10 +1304,20 @@
       "resetting": "Resetting...",
       "successMessage": "Your password has been reset successfully. You can now log in with your new password.",
       "goToLogin": "Go to login",
-      "invalidResetLink": "Invalid reset link. Please request a new one.",
       "passwordsNoMatch": "Passwords do not match",
       "passwordMinLength": "Password must be at least 12 characters",
-      "resetFailed": "Reset failed. The link may have expired."
+      "resetFailed": "Reset failed. The link may have expired.",
+      "incompleteTitle": "This link is incomplete",
+      "incompleteMessage": "The link has no reset code, or part of it is missing. Email programs sometimes cut long links. Ask for a new one.",
+      "expiredTitle": "This link has expired",
+      "expiredMessage": "A reset link works for one hour. Ask for a new one.",
+      "inviteExpiredTitle": "This invitation has expired",
+      "inviteExpiredMessage": "An invitation works for 7 days. Ask the administrator of this site to send you a new one.",
+      "inviteSubtitle": "Choose a password for your new account",
+      "inviteSubmit": "Set password",
+      "inviteSubmitting": "Saving...",
+      "inviteSuccess": "Your password is set. You can now sign in.",
+      "passwordTooSimple": "This password is only lower-case letters. Add a capital, a digit or a symbol."
     },
     "verifyEmail": {
       "brandName": "JAOT",
@@ -1320,7 +1328,8 @@
       "invalidLink": "Invalid verification link. No token provided.",
       "defaultSuccess": "Your email has been verified successfully.",
       "defaultError": "Verification failed. Please try again.",
-      "verificationFailed": "Verification failed. The link may have expired."
+      "verificationFailed": "Verification failed. The link may have expired.",
+      "emailChanged": "Your email address is now {email}. Use it to sign in."
     },
     "join": {
       "processing": "Processing your invite...",
@@ -1339,7 +1348,12 @@
       "signOutAndCreate": "Sign out and create an account"
     },
     "emailBanner": {
-      "message": "Please verify your email address. Check your inbox for a verification link."
+      "message": "Please verify your email address. Check your inbox for a verification link.",
+      "resend": "Send the email again",
+      "sending": "Sending...",
+      "sent": "We sent a new verification link to {email}. It works for 24 hours.",
+      "sendFailed": "The email could not be sent. Try again later.",
+      "alreadyVerified": "Your email address is already verified."
     },
     "protectedRoute": {
       "loading": "Loading..."
@@ -2092,6 +2106,32 @@
       "permanentlyDelete": "Permanently Delete Account",
       "deleting": "Deleting...",
       "deleteError": "Failed to delete account"
+    },
+    "accountSecurity": {
+      "title": "Sign-in and security",
+      "description": "Change your password or the email address you sign in with.",
+      "passwordTitle": "Password",
+      "passwordDescription": "You need your current password. When the password changes, your other sessions are signed out.",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "newPasswordPlaceholder": "At least 12 characters",
+      "confirmPassword": "Confirm new password",
+      "changePassword": "Change password",
+      "saving": "Saving...",
+      "passwordsNoMatch": "The new passwords do not match.",
+      "passwordMinLength": "The new password needs at least 12 characters.",
+      "passwordTooSimple": "This password is only lower-case letters. Add a capital, a digit or a symbol.",
+      "passwordChanged": "Your password has been changed. Your other sessions have been signed out.",
+      "passwordChangeFailed": "The password could not be changed. Try again.",
+      "emailTitle": "Email address",
+      "currentEmail": "You sign in with {email}.",
+      "notVerified": "This address is not verified yet.",
+      "emailDescription": "We send a link to the new address. Your account moves to it when you open that link. We also tell your current address.",
+      "newEmail": "New email address",
+      "changeEmail": "Change email",
+      "emailLinkSent": "We sent a confirmation link to {email}. Your address changes when you open it.",
+      "emailNotSent": "The confirmation email could not be sent. Try again later.",
+      "emailChangeFailed": "The email address could not be changed. Try again."
     }
   },
   "admin": {
@@ -2402,7 +2442,11 @@
       "pageOf": "Page {page} of {totalPages}",
       "operationFailed": "Operation failed. Please try again.",
       "loadError": "Could not load. Please try again.",
-      "retry": "Retry"
+      "retry": "Retry",
+      "invitationHint": "The person gets an email with a link to choose a password.",
+      "invitationSent": "An invitation was sent to {email}.",
+      "invitationNotSent": "The invitation email could not be sent. Check the email settings, then use \"Send invitation\".",
+      "sendInvitation": "Send invitation"
     },
     "marketplace": {
       "platformTotals": "Platform-wide marketplace analytics",
@@ -4766,7 +4810,14 @@
         "verification_link_invalid": "This verification link is not valid.",
         "reset_link_invalid": "This reset link has expired or is not valid.",
         "sign_in_rate_minute": "Too many sign-in attempts just now. Wait a minute and try again.",
-        "sign_in_rate_day": "Too many sign-in attempts from this address today. The limit counts the network you are on, not your account, so it can be shared with others behind the same connection. Try again in {hours, plural, one {# hour} other {# hours}}."
+        "sign_in_rate_day": "Too many sign-in attempts from this address today. The limit counts the network you are on, not your account, so it can be shared with others behind the same connection. Try again in {hours, plural, one {# hour} other {# hours}}.",
+        "email_taken": "Another account already uses {email}.",
+        "password_not_set": "This account has no password yet. Ask the administrator of this site to send you an invitation.",
+        "wrong_current_password": "The current password is not correct.",
+        "password_unchanged": "The new password is the same as the current one.",
+        "email_unchanged": "That is already the email address of this account.",
+        "too_many_attempts": "Too many attempts. Wait a minute and try again.",
+        "too_many_emails": "You asked for too many emails. Try again in {minutes, plural, one {# minute} other {# minutes}}."
       },
       "execution": {
         "not_found": "That run does not exist, or it belongs to another organization."
@@ -4837,7 +4888,10 @@
         "email_taken": "Another account already uses that email address.",
         "cannot_demote_self": "You cannot remove your own administrator access. Ask another administrator to do it.",
         "cannot_deactivate_self": "You cannot deactivate the account you are signed in with. Ask another administrator to do it.",
-        "cannot_disable_own_org": "You cannot deactivate or delete the organization you belong to. Ask an administrator of another organization to do it."
+        "cannot_disable_own_org": "You cannot deactivate or delete the organization you belong to. Ask an administrator of another organization to do it.",
+        "user_has_password": "This person has already chosen a password. If they lost it, they can use \"Forgot password\".",
+        "user_inactive": "This account is deactivated. Activate it before you send the invitation.",
+        "email_required": "An account needs an email address."
       },
       "listing": {
         "image_storage_off": "This instance cannot store images yet, so logos and screenshots are unavailable. Everything else about your listing works. Ask whoever runs it to set up image storage."

@@ -331,3 +331,31 @@ def reset_password(reset_url: str, locale: str | None = None) -> tuple[str, str]
     no equivalent of.
     """
     return _transactional("reset_password", reset_url, locale, extra_keys=("ignore",))
+
+
+def account_invite(set_password_url: str, locale: str | None = None) -> tuple[str, str]:
+    """(subject, html) for "an administrator made you an account, choose a password"."""
+    return _transactional("account_invite", set_password_url, locale, extra_keys=("ignore",))
+
+
+def email_change_confirm(confirm_url: str, locale: str | None = None) -> tuple[str, str]:
+    """(subject, html) sent to a NEW address: open the link to make it the account's."""
+    return _transactional("email_change_confirm", confirm_url, locale, extra_keys=("ignore",))
+
+
+def email_change_notice(
+    new_email: str, reset_url: str, locale: str | None = None
+) -> tuple[str, str]:
+    """(subject, html) sent to the CURRENT address when someone asks to change it."""
+
+    def t(key: str) -> str:
+        return get_email_string("email_change_notice", key, locale)
+
+    body = (
+        heading(t("heading"))
+        + paragraph(t("body").replace("{email}", new_email))
+        + paragraph(t("pending"))
+        + paragraph(t("warning"), muted=True)
+        + button(reset_url, t("cta"))
+    )
+    return t("subject"), wrap(body, locale, unsubscribe=False)

@@ -14,7 +14,15 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, requireAdmin = false }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading, user, sessionEnded, signedOut } = useAuth();
+  const {
+    isAuthenticated,
+    isLoading,
+    user,
+    sessionEnded,
+    signedOut,
+    sessionUnchecked,
+    ensureSession,
+  } = useAuth();
   const router = useRouter();
   const pathname = usePathname(); // locale-free — the router re-applies the prefix
   const t = useTranslations("auth");
@@ -27,6 +35,13 @@ export function ProtectedRoute({ children, requireAdmin = false }: ProtectedRout
       // Adding `next` here put the page the last user was on into the login URL,
       // and the next person to sign in on that browser landed on it.
       if (signedOut) return;
+      // The page load skipped the session check: nothing in the browser said
+      // there was a session. This page needs one, so ask before deciding. A
+      // browser signed in before the session hint existed is found here.
+      if (sessionUnchecked) {
+        void ensureSession();
+        return;
+      }
       // Hand the page they asked for to the login screen, so signing in finishes
       // the navigation they started instead of dumping them on /studio.
       // The query string is read off `window` rather than through
@@ -46,9 +61,20 @@ export function ProtectedRoute({ children, requireAdmin = false }: ProtectedRout
     if (requireAdmin && !user?.is_admin) {
       router.push("/studio");
     }
-  }, [isAuthenticated, isLoading, requireAdmin, user, router, pathname, sessionEnded, signedOut]);
+  }, [
+    isAuthenticated,
+    isLoading,
+    requireAdmin,
+    user,
+    router,
+    pathname,
+    sessionEnded,
+    signedOut,
+    sessionUnchecked,
+    ensureSession,
+  ]);
 
-  if (isLoading) {
+  if (isLoading || (!isAuthenticated && sessionUnchecked && !signedOut)) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="text-muted-foreground">{t("protectedRoute.loading")}</div>

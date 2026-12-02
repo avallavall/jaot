@@ -15,6 +15,10 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
+#: How long an invitation link stays valid. The email says so in words, so the
+#: two must change together (app/services/email_translations.py).
+INVITE_TOKEN_DAYS = 7
+
 
 class JWTService:
     """JWT access/refresh token creation and verification.
@@ -138,21 +142,87 @@ class JWTService:
         return JWTService._encode(payload, db), jti
 
     @staticmethod
-    def create_verification_token(user_id: str, db: Session | None = None) -> str:
+    def create_verification_token(
+        user_id: str, db: Session | None = None, email: str | None = None
+    ) -> str:
         """Create an email verification token (24 hours).
 
         Args:
             user_id: User ID.
             db: Optional DB session for runtime settings.
+            email: The address the link is sent to. When given, the token
+                carries its fingerprint and stops working once the account has
+                another address.
 
         Returns:
             Encoded JWT string.
         """
         now = datetime.now(timezone.utc)
-        payload = {
+        payload: dict[str, Any] = {
             "sub": user_id,
             "type": "verify",
             "exp": now + timedelta(hours=24),
+            "iat": now,
+        }
+        if email is not None:
+            payload["ef"] = JWTService.email_fingerprint(email)
+        return JWTService._encode(payload, db)
+
+    @staticmethod
+    def email_fingerprint(email: str | None) -> str:
+        """A short, one-way marker of an email address.
+
+        A token that carries it is good only while the account still has that
+        address.
+        """
+        return hashlib.sha256((email or "").strip().lower().encode()).hexdigest()[:16]
+
+    @staticmethod
+    def create_email_change_token(
+        user_id: str,
+        new_email: str,
+        current_email: str,
+        password_hash: str | None,
+        db: Session | None = None,
+    ) -> str:
+        """Create the token that confirms a new email address (24 hours).
+
+        The link goes to the new address. The account switches to it only when
+        someone opens the link. The token carries fingerprints of the current
+        address and password, so it is spent once the switch happens, and it
+        dies if the password changes first.
+        """
+        now = datetime.now(timezone.utc)
+        payload = {
+            "sub": user_id,
+            "type": "email_change",
+            "email": new_email,
+            "ef": JWTService.email_fingerprint(current_email),
+            "pwf": JWTService.password_fingerprint(password_hash),
+            "exp": now + timedelta(hours=24),
+            "iat": now,
+        }
+        return JWTService._encode(payload, db)
+
+    @staticmethod
+    def create_invite_token(
+        user_id: str, password_hash: str | None, email: str, db: Session | None = None
+    ) -> str:
+        """Create the set-password token of an invitation (7 days).
+
+        An administrator creates the account, and this token lets its owner
+        choose a password on the reset-password page. It is a reset token with
+        a longer life: it carries the same password fingerprint, so it works
+        once. It also carries the fingerprint of the address it was sent to, so
+        it dies if an administrator corrects that address.
+        """
+        now = datetime.now(timezone.utc)
+        payload = {
+            "sub": user_id,
+            "type": "invite",
+            "pwf": JWTService.password_fingerprint(password_hash),
+            "ef": JWTService.email_fingerprint(email),
+            "exp": now + timedelta(days=INVITE_TOKEN_DAYS),
             "iat": now,
         }
         return JWTService._encode(payload, db)

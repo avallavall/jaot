@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { clearSessionHint, hasSessionHint } from "@/lib/session-hint";
 import type { PlanLimits, WorkspaceRole } from "@/lib/types";
 
 /** Only the server saying "this session is not valid" is final. */
@@ -47,6 +48,27 @@ async function getMeWithRetry(attempts = 3): Promise<Awaited<ReturnType<typeof a
   }
 }
 
+/**
+ * Whether this browser may hold a session worth asking the API about.
+ *
+ * - The session hint cookie: set by the API with every session.
+ * - A stored API key.
+ * - Cached user info from a sign-in. A browser signed in before the hint
+ *   existed has the session cookies and no hint. The cache (kept 7 days) lets
+ *   it ask once; the answer sets the hint.
+ *
+ * With none of them the visitor is anonymous, and asking would cost three
+ * failing calls on every public page. A page that needs a session still asks
+ * (see `ensureSession`), so an older session past the 7 days is found there.
+ */
+function mayHaveSession(): boolean {
+  return (
+    hasSessionHint() ||
+    !!localStorage.getItem("jaot_api_key") ||
+    !!localStorage.getItem("jaot_user_info")
+  );
+}
+
 interface User {
   id: string;
   name: string;
@@ -79,6 +101,16 @@ interface AuthState {
    * the next person who signed in on that browser on the last user's page.
    */
   signedOut: boolean;
+  /**
+   * True when the page load did not ask the API for a session, because nothing
+   * in the browser said there was one. A page that needs a session calls
+   * `ensureSession` before it sends anybody to /login.
+   */
+  sessionUnchecked: boolean;
+  /** Ask the API for the session now. For pages that need one. */
+  ensureSession: () => Promise<void>;
+  /** Change fields of the signed-in user, after an action that changed them. */
+  updateUser: (changes: Partial<User>) => void;
   login: (apiKey: string) => Promise<void>;
   loginWithEmail: (
     email: string,
@@ -109,6 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
   const [sessionEnded, setSessionEnded] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
+  const [sessionUnchecked, setSessionUnchecked] = useState(false);
 
   const isAuthenticated = !!user;
 
@@ -134,6 +167,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.logoutSession();
     } catch { /* best-effort: clear local state regardless */ }
+    // The API clears the hint too; this covers a sign-out that never reached it.
+    clearSessionHint();
     setSignedOut(true);
     clearAuth();
     // `onClick={logout}` hands over the click event: only a string is a path.
@@ -144,6 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const result = await api.login(apiKey);
     if (result.success) {
       setSignedOut(false);
+      setSessionUnchecked(false);
       setUser({
         id: result.user.id,
         name: result.user.name,
@@ -172,6 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await api.loginWithEmail(email, password, rememberMe);
       if (result.success) {
         setSignedOut(false);
+        setSessionUnchecked(false);
         setUser({
           id: result.user.id,
           name: result.user.name,
@@ -256,48 +293,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onExpired = () => {
       clearAuth();
+      clearSessionHint();
       setSessionEnded(true);
     };
     window.addEventListener("jaot:session-expired", onExpired);
     return () => window.removeEventListener("jaot:session-expired", onExpired);
   }, [clearAuth]);
 
-  // Validate existing session (API key or JWT cookie) and restore workspace on mount.
-  useEffect(() => {
-    const restoreWorkspace = async (userId: string, isAdmin: boolean) => {
-      const savedWorkspaceId = localStorage.getItem("jaot_active_workspace");
-      if (savedWorkspaceId) {
-        setActiveWorkspaceIdState(savedWorkspaceId);
-        try {
-          const [workspace, members] = await Promise.all([
-            api.getWorkspace(savedWorkspaceId),
-            api.listMembers(savedWorkspaceId),
-          ]);
-          setActiveWorkspaceName(workspace.name);
-          const myMembership = members.find((m) => m.user_id === userId);
-          if (myMembership) {
-            setWorkspaceRole(myMembership.role);
-          } else if (isAdmin) {
-            setWorkspaceRole("admin");
-          }
-        } catch (error) {
-          // Discard the saved workspace only when the server says it is gone or
-          // refused. Every failure used to land here, so a 429 or a dropped
-          // connection deleted the choice from localStorage and switched the
-          // user to a different workspace without saying so — and the next
-          // model they created was filed in the wrong one.
-          if (!isWorkspaceRejection(error)) return;
-          localStorage.removeItem("jaot_active_workspace");
-          setActiveWorkspaceIdState(null);
-          await autoSelectWorkspace(userId, isAdmin);
-        }
-        return;
-      }
-
-      await autoSelectWorkspace(userId, isAdmin);
-    };
-
-    const autoSelectWorkspace = async (userId: string, isAdmin: boolean) => {
+  const restoreWorkspace = useCallback(async (userId: string, isAdmin: boolean) => {
+    const autoSelectWorkspace = async () => {
       try {
         const workspaces = await api.listWorkspaces(1, 1);
         if (workspaces.items.length > 0) {
@@ -320,81 +324,110 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch { /* no workspaces available */ }
     };
 
-    const validateSession = async () => {
-      // Purge expired PII from localStorage.
-      const storedInfo = localStorage.getItem("jaot_user_info");
-      if (storedInfo) {
-        try {
-          const parsed = JSON.parse(storedInfo);
-          if (parsed._expires && Date.now() > parsed._expires) {
-            localStorage.removeItem("jaot_user_info");
-          }
-        } catch {
+    const savedWorkspaceId = localStorage.getItem("jaot_active_workspace");
+    if (savedWorkspaceId) {
+      setActiveWorkspaceIdState(savedWorkspaceId);
+      try {
+        const [workspace, members] = await Promise.all([
+          api.getWorkspace(savedWorkspaceId),
+          api.listMembers(savedWorkspaceId),
+        ]);
+        setActiveWorkspaceName(workspace.name);
+        const myMembership = members.find((m) => m.user_id === userId);
+        if (myMembership) {
+          setWorkspaceRole(myMembership.role);
+        } else if (isAdmin) {
+          setWorkspaceRole("admin");
+        }
+      } catch (error) {
+        // Discard the saved workspace only when the server says it is gone or
+        // refused. Every failure used to land here, so a 429 or a dropped
+        // connection deleted the choice from localStorage and switched the
+        // user to a different workspace without saying so — and the next
+        // model they created was filed in the wrong one.
+        if (!isWorkspaceRejection(error)) return;
+        localStorage.removeItem("jaot_active_workspace");
+        setActiveWorkspaceIdState(null);
+        await autoSelectWorkspace();
+      }
+      return;
+    }
+
+    await autoSelectWorkspace();
+  }, []);
+
+  /** Ask /auth/me (with the API key, or the session cookies) and load the user. */
+  const probeSession = useCallback(async () => {
+    try {
+      const me = await getMeWithRetry();
+      setUser({
+        id: me.user_id,
+        name: me.user_name,
+        email: me.user_email ?? null,
+        is_admin: me.is_admin,
+        is_org_owner: me.is_org_owner ?? false,
+        email_verified:
+          ((me as unknown as Record<string, unknown>).email_verified as
+            | boolean
+            | undefined) ?? false,
+      });
+      setOrganization({
+        id: me.organization_id,
+        name: me.organization_name,
+      });
+      setPlanLimits(me.plan_limits ?? null);
+      await restoreWorkspace(me.user_id, me.is_admin);
+    } catch (error) {
+      // Discard what the browser holds only when the server rejected it. A
+      // transient failure that survived the retries leaves it in place, so the
+      // next navigation can recover instead of forcing a fresh login.
+      if (isSessionRejection(error)) {
+        clearAuth();
+        // No session: the next page load need not ask again.
+        clearSessionHint();
+      }
+    }
+  }, [clearAuth, restoreWorkspace]);
+
+  const ensureSession = useCallback(async () => {
+    setSessionUnchecked(false);
+    setIsLoading(true);
+    try {
+      await probeSession();
+    } finally {
+      setIsLoading(false);
+    }
+  }, [probeSession]);
+
+  const updateUser = useCallback((changes: Partial<User>) => {
+    setUser((current) => (current ? { ...current, ...changes } : current));
+  }, []);
+
+  // Validate existing session (API key or JWT cookie) and restore workspace on mount.
+  useEffect(() => {
+    // Purge expired PII from localStorage.
+    const storedInfo = localStorage.getItem("jaot_user_info");
+    if (storedInfo) {
+      try {
+        const parsed = JSON.parse(storedInfo);
+        if (parsed._expires && Date.now() > parsed._expires) {
           localStorage.removeItem("jaot_user_info");
         }
+      } catch {
+        localStorage.removeItem("jaot_user_info");
       }
+    }
 
-      const key = localStorage.getItem("jaot_api_key");
+    if (!mayHaveSession()) {
+      // An anonymous visitor: no call at all. It cost three failing calls and
+      // three console errors on every public page.
+      setSessionUnchecked(true);
+      setIsLoading(false);
+      return;
+    }
 
-      // Try /me with cookies even if no API key — supports cookie-based sessions.
-      if (!key) {
-        try {
-          const me = await getMeWithRetry();
-          setUser({
-            id: me.user_id,
-            name: me.user_name,
-            email: me.user_email ?? null,
-            is_admin: me.is_admin,
-            is_org_owner: me.is_org_owner ?? false,
-            email_verified:
-              ((me as unknown as Record<string, unknown>).email_verified as
-                | boolean
-                | undefined) ?? false,
-          });
-          setOrganization({
-            id: me.organization_id,
-            name: me.organization_name,
-          });
-          setPlanLimits(me.plan_limits ?? null);
-          await restoreWorkspace(me.user_id, me.is_admin);
-        } catch { /* no valid session */ } finally {
-          setIsLoading(false);
-        }
-        return;
-      }
-
-      try {
-        const me = await getMeWithRetry();
-        const loadedUser: User = {
-          id: me.user_id,
-          name: me.user_name,
-          email: me.user_email ?? null,
-          is_admin: me.is_admin,
-          is_org_owner: me.is_org_owner ?? false,
-          email_verified:
-            ((me as unknown as Record<string, unknown>).email_verified as
-              | boolean
-              | undefined) ?? false,
-        };
-        setUser(loadedUser);
-        setOrganization({
-          id: me.organization_id,
-          name: me.organization_name,
-        });
-        setPlanLimits(me.plan_limits ?? null);
-        await restoreWorkspace(me.user_id, me.is_admin);
-      } catch (error) {
-        // Discard the stored credential only when the server rejected it. A
-        // transient failure that survived the retries leaves it in place, so the
-        // next navigation can recover instead of forcing a fresh login.
-        if (isSessionRejection(error)) clearAuth();
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    validateSession();
-  }, [clearAuth]);
+    probeSession().finally(() => setIsLoading(false));
+  }, [probeSession]);
 
   return (
     <AuthContext.Provider
@@ -410,6 +443,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isOwner,
         sessionEnded,
         signedOut,
+        sessionUnchecked,
+        ensureSession,
+        updateUser,
         login,
         loginWithEmail,
         logout,

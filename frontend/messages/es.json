@@ -1295,8 +1295,6 @@
     "resetPassword": {
       "brandName": "JAOT",
       "subtitle": "Establece una nueva contraseña",
-      "invalidLinkTitle": "Enlace no válido",
-      "invalidLinkMessage": "Este enlace de restablecimiento no es válido o le falta el token. Solicita uno nuevo.",
       "requestNewLink": "Solicitar nuevo enlace",
       "passwordLabel": "Nueva contraseña",
       "passwordPlaceholder": "Al menos 12 caracteres",
@@ -1306,10 +1304,20 @@
       "resetting": "Restableciendo...",
       "successMessage": "Tu contraseña se ha restablecido correctamente. Ya puedes iniciar sesión con tu nueva contraseña.",
       "goToLogin": "Ir al inicio de sesión",
-      "invalidResetLink": "Enlace no válido. Solicita uno nuevo.",
       "passwordsNoMatch": "Las contraseñas no coinciden",
       "passwordMinLength": "La contraseña debe tener al menos 12 caracteres",
-      "resetFailed": "Error al restablecer. El enlace puede haber expirado."
+      "resetFailed": "Error al restablecer. El enlace puede haber expirado.",
+      "incompleteTitle": "Este enlace está incompleto",
+      "incompleteMessage": "El enlace no tiene código de restablecimiento o le falta una parte. Algunos programas de correo cortan los enlaces largos. Pide uno nuevo.",
+      "expiredTitle": "Este enlace ha caducado",
+      "expiredMessage": "Un enlace de restablecimiento funciona durante una hora. Pide uno nuevo.",
+      "inviteExpiredTitle": "Esta invitación ha caducado",
+      "inviteExpiredMessage": "Una invitación funciona durante 7 días. Pide al administrador de este sitio que te envíe una nueva.",
+      "inviteSubtitle": "Elige una contraseña para tu nueva cuenta",
+      "inviteSubmit": "Guardar contraseña",
+      "inviteSubmitting": "Guardando...",
+      "inviteSuccess": "Tu contraseña está guardada. Ya puedes iniciar sesión.",
+      "passwordTooSimple": "Esta contraseña sólo lleva letras minúsculas. Añade una mayúscula, un número o un símbolo."
     },
     "verifyEmail": {
       "brandName": "JAOT",
@@ -1320,7 +1328,8 @@
       "invalidLink": "Enlace de verificación no válido. No se proporcionó token.",
       "defaultSuccess": "Tu correo electrónico ha sido verificado correctamente.",
       "defaultError": "La verificación falló. Inténtalo de nuevo.",
-      "verificationFailed": "La verificación falló. El enlace puede haber expirado."
+      "verificationFailed": "La verificación falló. El enlace puede haber expirado.",
+      "emailChanged": "Tu dirección de correo ahora es {email}. Úsala para iniciar sesión."
     },
     "join": {
       "processing": "Procesando tu invitación...",
@@ -1339,7 +1348,12 @@
       "signOutAndCreate": "Cerrar sesión y crear una cuenta"
     },
     "emailBanner": {
-      "message": "Verifica tu correo electrónico. Busca el enlace de verificación en tu bandeja de entrada."
+      "message": "Verifica tu correo electrónico. Busca el enlace de verificación en tu bandeja de entrada.",
+      "resend": "Enviar el correo de nuevo",
+      "sending": "Enviando...",
+      "sent": "Hemos enviado un nuevo enlace de verificación a {email}. Funciona durante 24 horas.",
+      "sendFailed": "No se ha podido enviar el correo. Vuelve a intentarlo más tarde.",
+      "alreadyVerified": "Tu dirección de correo ya está verificada."
     },
     "protectedRoute": {
       "loading": "Cargando..."
@@ -2092,6 +2106,32 @@
       "permanentlyDelete": "Eliminar cuenta permanentemente",
       "deleting": "Eliminando...",
       "deleteError": "Error al eliminar la cuenta"
+    },
+    "accountSecurity": {
+      "title": "Inicio de sesión y seguridad",
+      "description": "Cambia tu contraseña o la dirección de correo con la que inicias sesión.",
+      "passwordTitle": "Contraseña",
+      "passwordDescription": "Necesitas tu contraseña actual. Cuando la contraseña cambia, se cierran tus otras sesiones.",
+      "currentPassword": "Contraseña actual",
+      "newPassword": "Nueva contraseña",
+      "newPasswordPlaceholder": "Al menos 12 caracteres",
+      "confirmPassword": "Confirma la nueva contraseña",
+      "changePassword": "Cambiar contraseña",
+      "saving": "Guardando...",
+      "passwordsNoMatch": "Las nuevas contraseñas no coinciden.",
+      "passwordMinLength": "La nueva contraseña necesita al menos 12 caracteres.",
+      "passwordTooSimple": "Esta contraseña sólo lleva letras minúsculas. Añade una mayúscula, un número o un símbolo.",
+      "passwordChanged": "Tu contraseña ha cambiado. Tus otras sesiones se han cerrado.",
+      "passwordChangeFailed": "No se ha podido cambiar la contraseña. Vuelve a intentarlo.",
+      "emailTitle": "Dirección de correo",
+      "currentEmail": "Inicias sesión con {email}.",
+      "notVerified": "Esta dirección aún no está verificada.",
+      "emailDescription": "Enviamos un enlace a la nueva dirección. Tu cuenta pasa a usarla cuando abres ese enlace. También avisamos a tu dirección actual.",
+      "newEmail": "Nueva dirección de correo",
+      "changeEmail": "Cambiar correo",
+      "emailLinkSent": "Hemos enviado un enlace de confirmación a {email}. Tu dirección cambia cuando lo abras.",
+      "emailNotSent": "No se ha podido enviar el correo de confirmación. Vuelve a intentarlo más tarde.",
+      "emailChangeFailed": "No se ha podido cambiar la dirección de correo. Vuelve a intentarlo."
     }
   },
   "admin": {
@@ -2402,7 +2442,11 @@
       "pageOf": "Página {page} de {totalPages}",
       "operationFailed": "La operación ha fallado. Inténtalo de nuevo.",
       "loadError": "No se pudo cargar. Inténtalo de nuevo.",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "invitationHint": "La persona recibe un correo con un enlace para elegir una contraseña.",
+      "invitationSent": "Se ha enviado una invitación a {email}.",
+      "invitationNotSent": "No se ha podido enviar el correo de invitación. Revisa los ajustes de correo y usa \"Enviar invitación\".",
+      "sendInvitation": "Enviar invitación"
     },
     "marketplace": {
       "platformTotals": "Analíticas globales del marketplace",
@@ -4766,7 +4810,14 @@
         "verification_link_invalid": "Este enlace de verificación no es válido.",
         "reset_link_invalid": "Este enlace de restablecimiento ha caducado o no es válido.",
         "sign_in_rate_minute": "Demasiados intentos de acceso ahora mismo. Espera un minuto y vuelve a probar.",
-        "sign_in_rate_day": "Demasiados intentos de acceso desde esta dirección hoy. El límite cuenta la red desde la que entras, no tu cuenta, así que puede compartirse con otras personas de la misma conexión. Vuelve a probar dentro de {hours, plural, one {# hora} other {# horas}}."
+        "sign_in_rate_day": "Demasiados intentos de acceso desde esta dirección hoy. El límite cuenta la red desde la que entras, no tu cuenta, así que puede compartirse con otras personas de la misma conexión. Vuelve a probar dentro de {hours, plural, one {# hora} other {# horas}}.",
+        "email_taken": "Otra cuenta ya usa {email}.",
+        "password_not_set": "Esta cuenta aún no tiene contraseña. Pide al administrador de este sitio que te envíe una invitación.",
+        "wrong_current_password": "La contraseña actual no es correcta.",
+        "password_unchanged": "La nueva contraseña es igual que la actual.",
+        "email_unchanged": "Esa ya es la dirección de correo de esta cuenta.",
+        "too_many_attempts": "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
+        "too_many_emails": "Has pedido demasiados correos. Vuelve a intentarlo dentro de {minutes, plural, one {# minuto} other {# minutos}}."
       },
       "execution": {
         "not_found": "Esa ejecución no existe, o es de otra organización."
@@ -4837,7 +4888,10 @@
         "email_taken": "Otra cuenta ya usa esa dirección de correo.",
         "cannot_demote_self": "No puedes quitarte tu propio acceso de administrador. Pídeselo a otro administrador.",
         "cannot_deactivate_self": "No puedes desactivar la cuenta con la que has iniciado sesión. Pídeselo a otro administrador.",
-        "cannot_disable_own_org": "No puedes desactivar ni borrar la organización a la que perteneces. Pídeselo a un administrador de otra organización."
+        "cannot_disable_own_org": "No puedes desactivar ni borrar la organización a la que perteneces. Pídeselo a un administrador de otra organización.",
+        "user_has_password": "Esta persona ya ha elegido una contraseña. Si la ha perdido, puede usar \"¿Olvidaste tu contraseña?\".",
+        "user_inactive": "Esta cuenta está desactivada. Actívala antes de enviar la invitación.",
+        "email_required": "Una cuenta necesita una dirección de correo."
       },
       "listing": {
         "image_storage_off": "Esta instalación todavía no puede guardar imágenes, así que los logotipos y las capturas no están disponibles. Todo lo demás de tu ficha funciona. Pídele a quien la administra que configure el almacenamiento de imágenes."

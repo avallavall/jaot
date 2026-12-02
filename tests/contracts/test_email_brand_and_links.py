@@ -34,6 +34,9 @@ _KNOWN_PATHS = frozenset(
         # The destinations the transactional pair exists to deliver.
         "/verify-email",
         "/reset-password",
+        # Where the "your address is being changed" notice sends someone who
+        # did not ask for it.
+        "/forgot-password",
     }
 )
 
@@ -54,6 +57,23 @@ def _all_emails(locale: str) -> list[tuple[str, tuple[str, ...], str]]:
             "reset",
             ("reset_password", "footer"),
             email_layout.reset_password("https://jaot.io/reset-password?t=x", locale)[1],
+        ),
+        (
+            "account_invite",
+            ("account_invite", "footer"),
+            email_layout.account_invite("https://jaot.io/reset-password?t=x", locale)[1],
+        ),
+        (
+            "email_change_confirm",
+            ("email_change_confirm", "footer"),
+            email_layout.email_change_confirm("https://jaot.io/verify-email?t=x", locale)[1],
+        ),
+        (
+            "email_change_notice",
+            ("email_change_notice", "footer"),
+            email_layout.email_change_notice(
+                "new@example.com", "https://jaot.io/forgot-password", locale
+            )[1],
         ),
         (
             "new_review",

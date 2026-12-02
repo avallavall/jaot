@@ -223,6 +223,24 @@ const { access_token } = await response.json();
 | Access token | 15 minutes | Authenticates API requests |
 | Refresh token | 7 days | Obtains new access tokens |
 
+## Your Own Account
+
+These endpoints act on the signed-in account. They answer `401` when nobody is signed in.
+
+| Endpoint | What it does |
+|----------|--------------|
+| `POST /api/v2/auth/password` | Changes the password. Send `current_password` and `new_password` (at least 12 characters, and more than one kind of character). Your other sessions are signed out. The session that made the change keeps working. |
+| `POST /api/v2/auth/email` | Asks to change the email address. Send `new_email` and `current_password`. Nothing changes yet: a confirmation link goes to the new address, and the account moves to it when someone opens the link. The current address gets a notice. |
+| `POST /api/v2/auth/resend-verification` | Sends the "verify your address" email again. An address that is verified already gets nothing, and the answer says `"already_verified": true`. |
+
+A wrong current password answers `403` with the code `auth.wrong_current_password`. An address that another account uses answers `409` with `auth.email_taken`. On My Profile, the **Sign-in and security** section does the same from the web app.
+
+An account that an administrator creates starts without a password. The person gets an invitation email with a link to choose one. The link works once, for 7 days. An administrator can send it again from **Admin → Users → Send invitation**.
+
+### The session hint cookie
+
+The session cookies are `httpOnly`, so the web app cannot read them. Next to them, the API sets a cookie named `jaot_session` with the value `1`. Scripts can read it, and it carries no secret. The web app asks `/api/v2/auth/me` only when this cookie is there, so a visitor who is not signed in makes no failing auth calls. Signing in and refreshing set it. Signing out, deleting the account and a refused refresh remove it.
+
 ## Dual-Auth Middleware
 
 All protected endpoints accept both API keys and JWT tokens. The auth middleware inspects the `Authorization: Bearer <token>` header and determines the auth path based on the token format:

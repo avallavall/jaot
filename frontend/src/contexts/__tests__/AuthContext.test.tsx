@@ -61,17 +61,36 @@ const mockMe: UserInfo = {
 };
 
 function TestConsumer() {
-  const { user, isAuthenticated, isLoading, sessionEnded, login, logout } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    isLoading,
+    sessionEnded,
+    sessionUnchecked,
+    ensureSession,
+    login,
+    logout,
+  } = useAuth();
   return (
     <div>
       <span data-testid="loading">{isLoading ? "loading" : "ready"}</span>
       <span data-testid="auth">{isAuthenticated ? "authed" : "anon"}</span>
       <span data-testid="user">{user?.name ?? "none"}</span>
       <span data-testid="session-ended">{sessionEnded ? "ended" : "intact"}</span>
+      <span data-testid="unchecked">{sessionUnchecked ? "unchecked" : "checked"}</span>
       <button onClick={() => login("ok_test_key")}>Login</button>
       <button onClick={() => logout()}>Logout</button>
+      <button onClick={() => void ensureSession()}>Ensure</button>
     </div>
   );
+}
+
+function setSessionHint() {
+  document.cookie = "jaot_session=1; path=/";
+}
+
+function hasSessionHint(): boolean {
+  return document.cookie.split(";").some((c) => c.trim().startsWith("jaot_session="));
 }
 
 /** Minimal consumer for testing isOwner derivation (HEX-07 / D-7.1-06). */
@@ -88,6 +107,7 @@ function IsOwnerConsumer() {
 describe("AuthContext", () => {
   beforeEach(() => {
     localStorage.clear();
+    document.cookie = "jaot_session=; Max-Age=0; path=/";
     vi.clearAllMocks();
     vi.mocked(api.getApiKey).mockReturnValue(null);
   });
@@ -337,6 +357,8 @@ describe("AuthContext", () => {
   // Nobody could read what JAOT is without registering first.
   describe("a visitor who never signed in", () => {
     it("probes for a session instead of announcing one ended", async () => {
+      // The browser says it has a session, and the API says it does not.
+      setSessionHint();
       vi.mocked(api.getApiKey).mockReturnValue(null);
       vi.mocked(api.getMe).mockRejectedValue(new ApiError(401, "Not authenticated"));
 
@@ -353,6 +375,145 @@ describe("AuthContext", () => {
       expect(screen.getByTestId("session-ended").textContent).toBe("intact");
       expect(vi.mocked(api.getMe)).toHaveBeenCalledWith({ probeSession: true });
       expect(push).not.toHaveBeenCalled();
+    });
+  });
+
+  // CONTRACT-TEST: an anonymous page view makes no auth call at all
+  //
+  // Every public page asked /auth/me, then /auth/refresh, then /auth/me again,
+  // and each answered 401: three calls and three red console errors per page
+  // view for anybody without an account (found by the full-site browser test,
+  // 2026-09-25). The API now sets a readable `jaot_session` cookie with the
+  // session, and the page asks only when something says there is a session.
+  describe("the session hint", () => {
+    it("asks nothing when the browser holds no sign of a session", async () => {
+      render(
+        <AuthProvider>
+          <TestConsumer />
+        </AuthProvider>
+      );
+
+      await waitFor(() =>
+        expect(screen.getByTestId("loading").textContent).toBe("ready"),
+      );
+      expect(vi.mocked(api.getMe)).not.toHaveBeenCalled();
+      expect(screen.getByTestId("auth").textContent).toBe("anon");
+      expect(screen.getByTestId("unchecked").textContent).toBe("unchecked");
+      expect(screen.getByTestId("session-ended").textContent).toBe("intact");
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it("loads the session when the hint is there", async () => {
+      setSessionHint();
+      vi.mocked(api.getMe).mockResolvedValue(mockMe);
+
+      render(
+        <AuthProvider>
+          <TestConsumer />
+        </AuthProvider>
+      );
+
+      await waitFor(() =>
+        expect(screen.getByTestId("auth").textContent).toBe("authed"),
+      );
+      expect(screen.getByTestId("unchecked").textContent).toBe("checked");
+    });
+
+    it("drops the hint when the API says the session is gone", async () => {
+      setSessionHint();
+      vi.mocked(api.getMe).mockRejectedValue(new ApiError(401, "Not authenticated"));
+
+      render(
+        <AuthProvider>
+          <TestConsumer />
+        </AuthProvider>
+      );
+
+      await waitFor(() =>
+        expect(screen.getByTestId("loading").textContent).toBe("ready"),
+      );
+      expect(hasSessionHint()).toBe(false);
+    });
+
+    it("keeps the hint when the failure says nothing about the session", async () => {
+      setSessionHint();
+      vi.mocked(api.getMe).mockRejectedValue(new ApiError(503, "Service Unavailable"));
+
+      render(
+        <AuthProvider>
+          <TestConsumer />
+        </AuthProvider>
+      );
+
+      await waitFor(
+        () => expect(screen.getByTestId("loading").textContent).toBe("ready"),
+        { timeout: 5000 },
+      );
+      expect(hasSessionHint()).toBe(true);
+    });
+
+    // A browser signed in before the hint existed has the session cookies and
+    // no hint. The user info cached at sign-in lets it ask once.
+    it("asks for a session signed in before the hint existed", async () => {
+      localStorage.setItem(
+        "jaot_user_info",
+        JSON.stringify({ user: { id: "u1" }, _expires: Date.now() + 60_000 }),
+      );
+      vi.mocked(api.getMe).mockResolvedValue(mockMe);
+
+      render(
+        <AuthProvider>
+          <TestConsumer />
+        </AuthProvider>
+      );
+
+      await waitFor(() =>
+        expect(screen.getByTestId("auth").textContent).toBe("authed"),
+      );
+    });
+
+    it("asks when a page that needs a session calls ensureSession", async () => {
+      vi.mocked(api.getMe).mockResolvedValue(mockMe);
+
+      render(
+        <AuthProvider>
+          <TestConsumer />
+        </AuthProvider>
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId("unchecked").textContent).toBe("unchecked"),
+      );
+      expect(vi.mocked(api.getMe)).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await userEvent.click(screen.getByText("Ensure"));
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId("auth").textContent).toBe("authed"),
+      );
+      expect(vi.mocked(api.getMe)).toHaveBeenCalledWith({ probeSession: true });
+      expect(screen.getByTestId("unchecked").textContent).toBe("checked");
+    });
+
+    it("drops the hint when a session ends under the user", async () => {
+      setSessionHint();
+      vi.mocked(api.getMe).mockResolvedValue(mockMe);
+
+      render(
+        <AuthProvider>
+          <TestConsumer />
+        </AuthProvider>
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId("auth").textContent).toBe("authed"),
+      );
+
+      act(() => {
+        window.dispatchEvent(new CustomEvent("jaot:session-expired"));
+      });
+
+      expect(hasSessionHint()).toBe(false);
     });
   });
 

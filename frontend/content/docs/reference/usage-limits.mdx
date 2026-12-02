@@ -17,9 +17,9 @@ tenants.
 
 ### The limits, and what each one counts
 
-One limit covers every endpoint. The three below it are separate guards on the
-doors an unauthenticated visitor can knock on, and they count something other
-than the organization.
+One limit covers every endpoint. The rows below it are separate guards on the
+sign-in and account endpoints, and they count something other than the
+organization.
 
 | What is limited | Per minute | Per day | Counted per | Setting |
 |-----------------|-----------|---------|-------------|---------|
@@ -27,6 +27,8 @@ than the organization.
 | Signing in | 30 | 300 | client IP address | `AUTH_LOGIN_RATE_LIMIT_PER_MINUTE`, `AUTH_LOGIN_RATE_LIMIT_PER_DAY` |
 | Signing up | 10 | 50 | client IP address | `AUTH_SIGNUP_RATE_LIMIT_PER_MINUTE`, `AUTH_SIGNUP_RATE_LIMIT_PER_DAY` |
 | Asking for a password reset | -- | 3 per hour | email address | `AUTH_PASSWORD_RESET_RATE_LIMIT_PER_HOUR` |
+| Changing your password or email address | 5 | 30 | account | `AUTH_ACCOUNT_CHANGE_RATE_LIMIT_PER_MINUTE`, `AUTH_ACCOUNT_CHANGE_RATE_LIMIT_PER_DAY` |
+| Asking for the verification email again, or for an email-change link | -- | 3 per hour | account, and new address for an email-change link | `AUTH_ACCOUNT_EMAIL_RATE_LIMIT_PER_HOUR` |
 
 The sign-in budget is shared by everyone behind the same connection, because it
 counts the network address rather than the account: it is there to slow down

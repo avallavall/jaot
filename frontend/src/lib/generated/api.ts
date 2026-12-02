@@ -688,6 +688,10 @@ export interface paths {
         /**
          * Create User
          * @description Create new user.
+         *
+         *     With an email address, the person gets an invitation to choose a password.
+         *     The email is written in the administrator's language: the new account has
+         *     no language of its own yet.
          */
         post: operations["create_user_api_v2_admin_users_post"];
         delete?: never;
@@ -722,6 +726,54 @@ export interface paths {
          * @description Update user.
          */
         patch: operations["update_user_api_v2_admin_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v2/admin/users/{user_id}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Invitation
+         * @description Send the "choose your password" invitation again.
+         *
+         *     For an active account that has no password yet. The link in an earlier
+         *     invitation may have expired or been lost.
+         */
+        post: operations["send_invitation_api_v2_admin_users__user_id__invitation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Email Change
+         * @description Ask to move the signed-in account to another email address.
+         *
+         *     Needs the current password. Nothing changes yet: a link goes to the new
+         *     address, and the account switches when someone opens it (POST
+         *     /auth/verify-email). The current address is told that a change was asked
+         *     for.
+         */
+        post: operations["request_email_change_api_v2_auth_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v2/auth/forgot-password": {
@@ -822,10 +874,38 @@ export interface paths {
          * @description Get current authenticated user info.
          *
          *     Works with both JWT cookie and API key authentication.
+         *
+         *     A cookie session with no session hint gets one here. A browser signed in
+         *     before the hint existed has the session cookies and no hint. Its first
+         *     successful call to this endpoint adds the hint.
          */
         get: operations["get_me_api_v2_auth_me_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Password
+         * @description Change the password of the signed-in account.
+         *
+         *     Needs the current password. Every other session of the account ends: its
+         *     refresh token is revoked, so it lasts at most until its access token
+         *     expires. The session that made the change keeps working.
+         */
+        post: operations["change_password_api_v2_auth_password_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -846,9 +926,32 @@ export interface paths {
          * @description Refresh access token using refresh token cookie.
          *
          *     Implements token rotation: old refresh token is revoked and a new one
-         *     is issued.
+         *     is issued. A refusal also removes the session hint cookie.
          */
         post: operations["refresh_token_api_v2_auth_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend Verification
+         * @description Send the "verify your address" email again to the signed-in user.
+         *
+         *     Signed-in only, so it tells nobody whether an address has an account. An
+         *     address that is verified already gets nothing, and the answer says so.
+         */
+        post: operations["resend_verification_api_v2_auth_resend_verification_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -867,6 +970,9 @@ export interface paths {
         /**
          * Reset Password
          * @description Reset password using a token.
+         *
+         *     Also takes the token of an invitation an administrator sent (type
+         *     ``invite``). The new account's owner chooses a first password here.
          */
         post: operations["reset_password_api_v2_auth_reset_password_post"];
         delete?: never;
@@ -956,6 +1062,10 @@ export interface paths {
         /**
          * Verify Email
          * @description Verify user email with a token.
+         *
+         *     The same endpoint confirms a new address asked for on My Profile. That link
+         *     carries a token of type ``email_change``, and opening it switches the
+         *     account to the new address.
          */
         post: operations["verify_email_api_v2_auth_verify_email_post"];
         delete?: never;
@@ -5581,6 +5691,16 @@ export interface components {
             success_rate: number;
         };
         /**
+         * ChangePasswordRequest
+         * @description Change the password of the signed-in account.
+         */
+        ChangePasswordRequest: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
+        };
+        /**
          * ChatMessageRequest
          * @description User sends a message to the LLM.
          */
@@ -6900,6 +7020,19 @@ export interface components {
             name: string;
         };
         /**
+         * EmailChangeRequest
+         * @description Ask to move the signed-in account to another email address.
+         */
+        EmailChangeRequest: {
+            /** Current Password */
+            current_password: string;
+            /**
+             * New Email
+             * Format: email
+             */
+            new_email: string;
+        };
+        /**
          * EmailInviteCreate
          * @description Request body for creating an email invite.
          */
@@ -6929,6 +7062,26 @@ export interface components {
              * @default false
              */
             remember_me: boolean;
+        };
+        /**
+         * EmailSentResponse
+         * @description The answer of an endpoint that sends an email with a link in it.
+         */
+        EmailSentResponse: {
+            /**
+             * Already Verified
+             * @default false
+             */
+            already_verified: boolean;
+            /** Message */
+            message: string;
+            /** Sent */
+            sent: boolean;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
         };
         /**
          * EmailSignupRequest
@@ -7816,6 +7969,16 @@ export interface components {
             execution_id: string;
             /** Insights */
             insights: components["schemas"]["InsightResponse"][];
+        };
+        /**
+         * InvitationResponse
+         * @description The answer to "send the invitation again".
+         */
+        InvitationResponse: {
+            /** Email */
+            email: string;
+            /** Sent */
+            sent: boolean;
         };
         /**
          * InviteAccept
@@ -11447,8 +11610,11 @@ export interface components {
              * @default false
              */
             can_build_plugins: boolean;
-            /** Email */
-            email?: string | null;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
             /**
              * Is Admin
              * @default false
@@ -11516,8 +11682,15 @@ export interface components {
             created_at: string;
             /** Email */
             email: string | null;
+            /**
+             * Has Password
+             * @default false
+             */
+            has_password: boolean;
             /** Id */
             id: string;
+            /** Invitation Sent */
+            invitation_sent?: boolean | null;
             /** Is Active */
             is_active: boolean;
             /** Is Admin */
@@ -11691,6 +11864,30 @@ export interface components {
         VerifyEmailRequest: {
             /** Token */
             token: string;
+        };
+        /**
+         * VerifyEmailResponse
+         * @description What opening a verification link did.
+         *
+         *     The same page opens two kinds of link: the one that verifies the address an
+         *     account signed up with, and the one that confirms a new address. The page
+         *     says which happened.
+         */
+        VerifyEmailResponse: {
+            /** Email */
+            email?: string | null;
+            /**
+             * Email Changed
+             * @default false
+             */
+            email_changed: boolean;
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
         };
         /**
          * VersionDiff
@@ -11932,6 +12129,7 @@ export type BuilderDocumentUpdate = components['schemas']['BuilderDocumentUpdate
 export type BuilderSolves = components['schemas']['BuilderSolves'];
 export type CatalogModelSchemaResponse = components['schemas']['CatalogModelSchemaResponse'];
 export type CategoryStat = components['schemas']['CategoryStat'];
+export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
 export type ChatMessageRequest = components['schemas']['ChatMessageRequest'];
 export type ChatMessageResponse = components['schemas']['ChatMessageResponse'];
 export type CoefConditioning = components['schemas']['CoefConditioning'];
@@ -11996,8 +12194,10 @@ export type DslLatexRequest = components['schemas']['DSLLatexRequest'];
 export type DslLatexResponse = components['schemas']['DSLLatexResponse'];
 export type DslParamDecl = components['schemas']['DSLParamDecl'];
 export type DslSetDecl = components['schemas']['DSLSetDecl'];
+export type EmailChangeRequest = components['schemas']['EmailChangeRequest'];
 export type EmailInviteCreate = components['schemas']['EmailInviteCreate'];
 export type EmailLoginRequest = components['schemas']['EmailLoginRequest'];
+export type EmailSentResponse = components['schemas']['EmailSentResponse'];
 export type EmailSignupRequest = components['schemas']['EmailSignupRequest'];
 export type EntityCounts = components['schemas']['EntityCounts'];
 export type EventBreakdownEntry = components['schemas']['EventBreakdownEntry'];
@@ -12040,6 +12240,7 @@ export type HttpValidationError = components['schemas']['HTTPValidationError'];
 export type InfeasibilityAnalysis = components['schemas']['InfeasibilityAnalysis'];
 export type InsightResponse = components['schemas']['InsightResponse'];
 export type InsightsResponse = components['schemas']['InsightsResponse'];
+export type InvitationResponse = components['schemas']['InvitationResponse'];
 export type InviteAccept = components['schemas']['InviteAccept'];
 export type InviteAcceptResponse = components['schemas']['InviteAcceptResponse'];
 export type InviteResponse = components['schemas']['InviteResponse'];
@@ -12205,6 +12406,7 @@ export type VariableSolution = components['schemas']['VariableSolution'];
 export type VariableType = components['schemas']['VariableType'];
 export type VerificationRequestResponse = components['schemas']['VerificationRequestResponse'];
 export type VerifyEmailRequest = components['schemas']['VerifyEmailRequest'];
+export type VerifyEmailResponse = components['schemas']['VerifyEmailResponse'];
 export type VersionDiff = components['schemas']['VersionDiff'];
 export type VersionRead = components['schemas']['VersionRead'];
 export type VersionSummary = components['schemas']['VersionSummary'];
@@ -13568,6 +13770,70 @@ export interface operations {
             };
         };
     };
+    send_invitation_api_v2_admin_users__user_id__invitation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_email_change_api_v2_auth_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     forgot_password_api_v2_auth_forgot_password_post: {
         parameters: {
             query?: never;
@@ -13707,6 +13973,39 @@ export interface operations {
             };
         };
     };
+    change_password_api_v2_auth_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     refresh_token_api_v2_auth_refresh_post: {
         parameters: {
             query?: never;
@@ -13723,6 +14022,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    resend_verification_api_v2_auth_resend_verification_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSentResponse"];
                 };
             };
         };
@@ -13865,7 +14184,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SuccessResponse"];
+                    "application/json": components["schemas"]["VerifyEmailResponse"];
                 };
             };
             /** @description Validation Error */

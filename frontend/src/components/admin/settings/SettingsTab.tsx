@@ -55,6 +55,9 @@ const SETTING_GROUPS: Record<string, Record<string, string>> = {
     AUTH_PASSWORD_RESET_RATE_LIMIT_PER_HOUR: "Account Rate Limits",
     AUTH_RESET_TOKEN_RATE_LIMIT_PER_MINUTE: "Account Rate Limits",
     AUTH_RESET_TOKEN_RATE_LIMIT_PER_DAY: "Account Rate Limits",
+    AUTH_ACCOUNT_CHANGE_RATE_LIMIT_PER_MINUTE: "Account Rate Limits",
+    AUTH_ACCOUNT_CHANGE_RATE_LIMIT_PER_DAY: "Account Rate Limits",
+    AUTH_ACCOUNT_EMAIL_RATE_LIMIT_PER_HOUR: "Account Rate Limits",
   },
   app: {
     APP_NAME: "Instance",

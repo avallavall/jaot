@@ -36,9 +36,14 @@ export function VerifyEmailHandler() {
         // The API's `message` is English; the outcome is all this screen needs
         // from it, and the words come from the locale files either way.
         setStatus(result.success ? "success" : "error");
-        setMessage(
-          result.success ? t("verifyEmail.defaultSuccess") : t("verifyEmail.defaultError"),
-        );
+        if (!result.success) {
+          setMessage(t("verifyEmail.defaultError"));
+        } else if (result.email_changed && result.email) {
+          // The link confirmed a new address asked for on My Profile.
+          setMessage(t("verifyEmail.emailChanged", { email: result.email }));
+        } else {
+          setMessage(t("verifyEmail.defaultSuccess"));
+        }
       } catch (err) {
         setStatus("error");
         // The API's `detail` is English by contract; render the error's code

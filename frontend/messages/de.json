@@ -1295,8 +1295,6 @@
     "resetPassword": {
       "brandName": "JAOT",
       "subtitle": "Neues Passwort festlegen",
-      "invalidLinkTitle": "Ungültiger Link",
-      "invalidLinkMessage": "Dieser Link zum Zurücksetzen des Passworts ist ungültig oder es fehlt ein Token. Bitte fordern Sie einen neuen an.",
       "requestNewLink": "Neuen Link anfordern",
       "passwordLabel": "Neues Passwort",
       "passwordPlaceholder": "Mindestens 12 Zeichen",
@@ -1306,10 +1304,20 @@
       "resetting": "Wird zurückgesetzt...",
       "successMessage": "Ihr Passwort wurde erfolgreich zurückgesetzt. Sie können sich jetzt mit Ihrem neuen Passwort anmelden.",
       "goToLogin": "Zur Anmeldung",
-      "invalidResetLink": "Ungültiger Link. Bitte fordern Sie einen neuen an.",
       "passwordsNoMatch": "Passwörter stimmen nicht überein",
       "passwordMinLength": "Passwort muss mindestens 12 Zeichen lang sein",
-      "resetFailed": "Zurücksetzung fehlgeschlagen. Der Link ist möglicherweise abgelaufen."
+      "resetFailed": "Zurücksetzung fehlgeschlagen. Der Link ist möglicherweise abgelaufen.",
+      "incompleteTitle": "Dieser Link ist unvollständig",
+      "incompleteMessage": "Der Link enthält keinen Code zum Zurücksetzen, oder ein Teil fehlt. Manche E-Mail-Programme kürzen lange Links. Fordern Sie einen neuen an.",
+      "expiredTitle": "Dieser Link ist abgelaufen",
+      "expiredMessage": "Ein Link zum Zurücksetzen gilt eine Stunde. Fordern Sie einen neuen an.",
+      "inviteExpiredTitle": "Diese Einladung ist abgelaufen",
+      "inviteExpiredMessage": "Eine Einladung gilt 7 Tage. Bitten Sie den Administrator dieser Website, Ihnen eine neue zu senden.",
+      "inviteSubtitle": "Wählen Sie ein Passwort für Ihr neues Konto",
+      "inviteSubmit": "Passwort festlegen",
+      "inviteSubmitting": "Wird gespeichert...",
+      "inviteSuccess": "Ihr Passwort ist festgelegt. Sie können sich jetzt anmelden.",
+      "passwordTooSimple": "Dieses Passwort besteht nur aus Kleinbuchstaben. Fügen Sie einen Großbuchstaben, eine Ziffer oder ein Sonderzeichen hinzu."
     },
     "verifyEmail": {
       "brandName": "JAOT",
@@ -1320,7 +1328,8 @@
       "invalidLink": "Ungültiger Verifizierungslink. Kein Token vorhanden.",
       "defaultSuccess": "Ihre E-Mail wurde erfolgreich verifiziert.",
       "defaultError": "Verifizierung fehlgeschlagen. Bitte versuchen Sie es erneut.",
-      "verificationFailed": "Verifizierung fehlgeschlagen. Der Link ist möglicherweise abgelaufen."
+      "verificationFailed": "Verifizierung fehlgeschlagen. Der Link ist möglicherweise abgelaufen.",
+      "emailChanged": "Ihre E-Mail-Adresse ist jetzt {email}. Melden Sie sich damit an."
     },
     "join": {
       "processing": "Ihre Einladung wird verarbeitet...",
@@ -1339,7 +1348,12 @@
       "signOutAndCreate": "Abmelden und Konto erstellen"
     },
     "emailBanner": {
-      "message": "Bitte verifizieren Sie Ihre E-Mail-Adresse. Überprüfen Sie Ihren Posteingang auf einen Verifizierungslink."
+      "message": "Bitte verifizieren Sie Ihre E-Mail-Adresse. Überprüfen Sie Ihren Posteingang auf einen Verifizierungslink.",
+      "resend": "E-Mail erneut senden",
+      "sending": "Wird gesendet...",
+      "sent": "Wir haben einen neuen Bestätigungslink an {email} gesendet. Er gilt 24 Stunden.",
+      "sendFailed": "Die E-Mail konnte nicht gesendet werden. Versuchen Sie es später erneut.",
+      "alreadyVerified": "Ihre E-Mail-Adresse ist bereits bestätigt."
     },
     "protectedRoute": {
       "loading": "Wird geladen..."
@@ -2092,6 +2106,32 @@
       "permanentlyDelete": "Konto dauerhaft löschen",
       "deleting": "Wird gelöscht...",
       "deleteError": "Konto konnte nicht gelöscht werden"
+    },
+    "accountSecurity": {
+      "title": "Anmeldung und Sicherheit",
+      "description": "Ändern Sie Ihr Passwort oder die E-Mail-Adresse, mit der Sie sich anmelden.",
+      "passwordTitle": "Passwort",
+      "passwordDescription": "Sie brauchen Ihr aktuelles Passwort. Wenn sich das Passwort ändert, werden Ihre anderen Sitzungen abgemeldet.",
+      "currentPassword": "Aktuelles Passwort",
+      "newPassword": "Neues Passwort",
+      "newPasswordPlaceholder": "Mindestens 12 Zeichen",
+      "confirmPassword": "Neues Passwort bestätigen",
+      "changePassword": "Passwort ändern",
+      "saving": "Wird gespeichert...",
+      "passwordsNoMatch": "Die neuen Passwörter stimmen nicht überein.",
+      "passwordMinLength": "Das neue Passwort braucht mindestens 12 Zeichen.",
+      "passwordTooSimple": "Dieses Passwort besteht nur aus Kleinbuchstaben. Fügen Sie einen Großbuchstaben, eine Ziffer oder ein Sonderzeichen hinzu.",
+      "passwordChanged": "Ihr Passwort wurde geändert. Ihre anderen Sitzungen wurden abgemeldet.",
+      "passwordChangeFailed": "Das Passwort konnte nicht geändert werden. Versuchen Sie es erneut.",
+      "emailTitle": "E-Mail-Adresse",
+      "currentEmail": "Sie melden sich mit {email} an.",
+      "notVerified": "Diese Adresse ist noch nicht bestätigt.",
+      "emailDescription": "Wir senden einen Link an die neue Adresse. Ihr Konto wechselt zu ihr, wenn Sie diesen Link öffnen. Wir informieren auch Ihre aktuelle Adresse.",
+      "newEmail": "Neue E-Mail-Adresse",
+      "changeEmail": "E-Mail ändern",
+      "emailLinkSent": "Wir haben einen Bestätigungslink an {email} gesendet. Ihre Adresse ändert sich, wenn Sie ihn öffnen.",
+      "emailNotSent": "Die Bestätigungs-E-Mail konnte nicht gesendet werden. Versuchen Sie es später erneut.",
+      "emailChangeFailed": "Die E-Mail-Adresse konnte nicht geändert werden. Versuchen Sie es erneut."
     }
   },
   "admin": {
@@ -2402,7 +2442,11 @@
       "pageOf": "Seite {page} von {totalPages}",
       "operationFailed": "Vorgang fehlgeschlagen. Bitte versuchen Sie es erneut.",
       "loadError": "Laden fehlgeschlagen. Bitte erneut versuchen.",
-      "retry": "Erneut versuchen"
+      "retry": "Erneut versuchen",
+      "invitationHint": "Die Person erhält eine E-Mail mit einem Link, um ein Passwort zu wählen.",
+      "invitationSent": "Eine Einladung wurde an {email} gesendet.",
+      "invitationNotSent": "Die Einladungs-E-Mail konnte nicht gesendet werden. Prüfen Sie die E-Mail-Einstellungen und verwenden Sie dann „Einladung senden“.",
+      "sendInvitation": "Einladung senden"
     },
     "marketplace": {
       "platformTotals": "Plattformweite Marktplatz-Analysen",
@@ -4766,7 +4810,14 @@
         "verification_link_invalid": "Dieser Bestätigungslink ist nicht gültig.",
         "reset_link_invalid": "Dieser Link zum Zurücksetzen ist abgelaufen oder nicht gültig.",
         "sign_in_rate_minute": "Zu viele Anmeldeversuche gerade eben. Warten Sie eine Minute und versuchen Sie es erneut.",
-        "sign_in_rate_day": "Zu viele Anmeldeversuche von dieser Adresse heute. Das Limit zählt das Netzwerk, aus dem Sie kommen, nicht Ihr Konto, es kann also mit anderen hinter derselben Verbindung geteilt werden. Versuchen Sie es in {hours, plural, one {# Stunde} other {# Stunden}} erneut."
+        "sign_in_rate_day": "Zu viele Anmeldeversuche von dieser Adresse heute. Das Limit zählt das Netzwerk, aus dem Sie kommen, nicht Ihr Konto, es kann also mit anderen hinter derselben Verbindung geteilt werden. Versuchen Sie es in {hours, plural, one {# Stunde} other {# Stunden}} erneut.",
+        "email_taken": "Ein anderes Konto verwendet {email} bereits.",
+        "password_not_set": "Dieses Konto hat noch kein Passwort. Bitten Sie den Administrator dieser Website, Ihnen eine Einladung zu senden.",
+        "wrong_current_password": "Das aktuelle Passwort ist nicht korrekt.",
+        "password_unchanged": "Das neue Passwort ist dasselbe wie das aktuelle.",
+        "email_unchanged": "Das ist bereits die E-Mail-Adresse dieses Kontos.",
+        "too_many_attempts": "Zu viele Versuche. Warten Sie eine Minute und versuchen Sie es erneut.",
+        "too_many_emails": "Sie haben zu viele E-Mails angefordert. Versuchen Sie es in {minutes, plural, one {# Minute} other {# Minuten}} erneut."
       },
       "execution": {
         "not_found": "Diesen Lauf gibt es nicht, oder er gehört zu einer anderen Organisation."
@@ -4837,7 +4888,10 @@
         "email_taken": "Ein anderes Konto benutzt diese E-Mail-Adresse bereits.",
         "cannot_demote_self": "Du kannst dir deinen eigenen Administratorzugang nicht entziehen. Bitte einen anderen Administrator darum.",
         "cannot_deactivate_self": "Du kannst das Konto, mit dem du angemeldet bist, nicht deaktivieren. Bitte einen anderen Administrator darum.",
-        "cannot_disable_own_org": "Du kannst die Organisation, zu der du gehörst, weder deaktivieren noch löschen. Bitte einen Administrator einer anderen Organisation darum."
+        "cannot_disable_own_org": "Du kannst die Organisation, zu der du gehörst, weder deaktivieren noch löschen. Bitte einen Administrator einer anderen Organisation darum.",
+        "user_has_password": "Diese Person hat bereits ein Passwort gewählt. Wenn sie es verloren hat, kann sie „Passwort vergessen“ verwenden.",
+        "user_inactive": "Dieses Konto ist deaktiviert. Aktivieren Sie es, bevor Sie die Einladung senden.",
+        "email_required": "Ein Konto braucht eine E-Mail-Adresse."
       },
       "listing": {
         "image_storage_off": "Diese Instanz kann noch keine Bilder speichern, deshalb sind Logos und Screenshots nicht verfügbar. Alles andere an deinem Eintrag funktioniert. Bitte die Person, die sie betreibt, den Bildspeicher einzurichten."

@@ -1295,8 +1295,6 @@
     "resetPassword": {
       "brandName": "JAOT",
       "subtitle": "Définir un nouveau mot de passe",
-      "invalidLinkTitle": "Lien de Réinitialisation Invalide",
-      "invalidLinkMessage": "Ce lien de réinitialisation est invalide ou le jeton est manquant. Veuillez en demander un nouveau.",
       "requestNewLink": "Demander un nouveau lien",
       "passwordLabel": "Nouveau Mot de Passe",
       "passwordPlaceholder": "Au moins 12 caractères",
@@ -1306,10 +1304,20 @@
       "resetting": "Réinitialisation...",
       "successMessage": "Votre mot de passe a été réinitialisé avec succès. Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.",
       "goToLogin": "Aller à la connexion",
-      "invalidResetLink": "Lien de réinitialisation invalide. Veuillez en demander un nouveau.",
       "passwordsNoMatch": "Les mots de passe ne correspondent pas",
       "passwordMinLength": "Le mot de passe doit contenir au moins 12 caractères",
-      "resetFailed": "Échec de la réinitialisation. Le lien a peut-être expiré."
+      "resetFailed": "Échec de la réinitialisation. Le lien a peut-être expiré.",
+      "incompleteTitle": "Ce lien est incomplet",
+      "incompleteMessage": "Le lien n'a pas de code de réinitialisation, ou une partie manque. Certains logiciels de messagerie coupent les liens longs. Demandez-en un nouveau.",
+      "expiredTitle": "Ce lien a expiré",
+      "expiredMessage": "Un lien de réinitialisation est valable une heure. Demandez-en un nouveau.",
+      "inviteExpiredTitle": "Cette invitation a expiré",
+      "inviteExpiredMessage": "Une invitation est valable 7 jours. Demandez à l'administrateur de ce site de vous en envoyer une nouvelle.",
+      "inviteSubtitle": "Choisissez un mot de passe pour votre nouveau compte",
+      "inviteSubmit": "Enregistrer le mot de passe",
+      "inviteSubmitting": "Enregistrement...",
+      "inviteSuccess": "Votre mot de passe est enregistré. Vous pouvez maintenant vous connecter.",
+      "passwordTooSimple": "Ce mot de passe ne contient que des minuscules. Ajoutez une majuscule, un chiffre ou un symbole."
     },
     "verifyEmail": {
       "brandName": "JAOT",
@@ -1320,7 +1328,8 @@
       "invalidLink": "Lien de vérification invalide. Aucun jeton fourni.",
       "defaultSuccess": "Votre e-mail a été vérifié avec succès.",
       "defaultError": "Échec de la vérification. Veuillez réessayer.",
-      "verificationFailed": "Échec de la vérification. Le lien a peut-être expiré."
+      "verificationFailed": "Échec de la vérification. Le lien a peut-être expiré.",
+      "emailChanged": "Votre adresse e-mail est maintenant {email}. Utilisez-la pour vous connecter."
     },
     "join": {
       "processing": "Traitement de votre invitation...",
@@ -1339,7 +1348,12 @@
       "signOutAndCreate": "Se déconnecter et créer un compte"
     },
     "emailBanner": {
-      "message": "Veuillez vérifier votre adresse e-mail. Vérifiez votre boîte de réception pour le lien de vérification."
+      "message": "Veuillez vérifier votre adresse e-mail. Vérifiez votre boîte de réception pour le lien de vérification.",
+      "resend": "Renvoyer l'e-mail",
+      "sending": "Envoi...",
+      "sent": "Nous avons envoyé un nouveau lien de vérification à {email}. Il est valable 24 heures.",
+      "sendFailed": "L'e-mail n'a pas pu être envoyé. Réessayez plus tard.",
+      "alreadyVerified": "Votre adresse e-mail est déjà vérifiée."
     },
     "protectedRoute": {
       "loading": "Chargement..."
@@ -2092,6 +2106,32 @@
       "permanentlyDelete": "Supprimer définitivement le compte",
       "deleting": "Suppression...",
       "deleteError": "Échec de la suppression du compte"
+    },
+    "accountSecurity": {
+      "title": "Connexion et sécurité",
+      "description": "Changez votre mot de passe ou l'adresse e-mail avec laquelle vous vous connectez.",
+      "passwordTitle": "Mot de passe",
+      "passwordDescription": "Il vous faut votre mot de passe actuel. Quand le mot de passe change, vos autres sessions sont fermées.",
+      "currentPassword": "Mot de passe actuel",
+      "newPassword": "Nouveau mot de passe",
+      "newPasswordPlaceholder": "Au moins 12 caractères",
+      "confirmPassword": "Confirmez le nouveau mot de passe",
+      "changePassword": "Changer le mot de passe",
+      "saving": "Enregistrement...",
+      "passwordsNoMatch": "Les nouveaux mots de passe ne correspondent pas.",
+      "passwordMinLength": "Le nouveau mot de passe doit contenir au moins 12 caractères.",
+      "passwordTooSimple": "Ce mot de passe ne contient que des minuscules. Ajoutez une majuscule, un chiffre ou un symbole.",
+      "passwordChanged": "Votre mot de passe a été changé. Vos autres sessions ont été fermées.",
+      "passwordChangeFailed": "Le mot de passe n'a pas pu être changé. Réessayez.",
+      "emailTitle": "Adresse e-mail",
+      "currentEmail": "Vous vous connectez avec {email}.",
+      "notVerified": "Cette adresse n'est pas encore vérifiée.",
+      "emailDescription": "Nous envoyons un lien à la nouvelle adresse. Votre compte passe à cette adresse quand vous ouvrez ce lien. Nous prévenons aussi votre adresse actuelle.",
+      "newEmail": "Nouvelle adresse e-mail",
+      "changeEmail": "Changer l'e-mail",
+      "emailLinkSent": "Nous avons envoyé un lien de confirmation à {email}. Votre adresse change quand vous l'ouvrez.",
+      "emailNotSent": "L'e-mail de confirmation n'a pas pu être envoyé. Réessayez plus tard.",
+      "emailChangeFailed": "L'adresse e-mail n'a pas pu être changée. Réessayez."
     }
   },
   "admin": {
@@ -2402,7 +2442,11 @@
       "pageOf": "Page {page} sur {totalPages}",
       "operationFailed": "L'opération a échoué. Veuillez réessayer.",
       "loadError": "Échec du chargement. Réessayez.",
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "invitationHint": "La personne reçoit un e-mail avec un lien pour choisir un mot de passe.",
+      "invitationSent": "Une invitation a été envoyée à {email}.",
+      "invitationNotSent": "L'e-mail d'invitation n'a pas pu être envoyé. Vérifiez les réglages e-mail, puis utilisez « Envoyer l'invitation ».",
+      "sendInvitation": "Envoyer l'invitation"
     },
     "marketplace": {
       "platformTotals": "Analytiques du marketplace à l'échelle de la plateforme",
@@ -4766,7 +4810,14 @@
         "verification_link_invalid": "Ce lien de vérification n’est pas valide.",
         "reset_link_invalid": "Ce lien de réinitialisation a expiré ou n’est pas valide.",
         "sign_in_rate_minute": "Trop de tentatives de connexion à l'instant. Attendez une minute et réessayez.",
-        "sign_in_rate_day": "Trop de tentatives de connexion depuis cette adresse aujourd'hui. La limite compte le réseau d'où vous vous connectez, pas votre compte, elle peut donc être partagée avec d'autres personnes sur la même connexion. Réessayez dans {hours, plural, one {# heure} other {# heures}}."
+        "sign_in_rate_day": "Trop de tentatives de connexion depuis cette adresse aujourd'hui. La limite compte le réseau d'où vous vous connectez, pas votre compte, elle peut donc être partagée avec d'autres personnes sur la même connexion. Réessayez dans {hours, plural, one {# heure} other {# heures}}.",
+        "email_taken": "Un autre compte utilise déjà {email}.",
+        "password_not_set": "Ce compte n'a pas encore de mot de passe. Demandez à l'administrateur de ce site de vous envoyer une invitation.",
+        "wrong_current_password": "Le mot de passe actuel n'est pas correct.",
+        "password_unchanged": "Le nouveau mot de passe est identique à l'actuel.",
+        "email_unchanged": "C'est déjà l'adresse e-mail de ce compte.",
+        "too_many_attempts": "Trop de tentatives. Attendez une minute et réessayez.",
+        "too_many_emails": "Vous avez demandé trop d'e-mails. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}."
       },
       "execution": {
         "not_found": "Cette exécution n’existe pas, ou appartient à une autre organisation."
@@ -4837,7 +4888,10 @@
         "email_taken": "Un autre compte utilise déjà cette adresse e-mail.",
         "cannot_demote_self": "Vous ne pouvez pas retirer votre propre accès administrateur. Demandez-le à un autre administrateur.",
         "cannot_deactivate_self": "Vous ne pouvez pas désactiver le compte avec lequel vous êtes connecté. Demandez-le à un autre administrateur.",
-        "cannot_disable_own_org": "Vous ne pouvez pas désactiver ni supprimer l'organisation à laquelle vous appartenez. Demandez-le à un administrateur d'une autre organisation."
+        "cannot_disable_own_org": "Vous ne pouvez pas désactiver ni supprimer l'organisation à laquelle vous appartenez. Demandez-le à un administrateur d'une autre organisation.",
+        "user_has_password": "Cette personne a déjà choisi un mot de passe. Si elle l'a perdu, elle peut utiliser « Mot de passe oublié ».",
+        "user_inactive": "Ce compte est désactivé. Activez-le avant d'envoyer l'invitation.",
+        "email_required": "Un compte a besoin d'une adresse e-mail."
       },
       "listing": {
         "image_storage_off": "Cette instance ne peut pas encore stocker d'images, donc les logos et les captures ne sont pas disponibles. Tout le reste de votre fiche fonctionne. Demandez à la personne qui l'administre de configurer le stockage d'images."

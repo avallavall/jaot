@@ -435,6 +435,16 @@ async function refreshOrEndSession(): Promise<void> {
   }
 }
 
+/** The answer of an endpoint that emails a link. */
+export interface EmailSentResult {
+  success: boolean;
+  message: string;
+  /** False when the mail server refused the email. */
+  sent: boolean;
+  /** True when the address was verified already, so nothing was sent. */
+  already_verified?: boolean;
+}
+
 export type RequestOptions = RequestInit & {
   params?: QueryParams;
   _retried?: boolean;
@@ -793,12 +803,49 @@ export const api = {
     });
   },
 
+  /**
+   * Open a verification link. The same link page confirms a new address asked
+   * for on My Profile: then `email_changed` is true and `email` is the new one.
+   */
   async verifyEmail(
     token: string,
-  ): Promise<{ success: boolean; message: string }> {
+  ): Promise<{ success: boolean; message: string; email_changed?: boolean; email?: string | null }> {
     return request("/api/v2/auth/verify-email", {
       method: "POST",
       body: JSON.stringify({ token }),
+    });
+  },
+
+  /** Send the "verify your address" email again. Signed-in only. */
+  async resendVerification(): Promise<EmailSentResult> {
+    return request("/api/v2/auth/resend-verification", { method: "POST" });
+  },
+
+  /**
+   * Change the password of the signed-in account. The other sessions of the
+   * account end; this one keeps working.
+   */
+  async changePassword(
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<{ success: boolean; message: string }> {
+    return request("/api/v2/auth/password", {
+      method: "POST",
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    });
+  },
+
+  /**
+   * Ask to move the signed-in account to another address. Nothing changes until
+   * someone opens the link sent to the new address.
+   */
+  async requestEmailChange(
+    newEmail: string,
+    currentPassword: string,
+  ): Promise<EmailSentResult> {
+    return request("/api/v2/auth/email", {
+      method: "POST",
+      body: JSON.stringify({ new_email: newEmail, current_password: currentPassword }),
     });
   },
 
@@ -2457,6 +2504,11 @@ export const api = {
 
     deleteUser(id: string): Promise<void> {
       return request(`/api/v2/admin/users/${id}`, { method: "DELETE" });
+    },
+
+    /** Send the "choose your password" invitation again. */
+    sendInvitation(id: string): Promise<{ sent: boolean; email: string }> {
+      return request(`/api/v2/admin/users/${id}/invitation`, { method: "POST" });
     },
 
     getApiKeys(params?: QueryParams): Promise<AdminListResponse<APIKey>> {

@@ -73,6 +73,14 @@ def _every_email() -> dict[str, tuple[str, str]]:
         "verify": email_layout.verify_email("https://jaot.io/verify-email?t=x"),
         "reset": email_layout.reset_password("https://jaot.io/reset-password?t=x"),
         "invite": email_layout.workspace_invite("https://jaot.io/join/tok", _ATTACK),
+        "account_invite": email_layout.account_invite("https://jaot.io/reset-password?t=x"),
+        "email_change_confirm": email_layout.email_change_confirm(
+            "https://jaot.io/verify-email?t=x"
+        ),
+        # The new address is the requester's own text, shown to the current owner.
+        "email_change_notice": email_layout.email_change_notice(
+            _ATTACK, "https://jaot.io/forgot-password"
+        ),
         "notification": email_layout.notification(
             "new_review", {"model_name": _ATTACK, "rating": 4}, "t", "m", "/workspace/models"
         ),

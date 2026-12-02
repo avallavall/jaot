@@ -9,8 +9,9 @@ import React from "react";
  * These tests hold both halves: the public pages are never touched, and a page
  * that does need a session still redirects, carrying where the visitor was.
  */
-const { push, pathname, auth } = vi.hoisted(() => ({
+const { push, pathname, auth, ensureSession } = vi.hoisted(() => ({
   push: vi.fn(),
+  ensureSession: vi.fn(),
   pathname: { current: "/solve/executions" },
   auth: {
     current: {
@@ -19,6 +20,8 @@ const { push, pathname, auth } = vi.hoisted(() => ({
       user: null as { is_admin: boolean } | null,
       sessionEnded: false,
       signedOut: false,
+      sessionUnchecked: false,
+      ensureSession: (() => Promise.resolve()) as () => Promise<void>,
     },
   },
 }));
@@ -56,8 +59,36 @@ describe("ProtectedRoute", () => {
       user: null,
       sessionEnded: false,
       signedOut: false,
+      sessionUnchecked: false,
+      ensureSession,
     };
     push.mockReset();
+    ensureSession.mockReset();
+    ensureSession.mockResolvedValue(undefined);
+  });
+
+  // The page load skips the session check when nothing in the browser says
+  // there is a session (the `jaot_session` hint). A page that needs one asks
+  // before it sends anybody to /login, so a browser signed in before the hint
+  // existed is still found.
+  it("asks for the session before sending anybody to login", () => {
+    auth.current = { ...auth.current, sessionUnchecked: true };
+
+    renderProtected();
+
+    expect(ensureSession).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("page")).toBeNull();
+    expect(screen.getByText("auth.protectedRoute.loading")).toBeInTheDocument();
+  });
+
+  it("does not ask again after the user signed out", () => {
+    auth.current = { ...auth.current, sessionUnchecked: true, signedOut: true };
+
+    renderProtected();
+
+    expect(ensureSession).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   // Signing out navigates on its own, to a plain /login. Adding `next` here put
@@ -101,6 +132,7 @@ describe("ProtectedRoute", () => {
 
   it("renders the page for a signed-in user and moves nobody", () => {
     auth.current = {
+      ...auth.current,
       isAuthenticated: true,
       isLoading: false,
       user: { is_admin: false },

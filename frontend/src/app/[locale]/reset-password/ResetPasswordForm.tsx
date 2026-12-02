@@ -16,7 +16,42 @@ import {
 } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { translateApiError } from "@/lib/errors";
-import { getPasswordStrength } from "@/lib/password-strength";
+import { readLinkToken } from "@/lib/link-token";
+import { getPasswordStrength, isPasswordTooSimple } from "@/lib/password-strength";
+
+interface LinkProblemProps {
+  title: string;
+  message: string;
+  linkHref: string;
+  linkLabel: string;
+}
+
+/** A link that cannot be used: say why, and offer the one next step. */
+function LinkProblem({ title, message, linkHref, linkLabel }: LinkProblemProps) {
+  const t = useTranslations("auth");
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <Card className="w-full max-w-md border-border shadow-lg">
+        <CardHeader className="text-center space-y-2">
+          <CardTitle className="text-3xl font-serif text-primary">
+            {t("resetPassword.brandName")}
+          </CardTitle>
+          <CardDescription className="text-muted-foreground">{title}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="p-4 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-md">
+            {message}
+          </div>
+          <p className="mt-4 text-center text-sm text-muted-foreground">
+            <Link href={linkHref} className="text-primary hover:underline">
+              {linkLabel}
+            </Link>
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
 export function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -31,15 +66,46 @@ export function ResetPasswordForm() {
   const [loading, setLoading] = useState(false);
 
   const strength = password ? getPasswordStrength(password) : null;
+  // Read once per render from the URL. Only the shape is checked here; the
+  // server still decides whether the link is good.
+  const link = readLinkToken(token);
+
+  if (link.status === "incomplete" || !token) {
+    return (
+      <LinkProblem
+        title={t("resetPassword.incompleteTitle")}
+        message={t("resetPassword.incompleteMessage")}
+        linkHref="/forgot-password"
+        linkLabel={t("resetPassword.requestNewLink")}
+      />
+    );
+  }
+
+  // An invitation is for an account with no password yet. "Forgot password"
+  // sends nothing to such an account, so it is never offered for one.
+  const invite = link.kind === "invite";
+
+  if (link.status === "expired") {
+    return invite ? (
+      <LinkProblem
+        title={t("resetPassword.inviteExpiredTitle")}
+        message={t("resetPassword.inviteExpiredMessage")}
+        linkHref="/login"
+        linkLabel={t("resetPassword.goToLogin")}
+      />
+    ) : (
+      <LinkProblem
+        title={t("resetPassword.expiredTitle")}
+        message={t("resetPassword.expiredMessage")}
+        linkHref="/forgot-password"
+        linkLabel={t("resetPassword.requestNewLink")}
+      />
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-
-    if (!token) {
-      setError(t("resetPassword.invalidResetLink"));
-      return;
-    }
 
     if (password !== confirmPassword) {
       setError(t("resetPassword.passwordsNoMatch"));
@@ -49,6 +115,11 @@ export function ResetPasswordForm() {
     // Must match the backend rule (app/schemas/auth.py: min_length=12)
     if (password.length < 12) {
       setError(t("resetPassword.passwordMinLength"));
+      return;
+    }
+
+    if (isPasswordTooSimple(password)) {
+      setError(t("resetPassword.passwordTooSimple"));
       return;
     }
 
@@ -66,36 +137,6 @@ export function ResetPasswordForm() {
     }
   };
 
-  if (!token) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <Card className="w-full max-w-md border-border shadow-lg">
-          <CardHeader className="text-center space-y-2">
-            <CardTitle className="text-3xl font-serif text-primary">
-              {t("resetPassword.brandName")}
-            </CardTitle>
-            <CardDescription className="text-muted-foreground">
-              {t("resetPassword.invalidLinkTitle")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="p-4 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-md">
-              {t("resetPassword.invalidLinkMessage")}
-            </div>
-            <p className="mt-4 text-center text-sm text-muted-foreground">
-              <Link
-                href="/forgot-password"
-                className="text-primary hover:underline"
-              >
-                {t("resetPassword.requestNewLink")}
-              </Link>
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md border-border shadow-lg">
@@ -104,14 +145,14 @@ export function ResetPasswordForm() {
             {t("resetPassword.brandName")}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
-            {t("resetPassword.subtitle")}
+            {invite ? t("resetPassword.inviteSubtitle") : t("resetPassword.subtitle")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {success ? (
             <div className="space-y-4">
               <div className="p-4 text-sm text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-md">
-                {t("resetPassword.successMessage")}
+                {invite ? t("resetPassword.inviteSuccess") : t("resetPassword.successMessage")}
               </div>
               <p className="text-center text-sm text-muted-foreground">
                 <Link
@@ -130,6 +171,7 @@ export function ResetPasswordForm() {
                   <Input
                     id="new-password"
                     type="password"
+                    autoComplete="new-password"
                     placeholder={t("resetPassword.passwordPlaceholder")}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -166,6 +208,7 @@ export function ResetPasswordForm() {
                   <Input
                     id="confirm-new-password"
                     type="password"
+                    autoComplete="new-password"
                     placeholder={t("resetPassword.confirmPlaceholder")}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
@@ -175,24 +218,35 @@ export function ResetPasswordForm() {
                 </div>
 
                 {error && (
-                  <div className="p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-md">
+                  <div
+                    role="alert"
+                    className="p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-md"
+                  >
                     {error}
                   </div>
                 )}
 
                 <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? t("resetPassword.resetting") : t("resetPassword.submit")}
+                  {invite
+                    ? loading
+                      ? t("resetPassword.inviteSubmitting")
+                      : t("resetPassword.inviteSubmit")
+                    : loading
+                      ? t("resetPassword.resetting")
+                      : t("resetPassword.submit")}
                 </Button>
               </form>
 
-              <p className="mt-4 text-center text-sm text-muted-foreground">
-                <Link
-                  href="/forgot-password"
-                  className="text-primary hover:underline"
-                >
-                  {t("resetPassword.requestNewLink")}
-                </Link>
-              </p>
+              {!invite && (
+                <p className="mt-4 text-center text-sm text-muted-foreground">
+                  <Link
+                    href="/forgot-password"
+                    className="text-primary hover:underline"
+                  >
+                    {t("resetPassword.requestNewLink")}
+                  </Link>
+                </p>
+              )}
             </>
           )}
         </CardContent>
