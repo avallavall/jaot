@@ -48,10 +48,8 @@ costs or require credentials unavailable in CI. The single source of truth is
 
 | Domain | Reason |
 |--------|--------|
-| `api.stripe.com` | Stripe payment API — charges per request; credentials not in CI |
 | `*.resend.com` | Resend email API — charges per email; credentials not in CI |
 | `api.anthropic.com` | Claude LLM API — charges per token; not in CI budget |
-| `api.openai.com` | OpenAI API — charges per token; not in CI budget |
 
 ## 4 — Naming Conventions
 

@@ -2,17 +2,12 @@
 
 > Quick links to documented architecture decisions. Most live as "phase decisions" (D-xx) inside each CONTEXT.md; top-level ADRs are captured here when they span multiple phases.
 >
-> The phase `*-CONTEXT.md` files are planning notes under `.planning/`, which is git-ignored, so they are not in this repository. ADR-001 to ADR-005 have no file of their own here; ADR-006 onward do. Phase decision numbers restart in every phase and are unrelated to the `D-nn` entries of [`TECH_DEBT.md`](../TECH_DEBT.md).
+> The phase `*-CONTEXT.md` files are planning notes under `.planning/`, which is git-ignored, so they are not in this repository. ADR-001 to ADR-005 were never written up as files, so the table starts at ADR-006. Other documents still cite them by number: ADR-001 is the modular monolith with feature-led extraction, Solver first (2026-04-08); ADR-002 the solver adapter as a `typing.Protocol`, not an ABC; ADR-003 local RAG with sentence-transformers and Qdrant; ADR-004 dynamic queue routing in the producer; ADR-005 maintenance mode as a database flag. Phase decision numbers restart in every phase and are unrelated to the `D-nn` entries of [`TECH_DEBT.md`](../TECH_DEBT.md).
 
 ## Global ADRs
 
 | ID | Title | Date | Location |
 |----|--------|-------|-----------|
-| **ADR-001** | Modular monolith · feature-led extraction · Solver first | 2026-04-08 | Foundational |
-| **ADR-002** | Solver adapter pattern with `typing.Protocol` (not ABC) | 2026-04-13 | Phase 04 decisions |
-| **ADR-003** | Local RAG with sentence-transformers + Qdrant (CPU, 384 dims) | 2026-02-xx | Pillar-1 RAG research |
-| **ADR-004** | Dynamic queue routing in the producer (no static `task_routes`) | 2026-04-17 | Phase 06 decisions D-01..D-03 |
-| **ADR-005** | Maintenance mode migration via DB flag (no header, no env var) | 2026-04-17 | Phase 06 decisions D-19..D-22 |
 | **ADR-006** | `ModelProject`: a single first-class model entity (full fusion of builder docs + marketplace models) | 2026-06-28 | [`ADR-006-model-project-unification.md`](ADR-006-model-project-unification.md) |
 | **ADR-007** | Async-only executions: one pipeline, one `ModelExecution` writer, one credit model (credits were removed six days later by ADR-008), `?wait=true` for answer-only callers | 2026-07-04 | [`ADR-007-async-only-executions.md`](ADR-007-async-only-executions.md) |
 | **ADR-008** | Remove monetization and the credit system entirely (rate limits + LLM EUR budget remain as the protection model) | 2026-07-10 | [`ADR-008-remove-monetization-and-credits.md`](ADR-008-remove-monetization-and-credits.md) |

@@ -16,13 +16,11 @@ High-level context: what JAOT is, who uses it, what stack it runs on.
 
 - [`01-overview/01-system-context.md`](./01-overview/01-system-context.md) — C4 level 1 diagram (external context)
 - [`01-overview/02-tech-stack.md`](./01-overview/02-tech-stack.md) — technologies and versions
-- [`01-overview/03-bounded-contexts.md`](./01-overview/03-bounded-contexts.md) — the bounded contexts on one screen, and which are extracted
 
 ### 02 · Backend
 FastAPI + SQLAlchemy + Celery. Layered architecture, Solver domain, and patterns.
 
 - [`02-backend/01-layers.md`](./02-backend/01-layers.md) — request → service → DB/Celery layers
-- [`02-backend/02-bounded-contexts.md`](./02-backend/02-bounded-contexts.md) — current state vs target of the modular monolith (2 extracted: `solver`, `dsl`)
 - [`02-backend/03-domain-solver-uml.md`](./02-backend/03-domain-solver-uml.md) — UML of the `solver` domain
 - [`02-backend/04-patterns.md`](./02-backend/04-patterns.md) — Protocol Adapter, FastAPI DI, Two-Tier Config, Queue Routing, coded refusals, the workspace wall, queue-after-commit, the TTL probe
 - [`02-backend/05-import-linter.md`](./02-backend/05-import-linter.md) — the 7 contracts that protect boundaries
@@ -90,7 +88,7 @@ Index of documented decisions.
 
 ## How to maintain this documentation
 
-1. When an extracted bounded context is added → update `02-backend/02-bounded-contexts.md`.
+1. When an extracted bounded context is added → update [`docs/BOUNDED_CONTEXTS.md`](../BOUNDED_CONTEXTS.md).
 2. When the Docker topology changes → update `05-infrastructure/01-docker-topology-prod.md`.
 3. When a new user flow is added → new file in `07-use-cases/`.
 4. When an architecture decision is made → ADR in `08-decisions/` + link from this index.

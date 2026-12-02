@@ -23,6 +23,8 @@
 
 **Adding solver logic** → `app/domains/solver/` (adapters, services, routes, schemas, tasks all under this tree).
 
+**Changing the JModel compiler** → `app/domains/dsl/` (`compiler.py`, `dat_parser.py`). Code that needs the compiler and the solver goes in `app/tasks/` or `app/api/`, because the two domains may not import each other.
+
 **Adding marketplace / listing features** → `app/api/v2/routes/models/` (catalog/favorites/media over `ModelProjectListing`) + `app/services/author_analytics_service.py` / `template_scorecard`.
 
 **Adding auth / signup / API keys / GDPR** → `app/services/auth/`, `app/services/gdpr_service.py`.
@@ -46,13 +48,55 @@ Enforced by `lint-imports` (`pyproject.toml`). 7 KEPT contracts today.
 - Any context → `audit_service`, `analytics_service`, `notification_service` (leaf; no response contract)
 - Any context → `PlatformSettingsService` (config read only)
 
+The same rules as a picture:
+
+```mermaid
+flowchart LR
+    subgraph Core["core / sub-core"]
+        Solver["BC1 Solver"]
+        Marketplace["BC2 Marketplace"]
+    end
+
+    subgraph Support["supporting / generic"]
+        Identity["BC4 Identity"]
+        AI["BC5 AI Assistant"]
+        Automation["BC6 Automation"]
+    end
+
+    subgraph Leaves["leaves (fire-and-forget)"]
+        Observability["BC7 Observability<br/>(analytics, audit, notification)"]
+    end
+
+    subgraph Singleton["infra singleton"]
+        PlatformAdmin["BC8 Platform Admin<br/>(PlatformSettingsService)"]
+    end
+
+    Automation -->|trigger_tasks → solve| Solver
+
+    Solver -.-> Observability
+    Marketplace -.-> Observability
+    Identity -.-> Observability
+    AI -.-> Observability
+    Automation -.-> Observability
+
+    Solver -.->|PSS.get_*| PlatformAdmin
+    Marketplace -.-> PlatformAdmin
+    Identity -.-> PlatformAdmin
+    AI -.-> PlatformAdmin
+    Automation -.-> PlatformAdmin
+```
+
+**Legend:**
+- Solid lines = allowed synchronous cross-context calls. `app/tasks/trigger_tasks.py` calls the solver domain directly; no import contract forbids `app.tasks` from importing a domain.
+- Dashed lines = fire-and-forget (no response contract).
+
 **If you're about to add a direct import across contexts that isn't in the allowed list, stop.** Either use an existing async/event path, or extend the import-linter contract with justification. See `pyproject.toml` `[tool.importlinter]`.
 
 ## Extraction order
 
-The planned sequence; only the first step is done:
+The planned sequence; only the first step is done. [`ROADMAP.md`](ROADMAP.md) names no further extraction today, so this is an order, not a schedule.
 
-1. ✅ **Solver** (Phase 3, done) — first and hardest. 46 importers migrated via `sys.modules` shims, since removed. Blueprint for the rest.
+1. ✅ **Solver** (Phase 3, done) — first and hardest. 46 importers migrated via `sys.modules` shims, since removed. Blueprint for the rest. The JModel compiler (`app/domains/dsl/`) was extracted after it.
 2. **Observability** — pure leaf. Lowest risk. Good next extraction.
 3. **AI Assistant** — already independent (PSS-only outbound). Low risk.
 4. **Identity** — high fan-in (32+ importers). Breaks the Organization god model.

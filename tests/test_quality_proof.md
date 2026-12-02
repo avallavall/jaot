@@ -1,6 +1,6 @@
 # Backend Test-Quality Proof Policy
 
-The user's pain, stated verbatim: *"que los test sean demasiado simples, que se basen solo en respuestas http"*. Phase 11 already codified the equivalent rule for frontend E2E tests in [`tests/integration_proof.md`](integration_proof.md) — "no mocking of the JAOT-owned HTTP boundary." This document is the unit/integration-level analog for the Python backend. It has a 5-tier smell checklist (Tier 1 is enforced by a hook, Tiers 2–5 are a review rubric), and §6 defines the `# CONTRACT-TEST:` annotation.
+This policy exists to stop tests that are too simple and check only HTTP responses. Phase 11 already codified the equivalent rule for frontend E2E tests in [`tests/integration_proof.md`](integration_proof.md) — "no mocking of the JAOT-owned HTTP boundary." This document is the unit/integration-level analog for the Python backend. It has a 5-tier smell checklist (Tier 1 is enforced by a hook, Tiers 2–5 are a review rubric), and §6 defines the `# CONTRACT-TEST:` annotation.
 
 ## 1 — Definition of the Antipattern
 

@@ -4,7 +4,7 @@
  * Rejects `page.route(<path>).fulfill(...)` calls in Playwright E2E specs when
  * the path matches a JAOT-owned endpoint (e.g. /api/v2/, localhost:8001, jaot.io).
  *
- * External SaaS allowlist (Stripe, Resend, Anthropic, OpenAI) is permitted because
+ * External SaaS allowlist (Resend, Anthropic) is permitted because
  * those services are paid-per-request or require unavailable CI credentials.
  * The allowlist is loaded from frontend/eslint/allowlist.json — single source of truth.
  *
@@ -151,7 +151,7 @@ export default createRule({
         "Allowed external domains in frontend/eslint/allowlist.json.",
       justificationRequired:
         "eslint-disable for jaot/no-e2e-mock-jaot-boundary requires a justification comment " +
-        "citing tests/integration_proof.md §3 (e.g., '-- justification: external Stripe, see integration_proof.md §3').",
+        "citing tests/integration_proof.md §3 (e.g., '-- justification: external Resend, see integration_proof.md §3').",
     },
     schema: [],
   },

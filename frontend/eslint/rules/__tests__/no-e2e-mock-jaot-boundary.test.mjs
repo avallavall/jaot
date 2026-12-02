@@ -5,7 +5,7 @@
  *
  * Requirements covered:
  *   P11-LINT-01 — JAOT-owned path with synthetic fulfill → ERROR
- *   P11-LINT-02 — External allowlist domains (Stripe, Resend) → VALID
+ *   P11-LINT-02 — External allowlist domains (Resend, Anthropic) → VALID
  *   P11-LINT-03 — Bare eslint-disable comment (no justification) → ERROR
  *   P11-LINT-04 — Disable comment with proper justification → VALID
  *   P11-LINT-05 — Passthrough pattern (route.fulfill({ response })) → VALID
@@ -28,16 +28,6 @@ const ruleTester = new RuleTester();
 // Each valid/invalid case is registered as an individual test.
 ruleTester.run("no-e2e-mock-jaot-boundary", rule, {
   valid: [
-    // P11-LINT-02a: Stripe is in the external allowlist — must pass without error.
-    {
-      name: "P11-LINT-02a: Stripe allowlist domain passes (api.stripe.com)",
-      code: [
-        'await page.route("https://api.stripe.com/v1/charges", async (route) => {',
-        '  await route.fulfill({ status: 200, body: "{}" });',
-        "});",
-      ].join("\n"),
-    },
-
     // P11-LINT-02b: Resend is in the allowlist via *.resend.com pattern — must pass.
     {
       name: "P11-LINT-02b: Resend allowlist domain passes (*.resend.com)",
@@ -191,7 +181,7 @@ describe("Program:exit justification enforcement (WR-01)", () => {
 
   it("accepts disable comment with substantive justification (>= 25 chars, no markers)", () => {
     const code = [
-      "// eslint-disable-next-line jaot/no-e2e-mock-jaot-boundary -- external Stripe webhook stub, see tests/integration_proof.md §3",
+      "// eslint-disable-next-line jaot/no-e2e-mock-jaot-boundary -- external Resend email stub, see tests/integration_proof.md §3",
       'await page.route("**/api/v2/contact", async (route) => {',
       "  await route.fulfill({ status: 200 });",
       "});",
