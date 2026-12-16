@@ -87,7 +87,8 @@ tests:
   - name: a container near its memory limit fires
     interval: 1m
     input_series:
-      - { series: 'container_memory_working_set_bytes{name="jaot_prod_celery_default"}', values: "95x20" }
+      - { series: 'container_memory_working_set_bytes{name="jaot_prod_celery_default"}', values: "97x20" }
+      - { series: 'container_memory_total_active_file_bytes{name="jaot_prod_celery_default"}', values: "2x20" }
       - { series: 'container_spec_memory_limit_bytes{name="jaot_prod_celery_default"}', values: "100x20" }
     alert_rule_test:
       - eval_time: 10m
@@ -103,4 +104,14 @@ tests:
           - exp_labels: { severity: warning, name: jaot_prod_celery_default }
             exp_annotations:
               summary: "Default Celery worker memory above 90% -- OOM imminent"
-              description: "jaot_prod_celery_default at 95% of its 256M memory limit; financial batch jobs at 2-3am UTC are highest OOM risk (see D-14, D-28). Upgrade to 512M if sustained"
+              description: "jaot_prod_celery_default at 95% of its memory limit, without the file cache. Raise the limit of celery_worker_default if it lasts"
+
+  # Prometheus on 2026-12-16: 473 MB of 512 with 345 of disk cache.
+  - name: a container full of disk cache is quiet
+    interval: 1m
+    input_series:
+      - { series: 'container_memory_working_set_bytes{name="jaot_prod_prometheus"}', values: "473x20" }
+      - { series: 'container_memory_total_active_file_bytes{name="jaot_prod_prometheus"}', values: "345x20" }
+      - { series: 'container_spec_memory_limit_bytes{name="jaot_prod_prometheus"}', values: "512x20" }
+    alert_rule_test:
+      - { eval_time: 15m, alertname: ContainerHighMemoryUsage, exp_alerts: [] }

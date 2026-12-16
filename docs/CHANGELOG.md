@@ -34,6 +34,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ### Fixed
 - **The alerts on API errors, slow pages, the AI provider and the contact form can fire.** They read metrics that were incomplete or did not exist: one API process out of four was counted, the workers were not read at all, and the first failure after a restart did not count. An instance that runs the monitoring stack needs the new `docker-compose.prod.yml` and `prometheus.yml` together.
+- **The memory alerts do not count disk cache.** A container that reads a lot of disk raised them with most of its memory free.
 - **An organization with a refused Anthropic key of its own no longer raises the alert about the platform's key.**
 - **The formulas on the home page scroll with the keyboard.** On a narrow screen a long constraint scrolled sideways with a mouse or a finger only.
 

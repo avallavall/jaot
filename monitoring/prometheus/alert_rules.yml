@@ -295,15 +295,19 @@ groups:
           description: "{{ $value }} tasks waiting in solver queue {{ $labels.queue_name }} -- solves queued longer than typical Business-plan time budget (600s); investigate stuck worker or scale out"
 
       - alert: DefaultQueueOOMRisk
+        # The working set counts files the kernel read lately and gives back when it
+        # needs the room. See ContainerHighMemoryUsage.
         expr: |
-          (container_memory_working_set_bytes{name="jaot_prod_celery_default"}
-          / container_spec_memory_limit_bytes{name="jaot_prod_celery_default"}) > 0.90
+          (
+            container_memory_working_set_bytes{name="jaot_prod_celery_default"}
+            - container_memory_total_active_file_bytes{name="jaot_prod_celery_default"}
+          ) / container_spec_memory_limit_bytes{name="jaot_prod_celery_default"} > 0.90
         for: 2m
         labels:
           severity: warning
         annotations:
           summary: "Default Celery worker memory above 90% -- OOM imminent"
-          description: "jaot_prod_celery_default at {{ $value | humanizePercentage }} of its 256M memory limit; financial batch jobs at 2-3am UTC are highest OOM risk (see D-14, D-28). Upgrade to 512M if sustained"
+          description: "jaot_prod_celery_default at {{ $value | humanizePercentage }} of its memory limit, without the file cache. Raise the limit of celery_worker_default if it lasts"
 
   - name: jaot-hexaly-platform-license
     rules:
@@ -486,10 +490,15 @@ groups:
           summary: "Celery worker {{ $labels.name }} is down"
           description: "Container {{ $labels.name }} not seen by cAdvisor for over 2 minutes"
 
+      # Without the file cache. A container that reads a lot of disk fills its limit
+      # with it, and nothing is wrong: on 2026-12-16 Prometheus fired at 98 % while it
+      # used 120 MB of 512. What cannot be given back is what ends in an OOM kill.
       - alert: ContainerHighMemoryUsage
         expr: |
-          (container_memory_working_set_bytes{name=~"jaot_prod_.*"}
-          / container_spec_memory_limit_bytes{name=~"jaot_prod_.*"}) > 0.85
+          (
+            container_memory_working_set_bytes{name=~"jaot_prod_.*"}
+            - container_memory_total_active_file_bytes{name=~"jaot_prod_.*"}
+          ) / container_spec_memory_limit_bytes{name=~"jaot_prod_.*"} > 0.85
         for: 5m
         labels:
           severity: warning
