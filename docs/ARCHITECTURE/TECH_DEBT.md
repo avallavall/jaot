@@ -9,18 +9,28 @@ turned this file into 500 lines of post-mortem nobody could act on.
 
 ## Open
 
-### D-37 · Drop `users.display_name` and `users.can_build_plugins`
+### D-38 · API metrics count one process out of four
 
-3.12.0 took both columns out of the code. `display_name` was empty since
-`20260925_one_user_name`; "Can build plugins" was stored and shown, and nothing ever
-read it. The columns stay in that release because the deploy migrates while the
-previous image serves, and that image selects every column it maps.
-`20261216_retired_user_columns` gives `can_build_plugins` a server default, so rows can
-be written without it.
+Production runs 4 API workers, each with its own Prometheus registry, and `/metrics`
+answers with the one that takes the scrape. Consecutive scrapes read different
+counters (2113, 7327, 4526, 690 within two minutes), so every `rate()` and
+`increase()` over an API metric is wrong, in both directions. The alerts on API
+errors, latency, 401s, 429s, the AI provider and the contact form depend on them.
+Found on 2026-12-16: the Anthropic key had been refused for days and
+`AnthropicAuthFailed` never fired.
 
-**To close:** a migration that drops both, deployed once no running image maps them,
-and the `_WAITING_FOR_THEIR_DROP` entry in
-`tests/contracts/test_migrations_from_scratch.py` with it.
+**To close:** the multiprocess mode of `prometheus_client` (`PROMETHEUS_MULTIPROC_DIR`
+on a tmpfs, `MultiProcessCollector` in `/metrics`, a `multiprocess_mode` for each
+gauge), and a check that two scrapes in a row agree.
+
+### D-39 · Platform secrets are stored in plain text
+
+`platform_settings` keeps the Anthropic key, the SMTP password and the other secrets
+as they were typed, so each database backup holds them too. The key an organization
+brings (BYOK) is already encrypted with `app/services/llm/byok.py`.
+
+**To close:** encrypt the settings the registry marks `is_secret` with the same
+Fernet key, with a data migration that encrypts what is there.
 
 ---
 
@@ -64,6 +74,7 @@ Full reasoning in the commit that closed each one, and in the CHANGELOG.
 | D-32 | A comparison's columns stopped copying its problem; `ModelExecution.problem_data` reads the parent's snapshot. Cleared 59 MB of a 216 MB table on the development database | ✅ `20260824_comparison_copies` |
 | D-36 | The reaper settles a stale `TriggerRun` too, so an abandoned run stops blocking its own cron schedule | ✅ 2026-08-25 |
 | D-28 | The `fastapi<0.137.0` ceiling measured `len(app.routes)`, which 0.137 stopped being a route count. Nothing was broken: unpinned, and the two tests that read that list now issue a request instead | ✅ 2026-08-25 |
+| D-37 | `users.display_name` and `users.can_build_plugins` dropped, one deploy after 3.12.0 took them out of the code | ✅ `20261217_drop_user_columns` |
 | D-29 | The TTL-cache-plus-single-flight pattern extracted into `app/shared/utils/ttl_probe.py`. Four copies disagreed on what a caller does while a refresh runs; that is now an argument every caller names | ✅ 2026-08-26 |
 
 **The 2026-07-26 backend audit** that produced D-10…D-20 is in

@@ -155,13 +155,6 @@ def test_fresh_install_schema_matches_the_orm(fresh_install):
         )
 
 
-#: Columns the code stopped using in this release and the next one drops. The
-#: two steps cannot be one: the deploy migrates while the previous image serves,
-#: and that image selects every column it maps. Each must still be there, so an
-#: entry cannot outlive its drop.
-_WAITING_FOR_THEIR_DROP = {"users": {"display_name", "can_build_plugins"}}
-
-
 # CONTRACT-TEST: a fresh install holds exactly what the models map, both ways.
 #
 # The billing layer lost its models in ADR-008 and kept 9 tables and 13 columns
@@ -178,8 +171,7 @@ def test_a_fresh_install_holds_nothing_the_models_do_not_map(fresh_install):
     for name in sorted(tables & mapped):
         actual = {c["name"] for c in fresh_install.get_columns(name)}
         declared = set(Base.metadata.tables[name].columns.keys())
-        waiting = _WAITING_FOR_THEIR_DROP.get(name, set())
-        assert actual - declared == waiting, f"{name}: columns no model maps"
+        assert actual - declared == set(), f"{name}: columns no model maps"
         assert declared - actual == set(), f"{name}: mapped columns missing"
 
 
