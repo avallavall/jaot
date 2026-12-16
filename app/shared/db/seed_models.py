@@ -15,6 +15,7 @@ Templates that are no longer present in the YAML source get
 import logging
 from typing import Any
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.data.templates import load_all_templates
@@ -25,6 +26,9 @@ from app.shared.db.session import SessionLocal
 from app.shared.utils.datetime_helpers import utcnow
 
 logger = logging.getLogger(__name__)
+
+#: One seeding at a time. Any number does, as long as nothing else uses it.
+_SEED_LOCK = 7_205_101
 
 
 def build_input_schema(template: TemplateDefinition) -> dict[str, Any]:
@@ -125,8 +129,13 @@ def seed_official_models(db: Session) -> int:
     Uses ``db.flush()`` (caller-commits pattern) so the function is composable
     inside a larger transaction such as the app lifespan.
 
+    The API starts several processes at once and each one seeds. They take turns: on
+    an empty database all of them found the catalogue missing and inserted it, and all
+    but one failed on a duplicate key. The lock goes with the caller's transaction.
+
     Returns the number of templates processed.
     """
+    db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _SEED_LOCK})
     org_id = ensure_official_org(db)
     templates = load_all_templates()
     seen_ids: set[str] = set()

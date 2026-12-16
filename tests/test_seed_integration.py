@@ -8,7 +8,11 @@ Verifies that seed_official_models:
 - Seeds >= 100 official published models
 """
 
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+
+from sqlalchemy.orm import Session
 
 from app.data.templates import load_all_templates
 from app.models import ModelProject, ModelProjectListing
@@ -137,3 +141,31 @@ class TestSeedOfficialModels:
         project = db_session.get(ModelProject, listing_id)
         assert project is not None
         assert project.organization_id == SYSTEM_ORG_ID
+
+
+def test_four_processes_seed_an_empty_database_at_once(db_engine, db_session):
+    """# CONTRACT-TEST: the API starts 4 processes and each one seeds the catalogue.
+
+    On a new instance three of them failed on a duplicate key, so the first thing an
+    operator read in the log was an error.
+    """
+    # The test client has started the application, which seeds too.
+    db_session.query(ModelProjectListing).delete()
+    db_session.query(ModelProject).delete()
+    db_session.commit()
+    start = threading.Barrier(4)
+
+    def seed() -> int:
+        with Session(db_engine) as session:
+            start.wait(timeout=10)
+            count = seed_official_models(session)
+            session.commit()
+            return count
+
+    with ThreadPoolExecutor(max_workers=4) as processes:
+        counts = [future.result() for future in [processes.submit(seed) for _ in range(4)]]
+
+    with Session(db_engine) as session:
+        listings = session.query(ModelProjectListing).filter_by(is_official=True).count()
+    assert counts == [listings] * 4
+    assert listings > 100
