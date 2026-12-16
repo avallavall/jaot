@@ -476,6 +476,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/admin/reviews/reported": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reported Reviews
+         * @description Get reported reviews for moderation (admin only).
+         */
+        get: operations["get_reported_reviews_api_v2_admin_reviews_reported_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/admin/reviews/{review_id}": {
         parameters: {
             query?: never;
@@ -514,26 +534,6 @@ export interface paths {
          * @description Toggle review visibility (admin only).
          */
         patch: operations["toggle_review_visibility_api_v2_admin_reviews__review_id__visibility_patch"];
-        trace?: never;
-    };
-    "/api/v2/admin/reviews/reported": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Reported Reviews
-         * @description Get reported reviews for moderation (admin only).
-         */
-        get: operations["get_reported_reviews_api_v2_admin_reviews_reported_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/v2/admin/scorecard": {
@@ -2152,81 +2152,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/models/{model_id}/execute": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Execute Model
-         * @description Execute one of the organization's models with the provided input data.
-         *
-         *     P1.5 fusion: ``model_id`` is a ModelProject. A generator-backed model (a
-         *     fork of an official, or a project whose own listing carries a generator)
-         *     renders ``input_data`` through the TemplateEngine; a plain model solves
-         *     its draft content directly (``input_data`` must be empty — there is no
-         *     input schema to fill).
-         *
-         *     Optional ``solver_name`` selects the solver (``scip``, ``highs``,
-         *     ``hexaly``) or ``auto`` routing; omit for the default.
-         *
-         *     ADR-007 S6: both modes run on the async pipeline (``solve_model_async``).
-         *     ``async_mode=false`` enqueues, waits up to the shared budget and returns
-         *     the historic ``ModelExecutionResponse``; past the budget it degrades to
-         *     202 + the async envelope (poll ``poll_url``). Sync ``def`` on purpose —
-         *     the blocking wait belongs in the threadpool, never on the event loop.
-         */
-        post: operations["execute_model"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/models/{model_id}/executions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Model Executions
-         * @description List execution history for a specific model (ModelProject).
-         */
-        get: operations["list_model_executions_api_v2_models__model_id__executions_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/models/{model_id}/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Preview Model
-         * @description Render a generator-backed model and return the OptimizationProblem without solving.
-         */
-        post: operations["preview_model_api_v2_models__model_id__preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/models/async/{task_id}": {
         parameters: {
             query?: never;
@@ -2469,6 +2394,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/models/executions/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List All Executions
+         * @description List all executions for the organization, minus what is behind a wall.
+         *
+         *     Filter by status, origin and solver, search the execution id and the model
+         *     name, and sort by date, duration or objective. Runs with no duration or no
+         *     objective sort last in either direction.
+         */
+        get: operations["list_all_executions_api_v2_models_executions_all_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/models/executions/{execution_id}": {
         parameters: {
             query?: never;
@@ -2538,30 +2487,6 @@ export interface paths {
          *     returned as-is. A finished batch is served from the cache.
          */
         post: operations["start_execution_scenario_analysis"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/models/executions/all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List All Executions
-         * @description List all executions for the organization, minus what is behind a wall.
-         *
-         *     Filter by status, origin and solver, search the execution id and the model
-         *     name, and sort by date, duration or objective. Runs with no duration or no
-         *     objective sort last in either direction.
-         */
-        get: operations["list_all_executions_api_v2_models_executions_all_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2702,6 +2627,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/models/{model_id}/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Execute Model
+         * @description Execute one of the organization's models with the provided input data.
+         *
+         *     P1.5 fusion: ``model_id`` is a ModelProject. A generator-backed model (a
+         *     fork of an official, or a project whose own listing carries a generator)
+         *     renders ``input_data`` through the TemplateEngine; a plain model solves
+         *     its draft content directly (``input_data`` must be empty — there is no
+         *     input schema to fill).
+         *
+         *     Optional ``solver_name`` selects the solver (``scip``, ``highs``,
+         *     ``hexaly``) or ``auto`` routing; omit for the default.
+         *
+         *     ADR-007 S6: both modes run on the async pipeline (``solve_model_async``).
+         *     ``async_mode=false`` enqueues, waits up to the shared budget and returns
+         *     the historic ``ModelExecutionResponse``; past the budget it degrades to
+         *     202 + the async envelope (poll ``poll_url``). Sync ``def`` on purpose —
+         *     the blocking wait belongs in the threadpool, never on the event loop.
+         */
+        post: operations["execute_model"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/models/{model_id}/executions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Model Executions
+         * @description List execution history for a specific model (ModelProject).
+         */
+        get: operations["list_model_executions_api_v2_models__model_id__executions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/models/{model_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Model
+         * @description Render a generator-backed model and return the OptimizationProblem without solving.
+         */
+        post: operations["preview_model_api_v2_models__model_id__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notifications": {
         parameters: {
             query?: never;
@@ -2716,26 +2716,6 @@ export interface paths {
         get: operations["list_notifications_api_v2_notifications_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/notifications/{notification_id}/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mark Notification Read
-         * @description Mark a specific notification as read (within the current user's organization).
-         */
-        post: operations["mark_notification_read_api_v2_notifications__notification_id__read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2782,6 +2762,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Notification Read
+         * @description Mark a specific notification as read (within the current user's organization).
+         */
+        post: operations["mark_notification_read_api_v2_notifications__notification_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/organization/anthropic-key": {
         parameters: {
             query?: never;
@@ -2808,6 +2808,46 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v2/organizations/by-slug/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Organization By Slug
+         * @description Get public profile of an organization by slug.
+         */
+        get: operations["get_organization_by_slug_api_v2_organizations_by_slug__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/organizations/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Organization Profile
+         * @description Update the current user's organization profile.
+         */
+        patch: operations["update_organization_profile_api_v2_organizations_profile_patch"];
         trace?: never;
     };
     "/api/v2/organizations/{org_id}/models": {
@@ -2857,46 +2897,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/organizations/by-slug/{slug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Organization By Slug
-         * @description Get public profile of an organization by slug.
-         */
-        get: operations["get_organization_by_slug_api_v2_organizations_by_slug__slug__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/organizations/profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update Organization Profile
-         * @description Update the current user's organization profile.
-         */
-        patch: operations["update_organization_profile_api_v2_organizations_profile_patch"];
-        trace?: never;
-    };
     "/api/v2/projects": {
         parameters: {
             query?: never;
@@ -2922,6 +2922,54 @@ export interface paths {
          *     caller needs the solver role in it.
          */
         post: operations["create_model_project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/projects/from-marketplace/{model_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create From Marketplace
+         * @description Seed a ModelProject from a published marketplace model → workspace.
+         *
+         *     Optional ``user_input`` customizes a generator-backed (official) model instead of
+         *     its example input; a static community model ignores it (its pinned version is copied).
+         *
+         *     This is THE "use a marketplace model" path (P1.5 fusion — the legacy activate
+         *     flow collapsed into it). The fork row it writes IS the adoption: nothing is
+         *     counted up here, and every screen counts these rows instead. What is left as
+         *     a side-effect is the notification to the author.
+         */
+        post: operations["create_model_project_from_marketplace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/projects/from-template/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create From Template
+         * @description Seed a ModelProject from a template (one-click "Use template" → workspace).
+         */
+        post: operations["create_model_project_from_template"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3010,6 +3058,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/projects/{project_id}/datasets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Project Dataset
+         * @description Parse an uploaded ``.dat`` / ``.json`` / ``.csv`` file into a dataset PREVIEW (S2c).
+         *
+         *     Nothing is stored: the response carries the parsed ``data_json`` (already run
+         *     through the same validation as create, so the preview fails early with the
+         *     compiler-grade message) + a name suggestion; the user saves through the normal
+         *     create. ``param_name`` names the single CSV param (defaults from the filename).
+         */
+        post: operations["import_project_dataset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/projects/{project_id}/datasets/{dataset_id}": {
         parameters: {
             query?: never;
@@ -3061,31 +3134,6 @@ export interface paths {
          *     org- and project-scoped (404 otherwise, anti-oracle).
          */
         post: operations["solve_project_dataset"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/projects/{project_id}/datasets/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Import Project Dataset
-         * @description Parse an uploaded ``.dat`` / ``.json`` / ``.csv`` file into a dataset PREVIEW (S2c).
-         *
-         *     Nothing is stored: the response carries the parsed ``data_json`` (already run
-         *     through the same validation as create, so the preview fails early with the
-         *     compiler-grade message) + a name suggestion; the user saves through the normal
-         *     create. ``param_name`` names the single CSV param (defaults from the filename).
-         */
-        post: operations["import_project_dataset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3353,54 +3401,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/projects/from-marketplace/{model_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create From Marketplace
-         * @description Seed a ModelProject from a published marketplace model → workspace.
-         *
-         *     Optional ``user_input`` customizes a generator-backed (official) model instead of
-         *     its example input; a static community model ignores it (its pinned version is copied).
-         *
-         *     This is THE "use a marketplace model" path (P1.5 fusion — the legacy activate
-         *     flow collapsed into it). The fork row it writes IS the adoption: nothing is
-         *     counted up here, and every screen counts these rows instead. What is left as
-         *     a side-effect is the notification to the author.
-         */
-        post: operations["create_model_project_from_marketplace"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/projects/from-template/{template_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create From Template
-         * @description Seed a ModelProject from a template (one-click "Use template" → workspace).
-         */
-        post: operations["create_model_project_from_template"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/schedules/validate": {
         parameters: {
             query?: never;
@@ -3475,36 +3475,6 @@ export interface paths {
          *     orchestrator timeouts).
          */
         post: operations["solve_optimization_problem_api_v2_solve__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/solve/{execution_id}/infeasibility-analysis": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Analyze Infeasibility
-         * @description Compute a minimal conflicting set (IIS) for an INFEASIBLE execution.
-         *
-         *     On-demand and org-scoped: the deletion-filtering cost (O(n) re-solves) is paid
-         *     only when the user explicitly asks, never on every infeasible solve. Loads the
-         *     persisted execution, reconstructs the problem from ``input_data``, runs bounded
-         *     IIS (capped by ``IIS_MAX_CONSTRAINTS`` / ``IIS_TIME_BUDGET_SECONDS``), persists
-         *     the result into ``result_data.infeasibility_analysis``, and returns it. When the
-         *     model is too large or the budget is exceeded the analysis comes back as
-         *     ``method="llm_only"`` so the UI can flag heuristic reasoning.
-         *
-         *     Defined as a sync handler so the blocking solve loop runs in FastAPI's threadpool.
-         */
-        post: operations["analyze_infeasibility"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3659,29 +3629,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/solve/export/{execution_id}/{fmt}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Export Execution
-         * @description Export an execution's problem or solution in the requested format.
-         *
-         *     Solver formats (mps, lp, cip) rebuild the SCIP model and write to file.
-         *     Text formats (sol, csv, json) are generated in memory.
-         */
-        get: operations["export_execution"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/solve/export/model/{fmt}": {
         parameters: {
             query?: never;
@@ -3703,6 +3650,29 @@ export interface paths {
          *     need a solution.
          */
         post: operations["export_model"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/solve/export/{execution_id}/{fmt}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Execution
+         * @description Export an execution's problem or solution in the requested format.
+         *
+         *     Solver formats (mps, lp, cip) rebuild the SCIP model and write to file.
+         *     Text formats (sol, csv, json) are generated in memory.
+         */
+        get: operations["export_execution"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3971,6 +3941,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/solve/{execution_id}/infeasibility-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyze Infeasibility
+         * @description Compute a minimal conflicting set (IIS) for an INFEASIBLE execution.
+         *
+         *     On-demand and org-scoped: the deletion-filtering cost (O(n) re-solves) is paid
+         *     only when the user explicitly asks, never on every infeasible solve. Loads the
+         *     persisted execution, reconstructs the problem from ``input_data``, runs bounded
+         *     IIS (capped by ``IIS_MAX_CONSTRAINTS`` / ``IIS_TIME_BUDGET_SECONDS``), persists
+         *     the result into ``result_data.infeasibility_analysis``, and returns it. When the
+         *     model is too large or the budget is exceeded the analysis comes back as
+         *     ``method="llm_only"`` so the UI can flag heuristic reasoning.
+         *
+         *     Defined as a sync handler so the blocking solve loop runs in FastAPI's threadpool.
+         */
+        post: operations["analyze_infeasibility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/solvers/available": {
         parameters: {
             query?: never;
@@ -4026,50 +4026,6 @@ export interface paths {
          *     and no worker time.
          */
         post: operations["compare_solvers"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/solvers/compare/{comparison_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Comparison
-         * @description One comparison and its table, whatever state it is in.
-         */
-        get: operations["get_solver_comparison"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/solvers/compare/{comparison_id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cancel Comparison
-         * @description Stop a comparison before its next solver starts.
-         *
-         *     A solve already inside a solver cannot be interrupted from here, so the run
-         *     in flight finishes and the worker stops before the next one. Columns that
-         *     never got their turn are marked cancelled.
-         */
-        post: operations["cancel_solver_comparison"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4148,6 +4104,50 @@ export interface paths {
          *     finishes and nothing after it starts.
          */
         post: operations["cancel_solver_comparison_matrix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/solvers/compare/{comparison_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Comparison
+         * @description One comparison and its table, whatever state it is in.
+         */
+        get: operations["get_solver_comparison"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/solvers/compare/{comparison_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Comparison
+         * @description Stop a comparison before its next solver starts.
+         *
+         *     A solve already inside a solver cannot be interrupted from here, so the run
+         *     in flight finishes and the worker stops before the next one. Columns that
+         *     never got their turn are marked cancelled.
+         */
+        post: operations["cancel_solver_comparison"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4448,46 +4448,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/users/{user_id}/public": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get User Public Profile
-         * @description Get public profile of a user.
-         */
-        get: operations["get_user_public_profile_api_v2_users__user_id__public_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/users/{user_id}/reviews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get User Reviews
-         * @description Get all reviews written by a user.
-         */
-        get: operations["get_user_reviews_api_v2_users__user_id__reviews_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/users/by-slug/{slug}": {
         parameters: {
             query?: never;
@@ -4528,6 +4488,46 @@ export interface paths {
         patch: operations["update_user_profile_api_v2_users_profile_patch"];
         trace?: never;
     };
+    "/api/v2/users/{user_id}/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get User Public Profile
+         * @description Get public profile of a user.
+         */
+        get: operations["get_user_public_profile_api_v2_users__user_id__public_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/users/{user_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get User Reviews
+         * @description Get all reviews written by a user.
+         */
+        get: operations["get_user_reviews_api_v2_users__user_id__reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/workspaces/": {
         parameters: {
             query?: never;
@@ -4551,6 +4551,28 @@ export interface paths {
          *     The creator is automatically added as an admin member.
          */
         post: operations["create_workspace_api_v2_workspaces__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/workspaces/audit/org": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List audit logs across all workspaces in the org (owner only)
+         * @description Return paginated audit log entries across all workspaces in the org.
+         *
+         *     Restricted to the organization owner.
+         */
+        get: operations["list_org_audit_logs_api_v2_workspaces_audit_org_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4623,26 +4645,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/workspaces/{workspace_id}/invites/{invite_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Revoke an invite (admin only)
-         * @description Mark an invite as revoked. Prevents future acceptance.
-         */
-        delete: operations["revoke_invite_api_v2_workspaces__workspace_id__invites__invite_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4723,6 +4725,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/workspaces/{workspace_id}/invites/{invite_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an invite (admin only)
+         * @description Mark an invite as revoked. Prevents future acceptance.
+         */
+        delete: operations["revoke_invite_api_v2_workspaces__workspace_id__invites__invite_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/workspaces/{workspace_id}/members/": {
         parameters: {
             query?: never;
@@ -4778,32 +4800,77 @@ export interface paths {
         patch: operations["update_member_role_api_v2_workspaces__workspace_id__members__user_id__patch"];
         trace?: never;
     };
-    "/api/v2/workspaces/audit/org": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List audit logs across all workspaces in the org (owner only)
-         * @description Return paginated audit log entries across all workspaces in the org.
-         *
-         *     Restricted to the organization owner.
-         */
-        get: operations["list_org_audit_logs_api_v2_workspaces_audit_org_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * APIKeyCreate
+         * @description Create API key request.
+         */
+        APIKeyCreate: {
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+            /** Organization Id */
+            organization_id: string;
+            /** User Id */
+            user_id: string;
+        };
+        /**
+         * APIKeyInfo
+         * @description API Key info (without the actual key).
+         */
+        APIKeyInfo: {
+            /** Created At */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Id */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Key Last4 */
+            key_last4?: string | null;
+            /** Key Prefix */
+            key_prefix: string;
+            /** Last Used At */
+            last_used_at?: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * APIKeyResponse
+         * @description API key response.
+         */
+        APIKeyResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string | null;
+            /** Full Key */
+            full_key?: string | null;
+            /** Id */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Key Prefix */
+            key_prefix: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Name */
+            name: string;
+            /** Organization Id */
+            organization_id: string;
+            /** User Id */
+            user_id: string;
+        };
         /**
          * AccountDeleteRequest
          * @description Request to delete user account (right to erasure).
@@ -4871,6 +4938,21 @@ export interface components {
             status: string;
         };
         /**
+         * AdminExecutionStats
+         * @description Platform figures for the executions an admin's filters select.
+         *
+         *     Both are computed in the database over the whole filtered set. The panel
+         *     used to average the twenty rows on screen and print the result beside the
+         *     heading with nothing marking it as a sample: 6.15 s where the real average
+         *     across 1,234 runs was 763 ms.
+         */
+        AdminExecutionStats: {
+            /** Avg Execution Time Ms */
+            avg_execution_time_ms?: number | null;
+            /** Total */
+            total: number;
+        };
+        /**
          * AdminExecutionsResponse
          * @description A page of platform-wide executions, plus the figures for the whole set.
          */
@@ -4884,21 +4966,6 @@ export interface components {
             /** Pages */
             pages: number;
             stats: components["schemas"]["AdminExecutionStats"];
-            /** Total */
-            total: number;
-        };
-        /**
-         * AdminExecutionStats
-         * @description Platform figures for the executions an admin's filters select.
-         *
-         *     Both are computed in the database over the whole filtered set. The panel
-         *     used to average the twenty rows on screen and print the result beside the
-         *     heading with nothing marking it as a sample: 6.15 s where the real average
-         *     across 1,234 runs was 763 ms.
-         */
-        AdminExecutionStats: {
-            /** Avg Execution Time Ms */
-            avg_execution_time_ms?: number | null;
             /** Total */
             total: number;
         };
@@ -5037,146 +5104,6 @@ export interface components {
             enabled: boolean;
             /** Hint */
             hint?: string | null;
-        };
-        /**
-         * APIKeyCreate
-         * @description Create API key request.
-         */
-        APIKeyCreate: {
-            /** Description */
-            description?: string | null;
-            /** Name */
-            name: string;
-            /** Organization Id */
-            organization_id: string;
-            /** User Id */
-            user_id: string;
-        };
-        /**
-         * APIKeyInfo
-         * @description API Key info (without the actual key).
-         */
-        APIKeyInfo: {
-            /** Created At */
-            created_at: string;
-            /** Description */
-            description?: string | null;
-            /** Expires At */
-            expires_at?: string | null;
-            /** Id */
-            id: string;
-            /** Is Active */
-            is_active: boolean;
-            /** Key Last4 */
-            key_last4?: string | null;
-            /** Key Prefix */
-            key_prefix: string;
-            /** Last Used At */
-            last_used_at?: string | null;
-            /** Name */
-            name: string;
-        };
-        /**
-         * APIKeyResponse
-         * @description API key response.
-         */
-        APIKeyResponse: {
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Description */
-            description: string | null;
-            /** Full Key */
-            full_key?: string | null;
-            /** Id */
-            id: string;
-            /** Is Active */
-            is_active: boolean;
-            /** Key Prefix */
-            key_prefix: string;
-            /** Last Used At */
-            last_used_at: string | null;
-            /** Name */
-            name: string;
-            /** Organization Id */
-            organization_id: string;
-            /** User Id */
-            user_id: string;
-        };
-        /**
-         * AuditLogResponse
-         * @description Paginated audit log.
-         */
-        app__schemas__admin_settings__AuditLogResponse: {
-            /** Items */
-            items: components["schemas"]["AuditEntryResponse"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /**
-         * ConversionFunnelResponse
-         * @description Conversion funnel response.
-         */
-        app__schemas__analytics__ConversionFunnelResponse: {
-            /** Steps */
-            steps: components["schemas"]["ConversionFunnelStep"][];
-        };
-        /**
-         * ConversionFunnelResponse
-         * @description Conversion funnel: impressions -> views -> activations.
-         */
-        app__schemas__author_analytics__ConversionFunnelResponse: {
-            /** Activations */
-            activations: number;
-            /** Impressions */
-            impressions: number;
-            /** Views */
-            views: number;
-        };
-        /**
-         * AuditLogResponse
-         * @description Response schema for an audit log entry.
-         */
-        app__schemas__workspace__AuditLogResponse: {
-            /** Action */
-            action: string;
-            /** Actor Id */
-            actor_id: string;
-            /** Actor Name */
-            actor_name: string;
-            /** After State */
-            after_state?: {
-                [key: string]: unknown;
-            } | null;
-            /** Before State */
-            before_state?: {
-                [key: string]: unknown;
-            } | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Id */
-            id: string;
-            /** Metadata */
-            metadata?: {
-                [key: string]: unknown;
-            } | null;
-            /** Target Id */
-            target_id?: string | null;
-            /** Target Name */
-            target_name?: string | null;
-            /** Target Type */
-            target_type?: string | null;
-            /** Workspace Id */
-            workspace_id?: string | null;
         };
         /**
          * AsyncExecutionResponse
@@ -5481,7 +5408,10 @@ export interface components {
         };
         /** Body_import_and_solve */
         Body_import_and_solve: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /**
              * Gap Tolerance
@@ -5499,30 +5429,45 @@ export interface components {
         };
         /** Body_import_preview */
         Body_import_preview: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             objective_sense?: components["schemas"]["ObjectiveSense"] | null;
         };
         /** Body_import_project_dataset */
         Body_import_project_dataset: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Param Name */
             param_name?: string | null;
         };
         /** Body_upload_attachment_api_v2_llm_conversations__conversation_id__attachments_post */
         Body_upload_attachment_api_v2_llm_conversations__conversation_id__attachments_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_logo_api_v2_models_catalog__model_id__logo_post */
         Body_upload_logo_api_v2_models_catalog__model_id__logo_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_screenshot_api_v2_models_catalog__model_id__screenshots_post */
         Body_upload_screenshot_api_v2_models_catalog__model_id__screenshots_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /**
@@ -5794,6 +5739,14 @@ export interface components {
             discourse_url?: string | null;
         };
         /**
+         * CompareResponse
+         * @description Side-by-side execution comparison.
+         */
+        CompareResponse: {
+            /** Executions */
+            executions: components["schemas"]["ComparedExecutionResponse"][];
+        };
+        /**
          * ComparedExecutionResponse
          * @description A single execution in a comparison set.
          */
@@ -5820,14 +5773,6 @@ export interface components {
             solver_status: string | null;
             /** Status */
             status: string;
-        };
-        /**
-         * CompareResponse
-         * @description Side-by-side execution comparison.
-         */
-        CompareResponse: {
-            /** Executions */
-            executions: components["schemas"]["ComparedExecutionResponse"][];
         };
         /**
          * ComparisonAgreement
@@ -6506,214 +6451,6 @@ export interface components {
             /** Valid */
             valid: boolean;
         };
-        /** DailyPoint */
-        DailyPoint: {
-            /** Date */
-            date: string;
-            /** Executions */
-            executions: number;
-        };
-        /**
-         * DailyTrend
-         * @description Daily feedback trend entry.
-         */
-        DailyTrend: {
-            /** Date */
-            date: string;
-            /** Down */
-            down: number;
-            /** Total */
-            total: number;
-            /** Up */
-            up: number;
-        };
-        /**
-         * DatasetCreate
-         * @description Create a named dataset ("scenario") — set members + param values for the
-         *     project's parametric JModel. ``data_json`` shape and size are validated in the
-         *     service against :class:`~app.domains.dsl.JModelData` (422 on violation).
-         */
-        DatasetCreate: {
-            /** Data Json */
-            data_json: {
-                [key: string]: unknown;
-            };
-            /** Description */
-            description?: string | null;
-            /** Name */
-            name: string;
-        };
-        /**
-         * DatasetImportPreview
-         * @description A parsed data file (S2c) — a PREVIEW the user names and saves through the
-         *     normal dataset create (which re-validates shape and size).
-         */
-        DatasetImportPreview: {
-            /** Data Json */
-            data_json: {
-                [key: string]: unknown;
-            };
-            /** Suggested Name */
-            suggested_name: string;
-        };
-        /**
-         * DatasetRead
-         * @description Full dataset view (values included — datasets are edited as a whole).
-         */
-        DatasetRead: {
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Created By */
-            created_by?: string | null;
-            /** Data Json */
-            data_json: {
-                [key: string]: unknown;
-            };
-            /** Description */
-            description?: string | null;
-            /** Id */
-            id: string;
-            /** Model Project Id */
-            model_project_id: string;
-            /** Name */
-            name: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-        };
-        /**
-         * DatasetSummary
-         * @description Compact dataset row for the list view (no values — they can be MBs).
-         */
-        DatasetSummary: {
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Created By */
-            created_by?: string | null;
-            /** Description */
-            description?: string | null;
-            /** Id */
-            id: string;
-            /** Model Project Id */
-            model_project_id: string;
-            /** Name */
-            name: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-        };
-        /**
-         * DatasetUpdate
-         * @description Patch a dataset (only the provided fields change).
-         */
-        DatasetUpdate: {
-            /** Data Json */
-            data_json?: {
-                [key: string]: unknown;
-            } | null;
-            /** Description */
-            description?: string | null;
-            /** Name */
-            name?: string | null;
-        };
-        /**
-         * DecisionScenario
-         * @description One regret re-solve: force a binary decision to its opposite value.
-         *
-         *     Answers "what does it cost to overrule the model here?" — the user wants to
-         *     open the plant the solver closed. ``regret`` is normalised to the problem's
-         *     sense so it is always "how much worse this makes the objective" (≥ 0 when
-         *     the base solution was optimal); an INFEASIBLE scenario means the overrule is
-         *     not merely expensive but impossible.
-         */
-        DecisionScenario: {
-            /** Family */
-            family?: string | null;
-            /** Forced Value */
-            forced_value: number;
-            /** Objective Value */
-            objective_value?: number | null;
-            /** Original Value */
-            original_value: number;
-            /** Regret */
-            regret?: number | null;
-            /** Solve Time Seconds */
-            solve_time_seconds?: number | null;
-            status: components["schemas"]["ScenarioStatus"];
-            /** Variable */
-            variable: string;
-        };
-        /**
-         * DetailedStatusResponse
-         * @description Detailed health status for SLA monitoring.
-         */
-        DetailedStatusResponse: {
-            /** Checks Passed */
-            checks_passed: number;
-            /** Checks Total */
-            checks_total: number;
-            /** Components */
-            components: components["schemas"]["ComponentStatus"][];
-            /** Sla Target */
-            sla_target: string;
-            /** Status */
-            status: string;
-            /** Uptime Seconds */
-            uptime_seconds: number;
-            /** Version */
-            version: string;
-        };
-        /**
-         * DiffEntry
-         * @description One changed element in a version-to-version structural diff.
-         */
-        DiffEntry: {
-            /** Change */
-            change: string;
-            /** Detail */
-            detail?: string | null;
-            /** Kind */
-            kind: string;
-            /** Name */
-            name: string;
-        };
-        /**
-         * DomainSummaryEntry
-         * @description Single entry in domain summary (radar chart).
-         */
-        DomainSummaryEntry: {
-            /** Count */
-            count: number;
-            /** Domain */
-            domain: string;
-        };
-        /**
-         * DraftUpdate
-         * @description Replace the mutable HEAD draft. Optimistic concurrency via the
-         *     ``If-Match`` header (``draft_lock_version``), handled in the route.
-         */
-        DraftUpdate: {
-            /** Canvas Json */
-            canvas_json?: {
-                [key: string]: unknown;
-            } | null;
-            /** Dsl Source */
-            dsl_source?: string | null;
-            /** Model Json */
-            model_json?: {
-                [key: string]: unknown;
-            } | null;
-        };
         /**
          * DSLCompileError
          * @description A single lex, parse, or grounding error.
@@ -7019,6 +6756,214 @@ export interface components {
             has_inline_values: boolean;
             /** Name */
             name: string;
+        };
+        /** DailyPoint */
+        DailyPoint: {
+            /** Date */
+            date: string;
+            /** Executions */
+            executions: number;
+        };
+        /**
+         * DailyTrend
+         * @description Daily feedback trend entry.
+         */
+        DailyTrend: {
+            /** Date */
+            date: string;
+            /** Down */
+            down: number;
+            /** Total */
+            total: number;
+            /** Up */
+            up: number;
+        };
+        /**
+         * DatasetCreate
+         * @description Create a named dataset ("scenario") — set members + param values for the
+         *     project's parametric JModel. ``data_json`` shape and size are validated in the
+         *     service against :class:`~app.domains.dsl.JModelData` (422 on violation).
+         */
+        DatasetCreate: {
+            /** Data Json */
+            data_json: {
+                [key: string]: unknown;
+            };
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * DatasetImportPreview
+         * @description A parsed data file (S2c) — a PREVIEW the user names and saves through the
+         *     normal dataset create (which re-validates shape and size).
+         */
+        DatasetImportPreview: {
+            /** Data Json */
+            data_json: {
+                [key: string]: unknown;
+            };
+            /** Suggested Name */
+            suggested_name: string;
+        };
+        /**
+         * DatasetRead
+         * @description Full dataset view (values included — datasets are edited as a whole).
+         */
+        DatasetRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by?: string | null;
+            /** Data Json */
+            data_json: {
+                [key: string]: unknown;
+            };
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: string;
+            /** Model Project Id */
+            model_project_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * DatasetSummary
+         * @description Compact dataset row for the list view (no values — they can be MBs).
+         */
+        DatasetSummary: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: string;
+            /** Model Project Id */
+            model_project_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * DatasetUpdate
+         * @description Patch a dataset (only the provided fields change).
+         */
+        DatasetUpdate: {
+            /** Data Json */
+            data_json?: {
+                [key: string]: unknown;
+            } | null;
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * DecisionScenario
+         * @description One regret re-solve: force a binary decision to its opposite value.
+         *
+         *     Answers "what does it cost to overrule the model here?" — the user wants to
+         *     open the plant the solver closed. ``regret`` is normalised to the problem's
+         *     sense so it is always "how much worse this makes the objective" (≥ 0 when
+         *     the base solution was optimal); an INFEASIBLE scenario means the overrule is
+         *     not merely expensive but impossible.
+         */
+        DecisionScenario: {
+            /** Family */
+            family?: string | null;
+            /** Forced Value */
+            forced_value: number;
+            /** Objective Value */
+            objective_value?: number | null;
+            /** Original Value */
+            original_value: number;
+            /** Regret */
+            regret?: number | null;
+            /** Solve Time Seconds */
+            solve_time_seconds?: number | null;
+            status: components["schemas"]["ScenarioStatus"];
+            /** Variable */
+            variable: string;
+        };
+        /**
+         * DetailedStatusResponse
+         * @description Detailed health status for SLA monitoring.
+         */
+        DetailedStatusResponse: {
+            /** Checks Passed */
+            checks_passed: number;
+            /** Checks Total */
+            checks_total: number;
+            /** Components */
+            components: components["schemas"]["ComponentStatus"][];
+            /** Sla Target */
+            sla_target: string;
+            /** Status */
+            status: string;
+            /** Uptime Seconds */
+            uptime_seconds: number;
+            /** Version */
+            version: string;
+        };
+        /**
+         * DiffEntry
+         * @description One changed element in a version-to-version structural diff.
+         */
+        DiffEntry: {
+            /** Change */
+            change: string;
+            /** Detail */
+            detail?: string | null;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * DomainSummaryEntry
+         * @description Single entry in domain summary (radar chart).
+         */
+        DomainSummaryEntry: {
+            /** Count */
+            count: number;
+            /** Domain */
+            domain: string;
+        };
+        /**
+         * DraftUpdate
+         * @description Replace the mutable HEAD draft. Optimistic concurrency via the
+         *     ``If-Match`` header (``draft_lock_version``), handled in the route.
+         */
+        DraftUpdate: {
+            /** Canvas Json */
+            canvas_json?: {
+                [key: string]: unknown;
+            } | null;
+            /** Dsl Source */
+            dsl_source?: string | null;
+            /** Model Json */
+            model_json?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * EmailChangeRequest
@@ -7830,6 +7775,11 @@ export interface components {
             /** Wizard Step */
             wizard_step?: number | null;
         };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /**
          * HealthDeduction
          * @description A single transparent deduction from the health score.
@@ -7878,11 +7828,6 @@ export interface components {
             messages: string[];
             /** Rotation Seconds */
             rotation_seconds: number;
-        };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
         };
         /**
          * InfeasibilityAnalysis
@@ -8130,14 +8075,6 @@ export interface components {
             success: boolean;
         };
         /**
-         * MemberRoleUpdate
-         * @description Request body for updating a workspace member's role.
-         */
-        MemberRoleUpdate: {
-            /** Role */
-            role: string;
-        };
-        /**
          * MeResponse
          * @description Current user info response.
          */
@@ -8176,6 +8113,14 @@ export interface components {
             user_id: string;
             /** User Name */
             user_name: string;
+        };
+        /**
+         * MemberRoleUpdate
+         * @description Request body for updating a workspace member's role.
+         */
+        MemberRoleUpdate: {
+            /** Role */
+            role: string;
         };
         /**
          * MetricsResponse
@@ -9009,6 +8954,136 @@ export interface components {
             warning?: string | null;
         };
         /**
+         * OrgCounts
+         * @description Aggregate counts for an organization.
+         */
+        OrgCounts: {
+            /** Active Api Keys */
+            active_api_keys: number;
+            /** Active Users */
+            active_users: number;
+            /** Api Keys */
+            api_keys: number;
+            /** Executions */
+            executions: number;
+            /** Models */
+            models: number;
+            /** Users */
+            users: number;
+        };
+        /**
+         * OrgDetail
+         * @description Full organization detail for the admin overview (read-only).
+         */
+        OrgDetail: {
+            /** Ai Builder Enabled */
+            ai_builder_enabled: boolean;
+            /**
+             * Byok Configured
+             * @default false
+             */
+            byok_configured: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Public Profile */
+            is_public_profile: boolean;
+            /** Is Verified */
+            is_verified: boolean;
+            /** Max Private Plugins */
+            max_private_plugins: number;
+            /** Name */
+            name: string;
+            /** Owner User Id */
+            owner_user_id?: string | null;
+            /** Slug */
+            slug?: string | null;
+            /** Website Url */
+            website_url?: string | null;
+        };
+        /**
+         * OrgExecutionStats
+         * @description Execution outcome breakdown for an organization.
+         */
+        OrgExecutionStats: {
+            /** Completed */
+            completed: number;
+            /** Failed */
+            failed: number;
+            /** Running */
+            running: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * OrgExecutionSummary
+         * @description A recent solve execution for an organization.
+         */
+        OrgExecutionSummary: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Executed By User Id */
+            executed_by_user_id?: string | null;
+            /** Execution Time Ms */
+            execution_time_ms?: number | null;
+            /** Id */
+            id: string;
+            /** Model Display Name */
+            model_display_name?: string | null;
+            /** Objective Value */
+            objective_value?: number | null;
+            /** Solver Name */
+            solver_name?: string | null;
+            /** Status */
+            status: string;
+        };
+        /**
+         * OrgModelSummary
+         * @description A model that belongs to an organization.
+         */
+        OrgModelSummary: {
+            /** Catalog Id */
+            catalog_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Display Name */
+            display_name: string;
+            /** Id */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Last Executed At */
+            last_executed_at?: string | null;
+            /** Source */
+            source: string;
+            /** Total Executions */
+            total_executions: number;
+        };
+        /**
+         * OrgOwnerSummary
+         * @description The user that owns an organization.
+         */
+        OrgOwnerSummary: {
+            /** Email */
+            email?: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * OrganizationCreate
          * @description Create organization request.
          *
@@ -9164,136 +9239,6 @@ export interface components {
             organization_id: string;
             /** Status */
             status: string;
-        };
-        /**
-         * OrgCounts
-         * @description Aggregate counts for an organization.
-         */
-        OrgCounts: {
-            /** Active Api Keys */
-            active_api_keys: number;
-            /** Active Users */
-            active_users: number;
-            /** Api Keys */
-            api_keys: number;
-            /** Executions */
-            executions: number;
-            /** Models */
-            models: number;
-            /** Users */
-            users: number;
-        };
-        /**
-         * OrgDetail
-         * @description Full organization detail for the admin overview (read-only).
-         */
-        OrgDetail: {
-            /** Ai Builder Enabled */
-            ai_builder_enabled: boolean;
-            /**
-             * Byok Configured
-             * @default false
-             */
-            byok_configured: boolean;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Id */
-            id: string;
-            /** Is Active */
-            is_active: boolean;
-            /** Is Public Profile */
-            is_public_profile: boolean;
-            /** Is Verified */
-            is_verified: boolean;
-            /** Max Private Plugins */
-            max_private_plugins: number;
-            /** Name */
-            name: string;
-            /** Owner User Id */
-            owner_user_id?: string | null;
-            /** Slug */
-            slug?: string | null;
-            /** Website Url */
-            website_url?: string | null;
-        };
-        /**
-         * OrgExecutionStats
-         * @description Execution outcome breakdown for an organization.
-         */
-        OrgExecutionStats: {
-            /** Completed */
-            completed: number;
-            /** Failed */
-            failed: number;
-            /** Running */
-            running: number;
-            /** Total */
-            total: number;
-        };
-        /**
-         * OrgExecutionSummary
-         * @description A recent solve execution for an organization.
-         */
-        OrgExecutionSummary: {
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Executed By User Id */
-            executed_by_user_id?: string | null;
-            /** Execution Time Ms */
-            execution_time_ms?: number | null;
-            /** Id */
-            id: string;
-            /** Model Display Name */
-            model_display_name?: string | null;
-            /** Objective Value */
-            objective_value?: number | null;
-            /** Solver Name */
-            solver_name?: string | null;
-            /** Status */
-            status: string;
-        };
-        /**
-         * OrgModelSummary
-         * @description A model that belongs to an organization.
-         */
-        OrgModelSummary: {
-            /** Catalog Id */
-            catalog_id?: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Display Name */
-            display_name: string;
-            /** Id */
-            id: string;
-            /** Is Active */
-            is_active: boolean;
-            /** Last Executed At */
-            last_executed_at?: string | null;
-            /** Source */
-            source: string;
-            /** Total Executions */
-            total_executions: number;
-        };
-        /**
-         * OrgOwnerSummary
-         * @description The user that owns an organization.
-         */
-        OrgOwnerSummary: {
-            /** Email */
-            email?: string | null;
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
         };
         /**
          * OverrideFieldSchema
@@ -10063,6 +10008,14 @@ export interface components {
             total_executions: number;
         };
         /**
+         * ReportRequest
+         * @description Request to report a review.
+         */
+        ReportRequest: {
+            /** Reason */
+            reason: string;
+        };
+        /**
          * ReportedReviewListResponse
          * @description Paginated list of reviews awaiting moderation.
          */
@@ -10120,14 +10073,6 @@ export interface components {
             user_id: string;
             /** User Name */
             user_name?: string | null;
-        };
-        /**
-         * ReportRequest
-         * @description Request to report a review.
-         */
-        ReportRequest: {
-            /** Reason */
-            reason: string;
         };
         /**
          * ResetPasswordRequest
@@ -10679,6 +10624,27 @@ export interface components {
             reset: boolean;
         };
         /**
+         * SettingValueResponse
+         * @description A single setting's current value with metadata.
+         */
+        SettingValueResponse: {
+            /** Env Default */
+            env_default?: string | null;
+            /**
+             * Is Modified
+             * @default false
+             */
+            is_modified: boolean;
+            /** Last Changed At */
+            last_changed_at?: string | null;
+            /** Last Changed By */
+            last_changed_by?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Value */
+            value: string;
+        };
+        /**
          * SettingsRegistryResponse
          * @description Full registry grouped by category.
          */
@@ -10719,27 +10685,6 @@ export interface components {
             settings: {
                 [key: string]: components["schemas"]["SettingValueResponse"];
             };
-        };
-        /**
-         * SettingValueResponse
-         * @description A single setting's current value with metadata.
-         */
-        SettingValueResponse: {
-            /** Env Default */
-            env_default?: string | null;
-            /**
-             * Is Modified
-             * @default false
-             */
-            is_modified: boolean;
-            /** Last Changed At */
-            last_changed_at?: string | null;
-            /** Last Changed By */
-            last_changed_by?: string | null;
-            /** Source */
-            source?: string | null;
-            /** Value */
-            value: string;
         };
         /**
          * SignupRequest
@@ -12075,6 +12020,79 @@ export interface components {
             /** Zone */
             zone: string;
         };
+        /**
+         * AuditLogResponse
+         * @description Paginated audit log.
+         */
+        app__schemas__admin_settings__AuditLogResponse: {
+            /** Items */
+            items: components["schemas"]["AuditEntryResponse"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * ConversionFunnelResponse
+         * @description Conversion funnel response.
+         */
+        app__schemas__analytics__ConversionFunnelResponse: {
+            /** Steps */
+            steps: components["schemas"]["ConversionFunnelStep"][];
+        };
+        /**
+         * ConversionFunnelResponse
+         * @description Conversion funnel: impressions -> views -> activations.
+         */
+        app__schemas__author_analytics__ConversionFunnelResponse: {
+            /** Activations */
+            activations: number;
+            /** Impressions */
+            impressions: number;
+            /** Views */
+            views: number;
+        };
+        /**
+         * AuditLogResponse
+         * @description Response schema for an audit log entry.
+         */
+        app__schemas__workspace__AuditLogResponse: {
+            /** Action */
+            action: string;
+            /** Actor Id */
+            actor_id: string;
+            /** Actor Name */
+            actor_name: string;
+            /** After State */
+            after_state?: {
+                [key: string]: unknown;
+            } | null;
+            /** Before State */
+            before_state?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            } | null;
+            /** Target Id */
+            target_id?: string | null;
+            /** Target Name */
+            target_name?: string | null;
+            /** Target Type */
+            target_type?: string | null;
+            /** Workspace Id */
+            workspace_id?: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -12082,351 +12100,16 @@ export interface components {
     headers: never;
     pathItems: never;
 }
-export type AccountDeleteRequest = components['schemas']['AccountDeleteRequest'];
-export type AdminAnalyticsResponse = components['schemas']['AdminAnalyticsResponse'];
-export type AdminCountPair = components['schemas']['AdminCountPair'];
-export type AdminExecutionRow = components['schemas']['AdminExecutionRow'];
-export type AdminExecutionsResponse = components['schemas']['AdminExecutionsResponse'];
-export type AdminExecutionStats = components['schemas']['AdminExecutionStats'];
-export type AdminModelCounts = components['schemas']['AdminModelCounts'];
-export type AdminPaginatedResponse = components['schemas']['AdminPaginatedResponse'];
-export type AdminStatsResponse = components['schemas']['AdminStatsResponse'];
-export type AdminVerificationDecision = components['schemas']['AdminVerificationDecision'];
-export type AdminVerificationEntry = components['schemas']['AdminVerificationEntry'];
-export type AiUsageResponse = components['schemas']['AiUsageResponse'];
-export type AnalyticsSummaryResponse = components['schemas']['AnalyticsSummaryResponse'];
-export type AnthropicKeyStatusResponse = components['schemas']['AnthropicKeyStatusResponse'];
-export type ApiKeyCreate = components['schemas']['APIKeyCreate'];
-export type ApiKeyInfo = components['schemas']['APIKeyInfo'];
-export type ApiKeyResponse = components['schemas']['APIKeyResponse'];
-export type AppSchemasAdminSettingsAuditLogResponse = components['schemas']['app__schemas__admin_settings__AuditLogResponse'];
-export type AppSchemasAnalyticsConversionFunnelResponse = components['schemas']['app__schemas__analytics__ConversionFunnelResponse'];
-export type AppSchemasAuthorAnalyticsConversionFunnelResponse = components['schemas']['app__schemas__author_analytics__ConversionFunnelResponse'];
-export type AppSchemasWorkspaceAuditLogResponse = components['schemas']['app__schemas__workspace__AuditLogResponse'];
-export type AsyncExecutionResponse = components['schemas']['AsyncExecutionResponse'];
-export type AsyncSolveCancelResponse = components['schemas']['AsyncSolveCancelResponse'];
-export type AsyncSolveEnvelope = components['schemas']['AsyncSolveEnvelope'];
-export type AsyncSolveStatusResponse = components['schemas']['AsyncSolveStatusResponse'];
-export type AttachmentResponse = components['schemas']['AttachmentResponse'];
-export type AuditEntryResponse = components['schemas']['AuditEntryResponse'];
-export type AuthorLeaderboardEntry = components['schemas']['AuthorLeaderboardEntry'];
-export type AuthorListingRow = components['schemas']['AuthorListingRow'];
-export type AuthorReviewRow = components['schemas']['AuthorReviewRow'];
-export type AuthorReviewsResponse = components['schemas']['AuthorReviewsResponse'];
-export type AutomationStats = components['schemas']['AutomationStats'];
-export type AvailableSolver = components['schemas']['AvailableSolver'];
-export type AvailableSolversResponse = components['schemas']['AvailableSolversResponse'];
-export type BodyImportAndSolve = components['schemas']['Body_import_and_solve'];
-export type BodyImportPreview = components['schemas']['Body_import_preview'];
-export type BodyImportProjectDataset = components['schemas']['Body_import_project_dataset'];
-export type BodyUploadAttachmentApiV2LlmConversationsConversationIdAttachmentsPost = components['schemas']['Body_upload_attachment_api_v2_llm_conversations__conversation_id__attachments_post'];
-export type BodyUploadLogoApiV2ModelsCatalogModelIdLogoPost = components['schemas']['Body_upload_logo_api_v2_models_catalog__model_id__logo_post'];
-export type BodyUploadScreenshotApiV2ModelsCatalogModelIdScreenshotsPost = components['schemas']['Body_upload_screenshot_api_v2_models_catalog__model_id__screenshots_post'];
-export type BoundProfile = components['schemas']['BoundProfile'];
-export type BuilderDocumentCreate = components['schemas']['BuilderDocumentCreate'];
-export type BuilderDocumentListResponse = components['schemas']['BuilderDocumentListResponse'];
-export type BuilderDocumentResponse = components['schemas']['BuilderDocumentResponse'];
-export type BuilderDocumentUpdate = components['schemas']['BuilderDocumentUpdate'];
-export type BuilderSolves = components['schemas']['BuilderSolves'];
-export type CatalogModelSchemaResponse = components['schemas']['CatalogModelSchemaResponse'];
-export type CategoryStat = components['schemas']['CategoryStat'];
-export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
-export type ChatMessageRequest = components['schemas']['ChatMessageRequest'];
-export type ChatMessageResponse = components['schemas']['ChatMessageResponse'];
-export type CoefConditioning = components['schemas']['CoefConditioning'];
-export type CommitRequest = components['schemas']['CommitRequest'];
-export type CommunityStatusResponse = components['schemas']['CommunityStatusResponse'];
-export type ComparedExecutionResponse = components['schemas']['ComparedExecutionResponse'];
-export type CompareResponse = components['schemas']['CompareResponse'];
-export type ComparisonAgreement = components['schemas']['ComparisonAgreement'];
-export type ComparisonBatchDetail = components['schemas']['ComparisonBatchDetail'];
-export type ComparisonBatchListResponse = components['schemas']['ComparisonBatchListResponse'];
-export type ComparisonBatchSummary = components['schemas']['ComparisonBatchSummary'];
-export type ComparisonDetail = components['schemas']['ComparisonDetail'];
-export type ComparisonListResponse = components['schemas']['ComparisonListResponse'];
-export type ComparisonMatrixRow = components['schemas']['ComparisonMatrixRow'];
-export type ComparisonSettings = components['schemas']['ComparisonSettings'];
-export type ComparisonSolverResult = components['schemas']['ComparisonSolverResult'];
-export type ComparisonSummary = components['schemas']['ComparisonSummary'];
-export type ComparisonTerms = components['schemas']['ComparisonTerms'];
-export type ComponentStatus = components['schemas']['ComponentStatus'];
-export type Constraint = components['schemas']['Constraint'];
-export type ConstraintFamilyStats = components['schemas']['ConstraintFamilyStats'];
-export type ConstraintSensitivity = components['schemas']['ConstraintSensitivity'];
-export type ConstraintUtilization = components['schemas']['ConstraintUtilization'];
-export type ContactCreate = components['schemas']['ContactCreate'];
-export type ContactResponse = components['schemas']['ContactResponse'];
-export type ConversationResponse = components['schemas']['ConversationResponse'];
-export type ConversionFunnelStep = components['schemas']['ConversionFunnelStep'];
-export type CountryDistributionEntry = components['schemas']['CountryDistributionEntry'];
-export type CreateCheckpointRequest = components['schemas']['CreateCheckpointRequest'];
-export type CreateComparisonBatchRequest = components['schemas']['CreateComparisonBatchRequest'];
-export type CreateComparisonRequest = components['schemas']['CreateComparisonRequest'];
-export type CreateConversationRequest = components['schemas']['CreateConversationRequest'];
-export type CreateKeyRequest = components['schemas']['CreateKeyRequest'];
-export type CreateKeyResponse = components['schemas']['CreateKeyResponse'];
-export type CreateReviewRequest = components['schemas']['CreateReviewRequest'];
-export type CronValidationResponse = components['schemas']['CronValidationResponse'];
-export type DailyPoint = components['schemas']['DailyPoint'];
-export type DailyTrend = components['schemas']['DailyTrend'];
-export type DatasetCreate = components['schemas']['DatasetCreate'];
-export type DatasetImportPreview = components['schemas']['DatasetImportPreview'];
-export type DatasetRead = components['schemas']['DatasetRead'];
-export type DatasetSummary = components['schemas']['DatasetSummary'];
-export type DatasetUpdate = components['schemas']['DatasetUpdate'];
-export type DecisionScenario = components['schemas']['DecisionScenario'];
-export type DetailedStatusResponse = components['schemas']['DetailedStatusResponse'];
-export type DiffEntry = components['schemas']['DiffEntry'];
-export type DomainSummaryEntry = components['schemas']['DomainSummaryEntry'];
-export type DraftUpdate = components['schemas']['DraftUpdate'];
-export type DslCompileError = components['schemas']['DSLCompileError'];
-export type DslCompileRequest = components['schemas']['DSLCompileRequest'];
-export type DslCompileResponse = components['schemas']['DSLCompileResponse'];
-export type DslDegroundRequest = components['schemas']['DSLDegroundRequest'];
-export type DslDegroundResponse = components['schemas']['DSLDegroundResponse'];
-export type DslGenerateAttachment = components['schemas']['DSLGenerateAttachment'];
-export type DslGenerateRequest = components['schemas']['DSLGenerateRequest'];
-export type DslGenerateResponse = components['schemas']['DSLGenerateResponse'];
-export type DslInspectRequest = components['schemas']['DSLInspectRequest'];
-export type DslInspectResponse = components['schemas']['DSLInspectResponse'];
-export type DslLatexLine = components['schemas']['DSLLatexLine'];
-export type DslLatexModel = components['schemas']['DSLLatexModel'];
-export type DslLatexRequest = components['schemas']['DSLLatexRequest'];
-export type DslLatexResponse = components['schemas']['DSLLatexResponse'];
-export type DslParamDecl = components['schemas']['DSLParamDecl'];
-export type DslSetDecl = components['schemas']['DSLSetDecl'];
-export type EmailChangeRequest = components['schemas']['EmailChangeRequest'];
-export type EmailInviteCreate = components['schemas']['EmailInviteCreate'];
-export type EmailLoginRequest = components['schemas']['EmailLoginRequest'];
-export type EmailSentResponse = components['schemas']['EmailSentResponse'];
-export type EmailSignupRequest = components['schemas']['EmailSignupRequest'];
-export type EntityCounts = components['schemas']['EntityCounts'];
-export type EventBreakdownEntry = components['schemas']['EventBreakdownEntry'];
-export type ExactAnalysis = components['schemas']['ExactAnalysis'];
-export type ExampleProblem = components['schemas']['ExampleProblem'];
-export type ExampleProblemsResponse = components['schemas']['ExampleProblemsResponse'];
-export type ExecuteModelRequest = components['schemas']['ExecuteModelRequest'];
-export type ExecutionCancelResponse = components['schemas']['ExecutionCancelResponse'];
-export type ExecutionListResponse = components['schemas']['ExecutionListResponse'];
-export type ExecutionStats = components['schemas']['ExecutionStats'];
-export type ExecutionStatusResponse = components['schemas']['ExecutionStatusResponse'];
-export type ExecutionSummaryResponse = components['schemas']['ExecutionSummaryResponse'];
-export type ExplainInfeasibilityRequest = components['schemas']['ExplainInfeasibilityRequest'];
-export type ExplainModelRequest = components['schemas']['ExplainModelRequest'];
-export type ExplainScenariosRequest = components['schemas']['ExplainScenariosRequest'];
-export type ExplainSolutionRequest = components['schemas']['ExplainSolutionRequest'];
-export type ExplainVersionDiffRequest = components['schemas']['ExplainVersionDiffRequest'];
-export type FavoriteListResponse = components['schemas']['FavoriteListResponse'];
-export type FavoriteModelSummary = components['schemas']['FavoriteModelSummary'];
-export type FavoriteResponse = components['schemas']['FavoriteResponse'];
-export type FeatureAnalyticsKpi = components['schemas']['FeatureAnalyticsKPI'];
-export type FeatureAnalyticsOverview = components['schemas']['FeatureAnalyticsOverview'];
-export type FeatureTimeSeriesPoint = components['schemas']['FeatureTimeSeriesPoint'];
-export type FeatureTimeSeriesResponse = components['schemas']['FeatureTimeSeriesResponse'];
-export type FeedbackListResponse = components['schemas']['FeedbackListResponse'];
-export type FeedbackStatsResponse = components['schemas']['FeedbackStatsResponse'];
-export type FileImportMetadata = components['schemas']['FileImportMetadata'];
-export type FileImportPreviewResponse = components['schemas']['FileImportPreviewResponse'];
-export type ForgotPasswordRequest = components['schemas']['ForgotPasswordRequest'];
-export type FromMarketplaceRequest = components['schemas']['FromMarketplaceRequest'];
-export type GeoDistributionEntry = components['schemas']['GeoDistributionEntry'];
-export type GeoDistributionResponse = components['schemas']['GeoDistributionResponse'];
-export type GroupedTimeSeriesPoint = components['schemas']['GroupedTimeSeriesPoint'];
-export type GuidanceResponse = components['schemas']['GuidanceResponse'];
-export type GuidanceUpdate = components['schemas']['GuidanceUpdate'];
-export type HealthDeduction = components['schemas']['HealthDeduction'];
-export type HealthResponse = components['schemas']['HealthResponse'];
-export type HomeAnnouncementResponse = components['schemas']['HomeAnnouncementResponse'];
-export type HttpValidationError = components['schemas']['HTTPValidationError'];
-export type InfeasibilityAnalysis = components['schemas']['InfeasibilityAnalysis'];
-export type InsightResponse = components['schemas']['InsightResponse'];
-export type InsightsResponse = components['schemas']['InsightsResponse'];
-export type InvitationResponse = components['schemas']['InvitationResponse'];
-export type InviteAccept = components['schemas']['InviteAccept'];
-export type InviteAcceptResponse = components['schemas']['InviteAcceptResponse'];
-export type InviteResponse = components['schemas']['InviteResponse'];
-export type KeyListResponse = components['schemas']['KeyListResponse'];
-export type LinkInviteCreate = components['schemas']['LinkInviteCreate'];
-export type LinkInviteResponse = components['schemas']['LinkInviteResponse'];
-export type LoginRequest = components['schemas']['LoginRequest'];
-export type LoginResponse = components['schemas']['LoginResponse'];
-export type LogoUploadResponse = components['schemas']['LogoUploadResponse'];
-export type LowSuccessModel = components['schemas']['LowSuccessModel'];
-export type MarkReadResponse = components['schemas']['MarkReadResponse'];
-export type MemberRoleUpdate = components['schemas']['MemberRoleUpdate'];
-export type MeResponse = components['schemas']['MeResponse'];
-export type MetricsResponse = components['schemas']['MetricsResponse'];
-export type ModelBadgesResponse = components['schemas']['ModelBadgesResponse'];
-export type ModelCatalogListResponse = components['schemas']['ModelCatalogListResponse'];
-export type ModelCatalogResponse = components['schemas']['ModelCatalogResponse'];
-export type ModelExecutionResponse = components['schemas']['ModelExecutionResponse'];
-export type ModelHealth = components['schemas']['ModelHealth'];
-export type ModelPerformanceRow = components['schemas']['ModelPerformanceRow'];
-export type ModelStats = components['schemas']['ModelStats'];
-export type ModelVersionListItem = components['schemas']['ModelVersionListItem'];
-export type ModelVersionResponse = components['schemas']['ModelVersionResponse'];
-export type ModelVisibilityResponse = components['schemas']['ModelVisibilityResponse'];
-export type MultiObjectiveConfig = components['schemas']['MultiObjectiveConfig'];
-export type MultiObjectiveResult = components['schemas']['MultiObjectiveResult'];
-export type MultiObjectiveSolveRequest = components['schemas']['MultiObjectiveSolveRequest'];
-export type NotificationListResponse = components['schemas']['NotificationListResponse'];
-export type NotificationPreferenceEntry = components['schemas']['NotificationPreferenceEntry'];
-export type NotificationPreferencesResponse = components['schemas']['NotificationPreferencesResponse'];
-export type NotificationResponse = components['schemas']['NotificationResponse'];
-export type Objective = components['schemas']['Objective'];
-export type ObjectiveCoeffRange = components['schemas']['ObjectiveCoeffRange'];
-export type ObjectiveFamilyContribution = components['schemas']['ObjectiveFamilyContribution'];
-export type ObjectiveSense = components['schemas']['ObjectiveSense'];
-export type ObjectiveSpec = components['schemas']['ObjectiveSpec'];
-export type ObjectiveTermContribution = components['schemas']['ObjectiveTermContribution'];
-export type OnboardingStatusResponse = components['schemas']['OnboardingStatusResponse'];
-export type OnboardingStep = components['schemas']['OnboardingStep'];
-export type OptimizationProblemInput = components['schemas']['OptimizationProblem-Input'];
-export type OptimizationProblemOutput = components['schemas']['OptimizationProblem-Output'];
-export type OptimizationResult = components['schemas']['OptimizationResult'];
-export type OrganizationCreate = components['schemas']['OrganizationCreate'];
-export type OrganizationOverviewResponse = components['schemas']['OrganizationOverviewResponse'];
-export type OrganizationPublicProfile = components['schemas']['OrganizationPublicProfile'];
-export type OrganizationResponse = components['schemas']['OrganizationResponse'];
-export type OrganizationUpdate = components['schemas']['OrganizationUpdate'];
-export type OrganizationVerificationResponse = components['schemas']['OrganizationVerificationResponse'];
-export type OrgCounts = components['schemas']['OrgCounts'];
-export type OrgDetail = components['schemas']['OrgDetail'];
-export type OrgExecutionStats = components['schemas']['OrgExecutionStats'];
-export type OrgExecutionSummary = components['schemas']['OrgExecutionSummary'];
-export type OrgModelSummary = components['schemas']['OrgModelSummary'];
-export type OrgOwnerSummary = components['schemas']['OrgOwnerSummary'];
-export type OverrideFieldSchema = components['schemas']['OverrideFieldSchema'];
-export type PaginatedRecentEventsResponse = components['schemas']['PaginatedRecentEventsResponse'];
-export type PaginatedResponseAuditLogResponse = components['schemas']['PaginatedResponse_AuditLogResponse_'];
-export type PaginatedResponseConversationResponse = components['schemas']['PaginatedResponse_ConversationResponse_'];
-export type PaginatedResponseTriggerRunResponse = components['schemas']['PaginatedResponse_TriggerRunResponse_'];
-export type PaginatedResponseWorkspaceResponse = components['schemas']['PaginatedResponse_WorkspaceResponse_'];
-export type ParetoPoint = components['schemas']['ParetoPoint'];
-export type Percentiles = components['schemas']['Percentiles'];
-export type PlanLimitsResponse = components['schemas']['PlanLimitsResponse'];
-export type PlatformOverviewResponse = components['schemas']['PlatformOverviewResponse'];
-export type PreviewRequest = components['schemas']['PreviewRequest'];
-export type ProblemValidationIssue = components['schemas']['ProblemValidationIssue'];
-export type ProblemValidationResponse = components['schemas']['ProblemValidationResponse'];
-export type ProgressPoint = components['schemas']['ProgressPoint'];
-export type ProjectCreate = components['schemas']['ProjectCreate'];
-export type ProjectExecutionItem = components['schemas']['ProjectExecutionItem'];
-export type ProjectListItem = components['schemas']['ProjectListItem'];
-export type ProjectMetaUpdate = components['schemas']['ProjectMetaUpdate'];
-export type ProjectRead = components['schemas']['ProjectRead'];
-export type PromoteVersionRequest = components['schemas']['PromoteVersionRequest'];
-export type PublishModelRequest = components['schemas']['PublishModelRequest'];
-export type RatingCreate = components['schemas']['RatingCreate'];
-export type RatingResponse = components['schemas']['RatingResponse'];
-export type RecentEventEntry = components['schemas']['RecentEventEntry'];
-export type RecentListResponse = components['schemas']['RecentListResponse'];
-export type RecentModelSummary = components['schemas']['RecentModelSummary'];
-export type RecentRequestEntry = components['schemas']['RecentRequestEntry'];
-export type RecentRequestsResponse = components['schemas']['RecentRequestsResponse'];
-export type ReliabilityResponse = components['schemas']['ReliabilityResponse'];
-export type ReportedReviewListResponse = components['schemas']['ReportedReviewListResponse'];
-export type ReportedReviewResponse = components['schemas']['ReportedReviewResponse'];
-export type ReportRequest = components['schemas']['ReportRequest'];
-export type ResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
-export type RestoreRequest = components['schemas']['RestoreRequest'];
-export type RestoreResponse = components['schemas']['RestoreResponse'];
-export type ReviewEligibilityResponse = components['schemas']['ReviewEligibilityResponse'];
-export type ReviewListResponse = components['schemas']['ReviewListResponse'];
-export type ReviewReportResponse = components['schemas']['ReviewReportResponse'];
-export type ReviewResponse = components['schemas']['ReviewResponse'];
-export type ReviewVisibilityResponse = components['schemas']['ReviewVisibilityResponse'];
-export type RevokeKeyResponse = components['schemas']['RevokeKeyResponse'];
-export type RhsRange = components['schemas']['RhsRange'];
-export type RhsScenario = components['schemas']['RhsScenario'];
-export type ScenarioAnalysis = components['schemas']['ScenarioAnalysis'];
-export type ScenarioAnalysisJob = components['schemas']['ScenarioAnalysisJob'];
-export type ScenarioExplanationResponse = components['schemas']['ScenarioExplanationResponse'];
-export type ScenarioProgress = components['schemas']['ScenarioProgress'];
-export type ScenarioStatus = components['schemas']['ScenarioStatus'];
-export type ScheduleCreateRequest = components['schemas']['ScheduleCreateRequest'];
-export type ScheduleResponse = components['schemas']['ScheduleResponse'];
-export type ScheduleUpdateRequest = components['schemas']['ScheduleUpdateRequest'];
-export type ScorecardCategoryScore = components['schemas']['ScorecardCategoryScore'];
-export type ScorecardTemplateScore = components['schemas']['ScorecardTemplateScore'];
-export type ScreenshotListResponse = components['schemas']['ScreenshotListResponse'];
-export type ScreenshotUploadResponse = components['schemas']['ScreenshotUploadResponse'];
-export type SensitivityResult = components['schemas']['SensitivityResult'];
-export type SetAnthropicKeyRequest = components['schemas']['SetAnthropicKeyRequest'];
-export type SettingDefinitionResponse = components['schemas']['SettingDefinitionResponse'];
-export type SettingResetResponse = components['schemas']['SettingResetResponse'];
-export type SettingsRegistryResponse = components['schemas']['SettingsRegistryResponse'];
-export type SettingsUpdateRequest = components['schemas']['SettingsUpdateRequest'];
-export type SettingsUpdateResponse = components['schemas']['SettingsUpdateResponse'];
-export type SettingsValuesResponse = components['schemas']['SettingsValuesResponse'];
-export type SettingValueResponse = components['schemas']['SettingValueResponse'];
-export type SignupRequest = components['schemas']['SignupRequest'];
-export type SignupResponse = components['schemas']['SignupResponse'];
-export type SignupStatusResponse = components['schemas']['SignupStatusResponse'];
-export type SkillLevel = components['schemas']['SkillLevel'];
-export type SolveMetadataResponse = components['schemas']['SolveMetadataResponse'];
-export type SolverBreakdownResponse = components['schemas']['SolverBreakdownResponse'];
-export type SolverCapabilityFlags = components['schemas']['SolverCapabilityFlags'];
-export type SolverOptions = components['schemas']['SolverOptions'];
-export type SolverStatus = components['schemas']['SolverStatus'];
-export type StatusResponse = components['schemas']['StatusResponse'];
-export type SuccessResponse = components['schemas']['SuccessResponse'];
-export type SummaryResponse = components['schemas']['SummaryResponse'];
-export type SystemMetrics = components['schemas']['SystemMetrics'];
-export type TemplateDetailResponse = components['schemas']['TemplateDetailResponse'];
-export type TemplateListResponse = components['schemas']['TemplateListResponse'];
-export type TemplateScorecardResponse = components['schemas']['TemplateScorecardResponse'];
-export type TemplateSummaryResponse = components['schemas']['TemplateSummaryResponse'];
-export type TimeSeriesDataPoint = components['schemas']['TimeSeriesDataPoint'];
-export type TimeSeriesResponse = components['schemas']['TimeSeriesResponse'];
-export type TrendBucketResponse = components['schemas']['TrendBucketResponse'];
-export type TrendsResponse = components['schemas']['TrendsResponse'];
-export type TriggerCreate = components['schemas']['TriggerCreate'];
-export type TriggerCreateResponse = components['schemas']['TriggerCreateResponse'];
-export type TriggerFireRequest = components['schemas']['TriggerFireRequest'];
-export type TriggerFireResponse = components['schemas']['TriggerFireResponse'];
-export type TriggerResponse = components['schemas']['TriggerResponse'];
-export type TriggerRunResponse = components['schemas']['TriggerRunResponse'];
-export type TriggerToggleRequest = components['schemas']['TriggerToggleRequest'];
-export type TriggerUpdate = components['schemas']['TriggerUpdate'];
-export type UnreadCountResponse = components['schemas']['UnreadCountResponse'];
-export type UpdateCatalogSectionsRequest = components['schemas']['UpdateCatalogSectionsRequest'];
-export type UpdateModelBadgesRequest = components['schemas']['UpdateModelBadgesRequest'];
-export type UpdateOrgProfileRequest = components['schemas']['UpdateOrgProfileRequest'];
-export type UpdatePreferenceRequest = components['schemas']['UpdatePreferenceRequest'];
-export type UpdateUserProfileRequest = components['schemas']['UpdateUserProfileRequest'];
-export type UserCreate = components['schemas']['UserCreate'];
-export type UserPublicProfile = components['schemas']['UserPublicProfile'];
-export type UserResponse = components['schemas']['UserResponse'];
-export type UserReviewResponse = components['schemas']['UserReviewResponse'];
-export type UserUpdate = components['schemas']['UserUpdate'];
-export type ValidationError = components['schemas']['ValidationError'];
-export type Variable = components['schemas']['Variable'];
-export type VariableSensitivity = components['schemas']['VariableSensitivity'];
-export type VariableSolution = components['schemas']['VariableSolution'];
-export type VariableType = components['schemas']['VariableType'];
-export type VerificationRequestResponse = components['schemas']['VerificationRequestResponse'];
-export type VerifyEmailRequest = components['schemas']['VerifyEmailRequest'];
-export type VerifyEmailResponse = components['schemas']['VerifyEmailResponse'];
-export type VersionDiff = components['schemas']['VersionDiff'];
-export type VersionRead = components['schemas']['VersionRead'];
-export type VersionSummary = components['schemas']['VersionSummary'];
-export type WarmStartConfig = components['schemas']['WarmStartConfig'];
-export type WorkspaceCreate = components['schemas']['WorkspaceCreate'];
-export type WorkspaceMemberResponse = components['schemas']['WorkspaceMemberResponse'];
-export type WorkspaceResponse = components['schemas']['WorkspaceResponse'];
-export type WorkspaceUpdate = components['schemas']['WorkspaceUpdate'];
-export type ZoneStats = components['schemas']['ZoneStats'];
 export type $defs = Record<string, never>;
 export interface operations {
     list_api_keys_api_v2_admin_api_keys_get: {
         parameters: {
             query?: {
-                is_active?: boolean | null;
-                organization_id?: string | null;
                 page?: number;
                 page_size?: number;
+                organization_id?: string | null;
                 user_id?: string | null;
+                is_active?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -12550,12 +12233,12 @@ export interface operations {
     list_platform_executions_api_v2_admin_executions_get: {
         parameters: {
             query?: {
-                organization_id?: string | null;
+                status?: string | null;
                 origin?: string | null;
+                organization_id?: string | null;
+                solver?: string | null;
                 page?: number;
                 page_size?: number;
-                solver?: string | null;
-                status?: string | null;
             };
             header?: never;
             path?: never;
@@ -12586,11 +12269,11 @@ export interface operations {
     list_feedback_api_v2_admin_feedback_get: {
         parameters: {
             query?: {
+                zone?: string | null;
+                rating?: string | null;
                 days?: number;
                 page?: number;
                 page_size?: number;
-                rating?: string | null;
-                zone?: string | null;
             };
             header?: never;
             path?: never;
@@ -12621,8 +12304,8 @@ export interface operations {
     feedback_stats_api_v2_admin_feedback_stats_get: {
         parameters: {
             query?: {
-                days?: number;
                 zone?: string | null;
+                days?: number;
             };
             header?: never;
             path?: never;
@@ -12717,11 +12400,11 @@ export interface operations {
     get_admin_feature_analytics_api_v2_admin_marketplace_feature_analytics_get: {
         parameters: {
             query?: {
-                compare?: boolean;
+                period?: string;
+                event_type?: string | null;
                 country_code?: string | null;
                 domain?: string | null;
-                event_type?: string | null;
-                period?: string;
+                compare?: boolean;
                 ts_group?: string | null;
             };
             header?: never;
@@ -12753,11 +12436,11 @@ export interface operations {
     get_admin_feature_analytics_events_api_v2_admin_marketplace_feature_analytics_events_get: {
         parameters: {
             query?: {
-                country_code?: string | null;
-                event_type?: string | null;
+                period?: string;
                 page?: number;
                 page_size?: number;
-                period?: string;
+                event_type?: string | null;
+                country_code?: string | null;
             };
             header?: never;
             path?: never;
@@ -12843,10 +12526,10 @@ export interface operations {
     list_all_models_api_v2_admin_models_get: {
         parameters: {
             query?: {
-                category?: string | null;
-                is_public?: boolean | null;
                 page?: number;
                 page_size?: number;
+                category?: string | null;
+                is_public?: boolean | null;
                 search?: string | null;
             };
             header?: never;
@@ -12946,10 +12629,10 @@ export interface operations {
     list_organizations_api_v2_admin_organizations_get: {
         parameters: {
             query?: {
-                is_active?: boolean | null;
                 page?: number;
                 page_size?: number;
                 search?: string | null;
+                is_active?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -13294,6 +12977,38 @@ export interface operations {
             };
         };
     };
+    get_reported_reviews_api_v2_admin_reviews_reported_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportedReviewListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     admin_delete_review_api_v2_admin_reviews__review_id__delete: {
         parameters: {
             query?: never;
@@ -13358,51 +13073,19 @@ export interface operations {
             };
         };
     };
-    get_reported_reviews_api_v2_admin_reviews_reported_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportedReviewListResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_template_scorecard: {
         parameters: {
             query?: {
-                /** @description Filter by template category */
-                category?: string | null;
-                /** @description Filter by generator type */
-                generator_type?: string | null;
-                /** @description Filter by grade: A, B, C, D, F */
-                grade?: string | null;
-                /** @description Filter: maximum total score */
-                max_score?: number | null;
                 /** @description Filter: minimum total score */
                 min_score?: number | null;
+                /** @description Filter: maximum total score */
+                max_score?: number | null;
+                /** @description Filter by grade: A, B, C, D, F */
+                grade?: string | null;
+                /** @description Filter by generator type */
+                generator_type?: string | null;
+                /** @description Filter by template category */
+                category?: string | null;
             };
             header?: never;
             path?: never;
@@ -13433,16 +13116,16 @@ export interface operations {
     get_audit_log_api_v2_admin_settings_audit_get: {
         parameters: {
             query?: {
+                /** @description Page number */
+                page?: number;
+                /** @description Items per page */
+                page_size?: number;
                 /** @description Filter by category */
                 category?: string | null;
                 /** @description Filter by admin user */
                 changed_by?: string | null;
                 /** @description Filter from date */
                 from_date?: string | null;
-                /** @description Page number */
-                page?: number;
-                /** @description Items per page */
-                page_size?: number;
                 /** @description Filter to date */
                 to_date?: string | null;
             };
@@ -13611,11 +13294,11 @@ export interface operations {
     list_users_api_v2_admin_users_get: {
         parameters: {
             query?: {
-                is_active?: boolean | null;
-                organization_id?: string | null;
                 page?: number;
                 page_size?: number;
+                organization_id?: string | null;
                 search?: string | null;
+                is_active?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -14522,8 +14205,8 @@ export interface operations {
     list_documents_api_v2_builder__get: {
         parameters: {
             query?: {
-                limit?: number;
                 skip?: number;
+                limit?: number;
                 workspace_id?: string | null;
             };
             header?: never;
@@ -14691,8 +14374,8 @@ export interface operations {
     list_versions_api_v2_builder__document_id__versions__get: {
         parameters: {
             query?: {
-                limit?: number;
                 skip?: number;
+                limit?: number;
             };
             header?: never;
             path: {
@@ -14864,10 +14547,10 @@ export interface operations {
     discourse_sso_api_v2_community_discourse_sso_get: {
         parameters: {
             query: {
-                /** @description HMAC-SHA256 signature of the payload */
-                sig: string;
                 /** @description Base64-encoded SSO payload from Discourse */
                 sso: string;
+                /** @description HMAC-SHA256 signature of the payload */
+                sig: string;
             };
             header?: never;
             path?: never;
@@ -15361,10 +15044,10 @@ export interface operations {
     list_api_keys_api_v2_keys__get: {
         parameters: {
             query?: {
-                is_active?: boolean | null;
                 page?: number;
                 page_size?: number;
                 search?: string | null;
+                is_active?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -15459,12 +15142,12 @@ export interface operations {
     list_conversations_api_v2_llm_conversations_get: {
         parameters: {
             query?: {
+                page?: number;
+                page_size?: number;
                 /** @description Filter by builder document ID */
                 model_id?: string | null;
                 /** @description Filter by ModelProject id (studio) */
                 model_project_id?: string | null;
-                page?: number;
-                page_size?: number;
             };
             header?: never;
             path?: never;
@@ -15625,8 +15308,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                attachment_id: string;
                 conversation_id: string;
+                attachment_id: string;
             };
             cookie?: never;
         };
@@ -15862,118 +15545,6 @@ export interface operations {
             };
         };
     };
-    execute_model: {
-        parameters: {
-            query?: {
-                solver_name?: string | null;
-            };
-            header?: never;
-            path: {
-                model_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExecuteModelRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelExecutionResponse"] | components["schemas"]["AsyncExecutionResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_model_executions_api_v2_models__model_id__executions_get: {
-        parameters: {
-            query?: {
-                order?: "asc" | "desc";
-                origin?: string | null;
-                page?: number;
-                page_size?: number;
-                q?: string | null;
-                solver?: string | null;
-                sort_by?: "created_at" | "execution_time_ms" | "objective_value";
-                status?: string | null;
-            };
-            header?: never;
-            path: {
-                model_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExecutionListResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    preview_model_api_v2_models__model_id__preview_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                model_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PreviewRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OptimizationProblem-Output"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_async_execution_status_api_v2_models_async__task_id__get: {
         parameters: {
             query?: never;
@@ -16041,15 +15612,15 @@ export interface operations {
             query?: {
                 /** @description Filter by category */
                 category?: string | null;
+                /** @description Search in name and description */
+                search?: string | null;
                 /** @description Filter official models */
                 is_official?: boolean | null;
                 /** @description Minimum average rating */
                 min_rating?: number | null;
+                sort_by?: string;
                 page?: number;
                 page_size?: number;
-                /** @description Search in name and description */
-                search?: string | null;
-                sort_by?: string;
             };
             header?: never;
             path?: never;
@@ -16343,8 +15914,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                index: number;
                 model_id: string;
+                index: number;
             };
             cookie?: never;
         };
@@ -16392,6 +15963,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelCatalogResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_all_executions_api_v2_models_executions_all_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                origin?: string | null;
+                /** @description Only the runs of this solver, e.g. 'jaos'. */
+                solver?: string | null;
+                /** @description Text in the execution id or in the name of the run's model. */
+                q?: string | null;
+                /** @description created_at, execution_time_ms (duration) or objective_value. */
+                sort_by?: "created_at" | "execution_time_ms" | "objective_value";
+                order?: "asc" | "desc";
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -16516,47 +16128,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScenarioAnalysisJob"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_all_executions_api_v2_models_executions_all_get: {
-        parameters: {
-            query?: {
-                order?: "asc" | "desc";
-                origin?: string | null;
-                page?: number;
-                page_size?: number;
-                /** @description Text in the execution id or in the name of the run's model. */
-                q?: string | null;
-                /** @description Only the runs of this solver, e.g. 'jaos'. */
-                solver?: string | null;
-                /** @description created_at, execution_time_ms (duration) or objective_value. */
-                sort_by?: "created_at" | "execution_time_ms" | "objective_value";
-                status?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExecutionListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -16780,13 +16351,125 @@ export interface operations {
             };
         };
     };
+    execute_model: {
+        parameters: {
+            query?: {
+                solver_name?: string | null;
+            };
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExecuteModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelExecutionResponse"] | components["schemas"]["AsyncExecutionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_model_executions_api_v2_models__model_id__executions_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                origin?: string | null;
+                solver?: string | null;
+                q?: string | null;
+                sort_by?: "created_at" | "execution_time_ms" | "objective_value";
+                order?: "asc" | "desc";
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_model_api_v2_models__model_id__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptimizationProblem-Output"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_notifications_api_v2_notifications_get: {
         parameters: {
             query?: {
-                /** @description Maximum notifications to return */
-                limit?: number;
                 /** @description Only return unread notifications */
                 unread_only?: boolean;
+                /** @description Maximum notifications to return */
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -16801,37 +16484,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationListResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    mark_notification_read_api_v2_notifications__notification_id__read_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                notification_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarkReadResponse"];
                 };
             };
             /** @description Validation Error */
@@ -16881,6 +16533,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnreadCountResponse"];
+                };
+            };
+        };
+    };
+    mark_notification_read_api_v2_notifications__notification_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkReadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -16958,6 +16641,70 @@ export interface operations {
             };
         };
     };
+    get_organization_by_slug_api_v2_organizations_by_slug__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationPublicProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_organization_profile_api_v2_organizations_profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrgProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_organization_models_api_v2_organizations__org_id__models_get: {
         parameters: {
             query?: {
@@ -17023,79 +16770,15 @@ export interface operations {
             };
         };
     };
-    get_organization_by_slug_api_v2_organizations_by_slug__slug__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrganizationPublicProfile"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_organization_profile_api_v2_organizations_profile_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateOrgProfileRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StatusResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_model_projects: {
         parameters: {
             query?: {
-                limit?: number;
-                mine?: boolean;
-                q?: string | null;
-                skip?: number;
                 status?: string | null;
                 workspace_id?: string | null;
+                q?: string | null;
+                mine?: boolean;
+                skip?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -17137,6 +16820,76 @@ export interface operations {
                 "application/json": components["schemas"]["ProjectCreate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_model_project_from_marketplace: {
+        parameters: {
+            query?: {
+                workspace_id?: string | null;
+            };
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FromMarketplaceRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_model_project_from_template: {
+        parameters: {
+            query?: {
+                workspace_id?: string | null;
+            };
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             201: {
@@ -17367,6 +17120,43 @@ export interface operations {
             };
         };
     };
+    import_project_dataset: {
+        parameters: {
+            query?: {
+                workspace_id?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_project_dataset"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetImportPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_project_dataset: {
         parameters: {
             query?: {
@@ -17374,8 +17164,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                dataset_id: string;
                 project_id: string;
+                dataset_id: string;
             };
             cookie?: never;
         };
@@ -17408,8 +17198,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                dataset_id: string;
                 project_id: string;
+                dataset_id: string;
             };
             cookie?: never;
         };
@@ -17446,8 +17236,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                dataset_id: string;
                 project_id: string;
+                dataset_id: string;
             };
             cookie?: never;
         };
@@ -17479,8 +17269,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                dataset_id: string;
                 project_id: string;
+                dataset_id: string;
             };
             cookie?: never;
         };
@@ -17493,43 +17283,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AsyncSolveEnvelope"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    import_project_dataset: {
-        parameters: {
-            query?: {
-                workspace_id?: string | null;
-            };
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_import_project_dataset"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatasetImportPreview"];
                 };
             };
             /** @description Validation Error */
@@ -17585,8 +17338,8 @@ export interface operations {
     list_project_executions: {
         parameters: {
             query?: {
-                limit?: number;
                 status?: string | null;
+                limit?: number;
                 workspace_id?: string | null;
             };
             header?: never;
@@ -17690,11 +17443,11 @@ export interface operations {
     solve_model_project: {
         parameters: {
             query?: {
+                version_id?: string | null;
+                solver_name?: string | null;
                 origin?: string | null;
                 /** @description Compact solution: 'nonzero' omits near-zero variables from the response (variables_omitted reports the count). The persisted execution keeps the full solution. */
                 solution_filter?: "nonzero" | null;
-                solver_name?: string | null;
-                version_id?: string | null;
                 workspace_id?: string | null;
             };
             header?: never;
@@ -17794,8 +17547,8 @@ export interface operations {
     list_project_versions: {
         parameters: {
             query?: {
-                limit?: number;
                 skip?: number;
+                limit?: number;
                 workspace_id?: string | null;
             };
             header?: never;
@@ -17833,9 +17586,9 @@ export interface operations {
             };
             header?: never;
             path: {
+                project_id: string;
                 a: string;
                 b: string;
-                project_id: string;
             };
             cookie?: never;
         };
@@ -17930,76 +17683,6 @@ export interface operations {
             };
         };
     };
-    create_model_project_from_marketplace: {
-        parameters: {
-            query?: {
-                workspace_id?: string | null;
-            };
-            header?: never;
-            path: {
-                model_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["FromMarketplaceRequest"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_model_project_from_template: {
-        parameters: {
-            query?: {
-                workspace_id?: string | null;
-            };
-            header?: never;
-            path: {
-                template_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     validate_cron_api_v2_schedules_validate_post: {
         parameters: {
             query?: never;
@@ -18036,12 +17719,12 @@ export interface operations {
     solve_problem: {
         parameters: {
             query?: {
+                solver_name?: string | null;
                 origin?: string | null;
+                source_kind?: string | null;
+                source_id?: string | null;
                 /** @description Compact solution: 'nonzero' omits near-zero variables from the response (variables_omitted reports the count). The persisted execution keeps the full solution. */
                 solution_filter?: "nonzero" | null;
-                solver_name?: string | null;
-                source_id?: string | null;
-                source_kind?: string | null;
                 workspace_id?: string | null;
             };
             header?: never;
@@ -18077,12 +17760,12 @@ export interface operations {
     solve_optimization_problem_api_v2_solve__post: {
         parameters: {
             query?: {
+                solver_name?: string | null;
                 origin?: string | null;
+                source_kind?: string | null;
+                source_id?: string | null;
                 /** @description Compact solution: 'nonzero' omits near-zero variables from the response (variables_omitted reports the count). The persisted execution keeps the full solution. */
                 solution_filter?: "nonzero" | null;
-                solver_name?: string | null;
-                source_id?: string | null;
-                source_kind?: string | null;
                 workspace_id?: string | null;
             };
             header?: never;
@@ -18102,39 +17785,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OptimizationResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    analyze_infeasibility: {
-        parameters: {
-            query?: {
-                solver_name?: string | null;
-            };
-            header?: never;
-            path: {
-                execution_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InfeasibilityAnalysis"];
                 };
             };
             /** @description Validation Error */
@@ -18215,10 +17865,10 @@ export interface operations {
     get_analytics_trends: {
         parameters: {
             query?: {
-                /** @description Aggregation bucket: day or week */
-                bucket?: "day" | "week";
                 /** @description Look-back window (0 = all time) */
                 days?: number;
+                /** @description Aggregation bucket: day or week */
+                bucket?: "day" | "week";
             };
             header?: never;
             path?: never;
@@ -18249,11 +17899,11 @@ export interface operations {
     solve_optimization_problem_async_api_v2_solve_async_post: {
         parameters: {
             query?: {
-                dataset_id?: string | null;
-                origin?: string | null;
                 solver_name?: string | null;
-                source_id?: string | null;
+                origin?: string | null;
                 source_kind?: string | null;
+                source_id?: string | null;
+                dataset_id?: string | null;
                 wait?: boolean;
                 workspace_id?: string | null;
             };
@@ -18369,6 +18019,39 @@ export interface operations {
             };
         };
     };
+    export_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fmt: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptimizationProblem-Input"];
+            };
+        };
+        responses: {
+            /** @description File download */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Invalid problem or unsupported format */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     export_execution: {
         parameters: {
             query?: never;
@@ -18398,39 +18081,6 @@ export interface operations {
                 content?: never;
             };
             /** @description Cannot export (missing data or invalid format) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    export_model: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                fmt: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OptimizationProblem-Input"];
-            };
-        };
-        responses: {
-            /** @description File download */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Invalid problem or unsupported format */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -18559,10 +18209,10 @@ export interface operations {
     solve_multi_objective: {
         parameters: {
             query?: {
-                origin?: string | null;
                 solver_name?: string | null;
-                source_id?: string | null;
+                origin?: string | null;
                 source_kind?: string | null;
+                source_id?: string | null;
                 workspace_id?: string | null;
             };
             header?: never;
@@ -18770,6 +18420,39 @@ export interface operations {
             };
         };
     };
+    analyze_infeasibility: {
+        parameters: {
+            query?: {
+                solver_name?: string | null;
+            };
+            header?: never;
+            path: {
+                execution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InfeasibilityAnalysis"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_available_solvers: {
         parameters: {
             query?: never;
@@ -18855,75 +18538,13 @@ export interface operations {
             };
         };
     };
-    get_solver_comparison: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                comparison_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComparisonDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cancel_solver_comparison: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                comparison_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComparisonDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_solver_comparison_matrices: {
         parameters: {
             query?: {
-                limit?: number;
-                offset?: number;
                 /** @description Only this project's matrices. */
                 project_id?: string | null;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -19033,6 +18654,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComparisonBatchDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_solver_comparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_solver_comparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonDetail"];
                 };
             };
             /** @description Validation Error */
@@ -19284,15 +18967,15 @@ export interface operations {
     list_runs_api_v2_triggers__trigger_id__runs_get: {
         parameters: {
             query?: {
+                /** @description Only the runs this solver solved, e.g. 'jaos'. */
+                solver?: string | null;
+                /** @description Text in the run id or in the id of the execution it produced. */
+                q?: string | null;
+                /** @description created_at, execution_time_ms (duration) or objective_value. */
+                sort_by?: "created_at" | "execution_time_ms" | "objective_value";
                 order?: "asc" | "desc";
                 page?: number;
                 page_size?: number;
-                /** @description Text in the run id or in the id of the execution it produced. */
-                q?: string | null;
-                /** @description Only the runs this solver solved, e.g. 'jaos'. */
-                solver?: string | null;
-                /** @description created_at, execution_time_ms (duration) or objective_value. */
-                sort_by?: "created_at" | "execution_time_ms" | "objective_value";
             };
             header?: never;
             path: {
@@ -19327,8 +19010,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                run_id: string;
                 trigger_id: string;
+                run_id: string;
             };
             cookie?: never;
         };
@@ -19359,8 +19042,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                run_id: string;
                 trigger_id: string;
+                run_id: string;
             };
             cookie?: never;
         };
@@ -19606,68 +19289,6 @@ export interface operations {
             };
         };
     };
-    get_user_public_profile_api_v2_users__user_id__public_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPublicProfile"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_user_reviews_api_v2_users__user_id__reviews_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserReviewResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_user_by_slug_api_v2_users_by_slug__slug__get: {
         parameters: {
             query?: never;
@@ -19719,6 +19340,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_user_public_profile_api_v2_users__user_id__public_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPublicProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_user_reviews_api_v2_users__user_id__reviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserReviewResponse"][];
                 };
             };
             /** @description Validation Error */
@@ -19784,6 +19467,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_org_audit_logs_api_v2_workspaces_audit_org_get: {
+        parameters: {
+            query?: {
+                /** @description Filter by workspace ID */
+                workspace_id?: string | null;
+                /** @description Filter by action type */
+                action?: string | null;
+                /** @description Filter by actor user ID */
+                actor_id?: string | null;
+                /** @description Filter by target type */
+                target_type?: string | null;
+                /** @description Filter by target entity ID */
+                target_id?: string | null;
+                /** @description Filter entries from this datetime */
+                date_from?: string | null;
+                /** @description Filter entries up to this datetime */
+                date_to?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_AuditLogResponse_"];
                 };
             };
             /** @description Validation Error */
@@ -19899,16 +19628,16 @@ export interface operations {
                 action?: string | null;
                 /** @description Filter by actor user ID */
                 actor_id?: string | null;
+                /** @description Filter by target type */
+                target_type?: string | null;
+                /** @description Filter by target entity ID */
+                target_id?: string | null;
                 /** @description Filter entries from this datetime */
                 date_from?: string | null;
                 /** @description Filter entries up to this datetime */
                 date_to?: string | null;
                 page?: number;
                 page_size?: number;
-                /** @description Filter by target entity ID */
-                target_id?: string | null;
-                /** @description Filter by target type */
-                target_type?: string | null;
             };
             header?: never;
             path: {
@@ -19957,36 +19686,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InviteResponse"][];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    revoke_invite_api_v2_workspaces__workspace_id__invites__invite_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                invite_id: string;
-                workspace_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -20102,6 +19801,36 @@ export interface operations {
             };
         };
     };
+    revoke_invite_api_v2_workspaces__workspace_id__invites__invite_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_members_api_v2_workspaces__workspace_id__members__get: {
         parameters: {
             query?: never;
@@ -20138,8 +19867,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                user_id: string;
                 workspace_id: string;
+                user_id: string;
             };
             cookie?: never;
         };
@@ -20168,8 +19897,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                user_id: string;
                 workspace_id: string;
+                user_id: string;
             };
             cookie?: never;
         };
@@ -20186,52 +19915,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceMemberResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_org_audit_logs_api_v2_workspaces_audit_org_get: {
-        parameters: {
-            query?: {
-                /** @description Filter by action type */
-                action?: string | null;
-                /** @description Filter by actor user ID */
-                actor_id?: string | null;
-                /** @description Filter entries from this datetime */
-                date_from?: string | null;
-                /** @description Filter entries up to this datetime */
-                date_to?: string | null;
-                page?: number;
-                page_size?: number;
-                /** @description Filter by target entity ID */
-                target_id?: string | null;
-                /** @description Filter by target type */
-                target_type?: string | null;
-                /** @description Filter by workspace ID */
-                workspace_id?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedResponse_AuditLogResponse_"];
                 };
             };
             /** @description Validation Error */
