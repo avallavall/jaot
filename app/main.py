@@ -12,6 +12,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.v2.router import api_v2_router
 from app.config import settings
+from app.shared.core.admission_middleware import AdmissionMiddleware, configure_admission
 from app.shared.core.auth_middleware import ASGIAuthMiddleware
 from app.shared.core.body_limit import BodyLimitMiddleware
 from app.shared.core.maintenance_middleware import MaintenanceMiddleware
@@ -161,6 +162,9 @@ def _configure_threadpool() -> None:
         limiter = anyio.to_thread.current_default_thread_limiter()
         previous = limiter.total_tokens
         limiter.total_tokens = tokens
+        # Threads alone do not bound the connections: a request keeps its own
+        # between two threads. See the middleware's docstring.
+        configure_admission(tokens)
         logger.info(
             "🧵 Request threadpool bounded to %d concurrent requests "
             "(was %s; DB pool capacity is %d, %d reserved for out-of-band sessions)",
@@ -362,6 +366,9 @@ def create_app() -> FastAPI:
 
     # Maintenance mode gate
     app.add_middleware(MaintenanceMiddleware)
+
+    # Outside the two above, which use the database too
+    app.add_middleware(AdmissionMiddleware)
 
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(BodyLimitMiddleware)

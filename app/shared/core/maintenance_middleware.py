@@ -78,6 +78,33 @@ class MaintenanceMiddleware:
             await self.app(scope, receive, send)
             return
 
+        try:
+            blocked = self._is_blocked(scope)
+        except Exception as exc:
+            # If DB is unreachable, let the request through so other
+            # middleware can handle it (e.g. health check, error page).
+            logger.warning("Maintenance check failed — allowing request: %s", exc)
+            blocked = False
+
+        if not blocked:
+            await self.app(scope, receive, send)
+            return
+
+        # Non-admin during maintenance: redirect browsers, 503 for API
+        if self._is_browser_request(scope):
+            await self._send_maintenance_redirect(send)
+        else:
+            await self._send_maintenance_response(send)
+
+    def _is_blocked(self, scope: Scope) -> bool:
+        """True when maintenance is on and the caller is not an admin.
+
+        The session lives for this question only. It used to stay open while the
+        request was served, so every request held a connection for nothing, and
+        one that found the pool empty waited for it ON THE EVENT LOOP: nothing
+        in the process moved, the requests holding the connections included. Ten
+        at once froze a worker for as long as they kept coming (2026-12-15).
+        """
         from app.services.platform_settings_service import (
             PlatformSettingsService,
         )
@@ -92,21 +119,7 @@ class MaintenanceMiddleware:
                     "MAINTENANCE_MODE",
                     default=False,
                 )
-
-            if not is_maintenance:
-                await self.app(scope, receive, send)
-                return
-
-            # Maintenance is ON — check if the caller is an admin
-            if self._is_admin_request(scope, db):
-                await self.app(scope, receive, send)
-                return
-        except Exception as exc:
-            # If DB is unreachable, let the request through so other
-            # middleware can handle it (e.g. health check, error page).
-            logger.warning("Maintenance check failed — allowing request: %s", exc)
-            await self.app(scope, receive, send)
-            return
+            return is_maintenance and not self._is_admin_request(scope, db)
         finally:
             # Rollback any pending changes (e.g. last_used_at from
             # API key verification) before returning to the pool.
@@ -115,12 +128,6 @@ class MaintenanceMiddleware:
             except Exception:
                 pass
             db.close()
-
-        # Non-admin during maintenance: redirect browsers, 503 for API
-        if self._is_browser_request(scope):
-            await self._send_maintenance_redirect(send)
-        else:
-            await self._send_maintenance_response(send)
 
     def _is_admin_request(self, scope: Scope, db: Session) -> bool:
         """Return True if the request carries valid admin credentials.

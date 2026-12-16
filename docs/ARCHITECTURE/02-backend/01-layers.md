@@ -15,6 +15,7 @@ flowchart TB
         ReqID["RequestIdMiddleware"]
         BodyLimit["BodyLimitMiddleware"]
         Security["SecurityHeadersMiddleware"]
+        Admission["AdmissionMiddleware<br/>one slot per DB connection"]
         Maintenance["MaintenanceMiddleware"]
         Auth["ASGIAuthMiddleware"]
         GZip["GZipMiddleware"]
@@ -68,7 +69,8 @@ flowchart TB
     CORS --> ReqID
     ReqID --> BodyLimit
     BodyLimit --> Security
-    Security --> Maintenance
+    Security --> Admission
+    Admission --> Maintenance
     Maintenance --> Auth
     Auth --> GZip
 

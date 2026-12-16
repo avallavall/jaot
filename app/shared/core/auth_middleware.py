@@ -193,25 +193,9 @@ class ASGIAuthMiddleware:
                 request.cookies.get("jaot_access_token") or request.headers.get("Authorization")
             )
             if has_credential:
-                db = _session_factory()
                 try:
-                    user, org, api_key = await self._authenticate(request, db)
+                    user, org, api_key = await self._resolve(request)
                     if user is not None and org is not None:
-                        # Hand the handler instances it can actually read. This
-                        # session is closed in the finally below, before the
-                        # request is served, so anything still expired at that
-                        # point raises on first attribute access — and because
-                        # public-path handlers guard that read with a broad
-                        # except, the row they meant to tag was dropped in
-                        # silence. Refresh only what a commit left expired
-                        # (normally nothing), then detach so the rollback cannot
-                        # expire them again.
-                        for instance in (user, org, api_key):
-                            if instance is None:
-                                continue
-                            if sa_inspect(instance).expired:
-                                db.refresh(instance)
-                            db.expunge(instance)
                         scope.setdefault("state", {})
                         scope["state"]["user"] = user
                         scope["state"]["organization"] = org
@@ -224,21 +208,14 @@ class ASGIAuthMiddleware:
                     # do NOT log here: public paths are visited by spam
                     # scanners hourly and noise would drown signal.
                     pass
-                finally:
-                    try:
-                        db.rollback()
-                    except Exception:
-                        logger.debug("Auth middleware rollback failed", exc_info=True)
-                    db.close()
 
             await self.app(scope, receive, send)
             return
 
         # Authenticate
         request = Request(scope, receive)
-        db = _session_factory()
         try:
-            user, org, api_key = await self._authenticate(request, db)
+            user, org, api_key = await self._resolve(request)
             if user is None or org is None:
                 response = JSONResponse(
                     status_code=401,
@@ -292,6 +269,33 @@ class ASGIAuthMiddleware:
                     content={"error": "internal_error", "message": "Authentication service error"},
                 )
             await response(scope, receive, send)
+
+    async def _resolve(self, request: Request) -> tuple[User | None, Organization | None, Any]:
+        """Authenticate with a session that ends before the request is served.
+
+        A protected request used to keep this session open until its answer went
+        out, next to the one its handler opens. Two connections each, out of a
+        pool sized for one, and the wait for a free one happens on the event
+        loop: enough requests at once and the process stopped moving, because
+        the handlers holding the connections could not run to give them back.
+
+        The handler therefore gets detached instances it can read. Anything still
+        expired would raise on first attribute access, and public-path handlers
+        guard that read with a broad except, so the row they meant to tag was
+        dropped in silence. Refresh only what a commit left expired (normally
+        nothing), then detach so the rollback cannot expire them again.
+        """
+        db = _session_factory()
+        try:
+            principal = await self._authenticate(request, db)
+            for instance in principal:
+                state = sa_inspect(instance, raiseerr=False) if instance is not None else None
+                if state is None:
+                    continue
+                if state.expired:
+                    db.refresh(instance)
+                db.expunge(instance)
+            return principal
         finally:
             # Explicitly rollback any open transaction before closing.
             # Without this, the underlying connection may go back to the pool
