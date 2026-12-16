@@ -562,6 +562,7 @@ async def _stream_llm_response(
             logger=logger,
             context="SSE stream wrapper",
             request_id=request_id,
+            own_key=not bill_platform,
         )
         code = error_event["code"]
         yield {
@@ -1591,7 +1592,11 @@ async def explain_execution_scenarios(
         )
     except Exception as exc:
         error_event = handle_anthropic_failure(
-            exc, logger=logger, context="scenario explanation", request_id=request_id
+            exc,
+            logger=logger,
+            context="scenario explanation",
+            request_id=request_id,
+            own_key=is_byok,
         )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

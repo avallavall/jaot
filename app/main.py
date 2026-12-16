@@ -8,7 +8,6 @@ import psutil
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.v2.router import api_v2_router
 from app.config import settings
@@ -16,6 +15,7 @@ from app.shared.core.admission_middleware import AdmissionMiddleware, configure_
 from app.shared.core.auth_middleware import ASGIAuthMiddleware
 from app.shared.core.body_limit import BodyLimitMiddleware
 from app.shared.core.maintenance_middleware import MaintenanceMiddleware
+from app.shared.core.metrics_exposition import SharedGauges, instrument_http, start_shared_gauges
 from app.shared.core.security_headers import SecurityHeadersMiddleware
 from app.version import APP_VERSION
 
@@ -317,14 +317,23 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as e:
         logger.warning(f"Beat table creation skipped: {e}")
 
+    from app.shared.core.db_pool_metrics import DBPoolCollector
+    from app.shared.core.llm_budget_metrics import LLMBudgetCollector
     from app.shared.core.prometheus_metrics import init_app_info
 
     init_app_info()
+    stop_shared_gauges = start_shared_gauges(
+        # One series per process, labelled `pid`: a full pool is a problem even when
+        # the other processes have connections to spare.
+        SharedGauges(DBPoolCollector(), mode="liveall", seconds=5),
+        SharedGauges(LLMBudgetCollector(), mode="livemostrecent", seconds=15),
+    )
     logger.info("📊 Prometheus metrics initialized")
 
     yield
 
     # Shutdown
+    stop_shared_gauges()
     logger.info(f"🛑 {app_name} shutting down")
 
 
@@ -427,38 +436,7 @@ def create_app() -> FastAPI:
     logger.info("MCP server mounted at /mcp")
 
     # Prometheus instrumentation
-    try:
-        from prometheus_client import REGISTRY as _PROM_REGISTRY
-
-        stale = [
-            c
-            for name, c in list(_PROM_REGISTRY._names_to_collectors.items())
-            if name.startswith("http_")
-        ]
-        for c in set(stale):
-            try:
-                _PROM_REGISTRY.unregister(c)
-            except Exception:
-                logger.debug(
-                    "Failed to unregister stale Prometheus collector",
-                    exc_info=True,
-                )
-    except Exception:
-        logger.debug("Prometheus collector cleanup skipped", exc_info=True)
-
-    Instrumentator(
-        should_group_status_codes=False,
-        should_ignore_untemplated=True,
-        excluded_handlers=[
-            "/metrics",
-            ".*docs.*",
-            ".*redoc.*",
-            ".*openapi.*",
-        ],
-        should_instrument_requests_inprogress=True,
-        inprogress_name="http_requests_inprogress",
-        inprogress_labels=True,
-    ).instrument(app).expose(app, include_in_schema=False, should_gzip=False)
+    instrument_http(app)
     logger.info("📊 Prometheus /metrics endpoint exposed")
 
     # W17: jaot_llm_cost_eur_month / jaot_llm_budget_eur gauges (scrape-time

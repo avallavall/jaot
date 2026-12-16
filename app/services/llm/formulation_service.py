@@ -114,6 +114,7 @@ async def generate_formulation(
     """
     # BYOK: when the caller resolved an org-specific client, use it; otherwise
     # create the shared platform client via the (test-patchable) factory.
+    own_key = client is not None
     client = client or get_anthropic_client(db=db)
 
     default_max = _pss_int(db, "LLM_MAX_TOKENS")
@@ -238,7 +239,9 @@ async def generate_formulation(
                 yield {"type": "error", "code": LLMErrorCode.INTERNAL_ERROR}
 
     except Exception as e:
-        yield handle_anthropic_failure(e, logger=logger, context="formulation stream")
+        yield handle_anthropic_failure(
+            e, logger=logger, context="formulation stream", own_key=own_key
+        )
 
     # W17: report this attempt's real token usage — also after an upstream
     # error, because partial usage was still billed. Internal event: the SSE
@@ -395,6 +398,7 @@ async def generate_text_response(
         Event dicts: {"type": "delta", "text": "..."} and {"type": "done"}.
     """
     # BYOK: use the org-resolved client when provided, else the platform client.
+    own_key = client is not None
     client = client or get_anthropic_client(db=db)
 
     llm_max_tokens = _pss_int(db, "LLM_MAX_TOKENS")
@@ -443,7 +447,9 @@ async def generate_text_response(
             yield {"type": "error", "code": LLMErrorCode.CONTENT_MODERATION}
 
     except Exception as e:
-        yield handle_anthropic_failure(e, logger=logger, context="text response stream")
+        yield handle_anthropic_failure(
+            e, logger=logger, context="text response stream", own_key=own_key
+        )
 
     if usage_input_tokens or usage_output_tokens:
         yield {

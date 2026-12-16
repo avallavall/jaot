@@ -191,11 +191,10 @@ can request a Hexaly solve.
 
 ---
 
-## 2. Celery Beat 24h tick — expiry notification + Prometheus
+## 2. Expiry notification + Prometheus
 
-The `hexaly_platform_license_expiry_sweep` Celery Beat task reads the
-instance-level `.lic` file directly (no database row) and updates the
-`HEXALY_LICENSE_DAYS_REMAINING` Prometheus gauge.
+The Hexaly worker reads the instance-level `.lic` file directly (no database
+row) at each Prometheus scrape and reports the days left.
 
 ### Steps
 
@@ -203,15 +202,14 @@ instance-level `.lic` file directly (no database row) and updates the
    threshold (3 days out is convenient for testing), then restart the worker so
    `HexalyAdapter.__init__` loads it.
 
-2. Trigger the beat task manually (don't wait 24h):
+2. Check that Prometheus reads the worker (it looks its name up every 30s):
 
    ```bash
-   docker exec jaot_prod_beat celery -A app.shared.core.celery_app \
-     call hexaly_platform_license_expiry_sweep
+   curl -s http://localhost:9090/api/v1/query \
+     --data-urlencode 'query=up{instance="celery_worker_hexaly:8002"}' | jq
    ```
 
-   **Expected:** the celery CLI returns a task id. Wait ~10s for the task to
-   be consumed by the default worker.
+   **Expected:** one sample with the value `1`.
 
 3. Verify Prometheus gauge populated:
 
@@ -243,11 +241,11 @@ instance-level `.lic` file directly (no database row) and updates the
 
 ### Troubleshooting
 
-- **Beat task never runs:** `docker logs jaot_prod_beat` should show
-  `hexaly_platform_license_expiry_sweep` in the `beat_schedule`. If missing,
-  check `app/shared/core/celery_app.py::beat_schedule`.
-- **Gauge is -1 (sentinel):** the `.lic` file is missing from the mount path
-  OR the file does not contain a parseable `EXPIRES=`/`VALID_UNTIL=` line.
+- **No gauge at all:** the worker is not running, or the `.lic` file is missing
+  from its mount path, or the worker could not open port 8002 (its log says
+  `Could not serve metrics`).
+- **Gauge is -1 (sentinel):** the file does not contain a parseable
+  `EXPIRES=`/`VALID_UNTIL=` line.
   The sentinel value is intentional — Alertmanager treats it as "unknown /
   possibly expired" and fires the warning.
 
@@ -263,4 +261,4 @@ instance-level `.lic` file directly (no database row) and updates the
 
 - **Runbook version:** 2.0 (2026-06-25, Phase 7.4 / D-01 — rewritten for instance-level license model)
 - **Next review:** on any change to `HexalyAdapter.__init__`,
-  `hexaly_platform_license_expiry_sweep`, or `HEXALY_LIC_PATH`.
+  `HexalyLicenseCollector`, or `HEXALY_LIC_PATH`.

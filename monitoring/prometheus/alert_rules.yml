@@ -1,34 +1,55 @@
 # Prometheus Alert Rules for JAOT Production
-# 47 rules across 14 groups: api, infrastructure, postgres, rabbitmq, redis, celery,
+# 48 alerts across 14 groups: api, infrastructure, postgres, rabbitmq, redis, celery,
 # hexaly-platform-license, qdrant, llm, security, containers, contact_form,
 # queue-routing, backups
 # Referenced by prometheus.yml via rule_files directive
+#
+# A rule on a metric or a label that does not exist is valid and never fires.
+# tests/contracts/test_alerts_match_the_metrics.py compares every jaot_* and http_*
+# selector below with what the application exports.
 
 groups:
   - name: jaot-api
     rules:
+      # The minimum is a number of errors and not a request rate: a quiet night is
+      # 0.02 requests/s, so a floor on the rate turned the rule off most of the day.
+      # Maintenance mode answers 503 and trips this after a minute.
       - alert: HighApiErrorRate
         expr: |
-          sum(rate(http_request_duration_seconds_count{status=~"5.."}[5m]))
+          sum(increase(http_requests_total{status=~"5.."}[10m]))
           /
-          sum(rate(http_request_duration_seconds_count[5m]))
+          sum(increase(http_requests_total[10m]))
           > 0.10
-          and sum(rate(http_request_duration_seconds_count[5m])) > 0.1
-        for: 5m
+          and sum(increase(http_requests_total{status=~"5.."}[10m])) >= 5
+        for: 1m
         labels:
           severity: critical
         annotations:
           summary: "API 5xx error rate above 10%"
-          description: "{{ $value | humanizePercentage }} of API requests returning 5xx errors"
+          description: "{{ $value | humanizePercentage }} of the API requests of the last 10 minutes failed with a 5xx"
 
+      # The latency histogram without the routes that take long on purpose: they wait
+      # for a solver or for the AI, or they read a big file.
+      - record: jaot:http_request_duration_seconds_bucket:increase10m
+        expr: |
+          sum by (le) (increase(http_request_duration_seconds_bucket{
+            handler!~"/api/v2/(solve|llm|dsl|health|solvers/compare|user/data-export).*|.*/(solve|execute|import|scenario-analysis)|/mcp.*"
+          }[10m]))
+
+      # At least 3 slow requests: with little traffic the P99 is the slowest one.
       - alert: HighApiLatencyP99
-        expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{handler!~".*/solve|.*/health.*"}[5m])) by (le)) > 5
+        expr: |
+          histogram_quantile(0.99, jaot:http_request_duration_seconds_bucket:increase10m) > 5
+          and
+          jaot:http_request_duration_seconds_bucket:increase10m{le="+Inf"}
+          - ignoring (le) jaot:http_request_duration_seconds_bucket:increase10m{le="5.0"}
+          >= 3
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "API P99 latency above 5 seconds"
-          description: "P99 latency is {{ $value }}s"
+          description: "P99 latency is {{ $value | humanize }}s over the last 10 minutes"
 
       - alert: ApiDown
         expr: up{job="jaot-api"} == 0
@@ -43,10 +64,7 @@ groups:
       # PostgreSQL's own max_connections, which can sit at 40% while an API
       # worker's pool is completely full. Workers are independent, so one
       # saturated worker 500s while the others idle — and the Postgres-side
-      # metric never notices.
-      #
-      # Each scrape samples whichever worker answered it, so a sustained ratio
-      # means at least one worker is under real pressure.
+      # metric never notices. One series per process, told apart by `pid`.
       - alert: ApiDbPoolSaturated
         expr: jaot_db_pool_checked_out / jaot_db_pool_capacity > 0.90
         for: 5m
@@ -68,6 +86,20 @@ groups:
           description: >-
             {{ $value | humanizePercentage }} of an API worker's connections are checked out.
             Leading indicator: raise the pool or lower admission before this saturates.
+
+      # What the workers count reaches Prometheus only through these targets. A
+      # stopped worker is CeleryWorkerDown's business; this is one that runs and
+      # does not answer.
+      - alert: WorkerMetricsDown
+        expr: |
+          up{job="jaot-workers"} == 0
+          unless on () ALERTS{alertname="CeleryWorkerDown", alertstate="firing"}
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No metrics from {{ $labels.instance }}"
+          description: "The alerts on contact emails and on the Hexaly licence need them. Look for `Could not serve metrics` in the worker's log."
 
   - name: jaot-infrastructure
     rules:
@@ -157,7 +189,9 @@ groups:
           description: "{{ $value }} messages waiting in queue {{ $labels.queue }}"
 
       - alert: RabbitmqDown
-        expr: rabbitmq_identity_info != 1
+        # Not `rabbitmq_identity_info != 1`: a broker that is down exports nothing,
+        # and nothing is never different from 1.
+        expr: up{job="rabbitmq"} == 0
         for: 1m
         labels:
           severity: critical
@@ -273,11 +307,9 @@ groups:
 
   - name: jaot-hexaly-platform-license
     rules:
-      # Phase 7.4 / D-07 / HEX-09 — the daily Celery Beat task
-      # `hexaly_platform_license_expiry_sweep` reads /etc/jaot/hexaly.lic and
-      # updates jaot_hexaly_platform_license_days_remaining{license_fingerprint=...}.
-      # Clear() is called at the start of every sweep so rotated licenses drop
-      # their old fingerprint label, preventing stale alerts.
+      # Phase 7.4 / D-07 / HEX-09 — the Hexaly worker reads /etc/jaot/hexaly.lic at each
+      # scrape and reports jaot_hexaly_platform_license_days_remaining{license_fingerprint=...}.
+      # An instance without Hexaly has no such series.
       # Severity is warning — pages ops email before expiry so the .lic can be
       # rotated without a production outage. Threshold 30 days matches the
       # Hexaly renewal lead-time recommendation (D-07).
@@ -304,23 +336,26 @@ groups:
 
   - name: jaot-llm
     rules:
+      # Both stay on for an hour after the last failure, whether or not somebody fixed
+      # it: with 5 minutes the "resolved" email came before anybody could.
+      # account="platform" leaves out the organizations that use their own key.
       - alert: AnthropicQuotaExhausted
-        expr: increase(jaot_llm_upstream_errors_total{provider="anthropic",kind="quota_exhausted"}[5m]) > 0
+        expr: sum(increase(jaot_llm_upstream_errors_total{provider="anthropic",kind="quota_exhausted",account="platform"}[1h])) > 0
         for: 0m
         labels:
           severity: critical
         annotations:
           summary: "Anthropic API quota exhausted -- billing action required"
-          description: "{{ $value }} quota_exhausted error(s) in the last 5 minutes -- top up the Anthropic account or the AI assistant will keep failing for all users"
+          description: "{{ $value | humanize }} refused request(s) in the last hour -- top up the Anthropic account or the AI assistant will keep failing for all users. This clears an hour after the last failure, fixed or not."
 
       - alert: AnthropicAuthFailed
-        expr: increase(jaot_llm_upstream_errors_total{provider="anthropic",kind="auth_failed"}[5m]) > 0
+        expr: sum(increase(jaot_llm_upstream_errors_total{provider="anthropic",kind=~"auth_failed|not_configured",account="platform"}[1h])) > 0
         for: 0m
         labels:
           severity: critical
         annotations:
           summary: "Anthropic API authentication failed"
-          description: "{{ $value }} auth_failed error(s) in the last 5 minutes -- ANTHROPIC_API_KEY likely rotated or revoked, update via admin settings"
+          description: "{{ $value | humanize }} refused request(s) in the last hour -- the key is missing, expired or revoked. Set a new one in Admin, Settings. This clears an hour after the last failure, fixed or not."
 
       - alert: LLMHighUpstreamErrorRate
         expr: |
@@ -334,13 +369,13 @@ groups:
           description: "{{ $value | humanize }} upstream errors/sec over 10 minutes -- check Anthropic status page and retry/backoff config"
 
       - alert: LLMUnexpectedErrors
-        expr: increase(jaot_llm_upstream_errors_total{kind="unexpected"}[15m]) > 5
+        expr: sum(increase(jaot_llm_upstream_errors_total{kind="unexpected"}[15m])) > 5
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "Unexpected LLM errors detected"
-          description: "{{ $value }} unexpected error(s) in the last 15 minutes -- check application logs for event_code=llm.unexpected"
+          description: "{{ $value | humanize }} unexpected error(s) in the last 15 minutes -- check application logs for event_code=llm.unexpected"
 
       # W17 — monthly Anthropic budget guardrail. Gauges come from
       # app/shared/core/llm_budget_metrics.py: cost = SUM(llm_messages.cost_eur)
@@ -374,7 +409,7 @@ groups:
   - name: jaot-security
     rules:
       - alert: HighAuthFailureRate
-        expr: sum(rate(http_request_duration_seconds_count{status="401"}[5m])) > 10
+        expr: sum(rate(http_requests_total{status="401"}[5m])) > 10
         for: 2m
         labels:
           severity: warning
@@ -383,7 +418,7 @@ groups:
           description: "{{ $value | humanize }} auth failures/sec -- possible credential stuffing"
 
       - alert: HighRateLimitHitRate
-        expr: sum(rate(http_request_duration_seconds_count{status="429"}[5m])) > 20
+        expr: sum(rate(http_requests_total{status="429"}[5m])) > 20
         for: 2m
         labels:
           severity: warning
@@ -493,12 +528,19 @@ groups:
           severity: warning
         annotations:
           summary: "Contact-form delivery failed (exhausted retries) in the last hour"
-          description: "{{ $value }} contact_messages rows reached terminal status=failed in the last 1h."
+          description: "{{ $value | humanize }} contact_messages rows reached terminal status=failed in the last 1h."
           runbook_url: "/opt/jaot/deploy/RUNBOOK-contact-form.md#3-alert-response"
 
-      # clamp_min(..., 1) keeps the ratio well-defined when total inbound < 1 req/h.
+      # At least 10 blocked in the hour: with two or three messages a day, one bot is
+      # already half of them. Retries are the same message again, so they do not count.
       - alert: ContactFormSpamSurge
-        expr: (sum(rate(jaot_contact_spam_blocked_total[1h])) / clamp_min(sum(rate(jaot_contact_message_send_attempts_total[1h])) + sum(rate(jaot_contact_spam_blocked_total[1h])), 1)) > 0.05
+        expr: |
+          sum(increase(jaot_contact_spam_blocked_total[1h]))
+          / (
+            sum(increase(jaot_contact_spam_blocked_total[1h]))
+            + sum(increase(jaot_contact_message_send_attempts_total{result=~"sent|failed"}[1h]))
+          ) > 0.05
+          and sum(increase(jaot_contact_spam_blocked_total[1h])) >= 10
         for: 1h
         labels:
           severity: warning

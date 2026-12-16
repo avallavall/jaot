@@ -369,7 +369,7 @@ async def dsl_generate(
         # Anthropic transport / API failure. handle_anthropic_failure logs + classifies;
         # never leak the raw exception detail to the client.
         error_event = handle_anthropic_failure(
-            exc, logger=logger, context="dsl generate", request_id=request_id
+            exc, logger=logger, context="dsl generate", request_id=request_id, own_key=is_byok
         )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

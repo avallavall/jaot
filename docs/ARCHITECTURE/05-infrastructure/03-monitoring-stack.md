@@ -1,6 +1,6 @@
 # Monitoring Stack — Prometheus + Grafana + Alertmanager
 
-> Prometheus scrapes 9 targets and evaluates 47 alert rules in 14 groups. Alertmanager sends every alert by email (Resend SMTP). Grafana listens on port 3001, bound to `127.0.0.1` on the server.
+> Prometheus scrapes 11 jobs and evaluates 48 alerts in 14 groups. Alertmanager sends every alert by email (Resend SMTP). Grafana listens on port 3001, bound to `127.0.0.1` on the server.
 
 ## Diagram
 
@@ -15,7 +15,8 @@ graph TB
         CeleryExp["celery-exporter 9808"]
         QdrantExp["qdrant /metrics 6333"]
         BlackboxExp["blackbox-exporter 9115<br/>TLS + HTTP probe of the public site"]
-        AppMetrics["jaot-api /metrics 8001"]
+        AppMetrics["jaot-api /metrics 8001<br/>4 processes, added up"]
+        WorkerMetrics["jaot-workers /metrics 8002<br/>each Celery worker"]
     end
 
     subgraph TSDB["Time Series DB"]
@@ -56,6 +57,7 @@ graph TB
     QdrantExp --> Prometheus
     BlackboxExp --> Prometheus
     AppMetrics --> Prometheus
+    WorkerMetrics --> Prometheus
 
     Prometheus --> Alerts
     Alerts --> Alertmanager
@@ -75,7 +77,7 @@ graph TB
 
 | Group | #rules | Key thresholds |
 |-------|-------:|-----------------|
-| jaot-api | 5 | 5xx > 10 %, P99 > 5 s, down 1 m, DB pool > 90 % (crit), > 75 % (warn) |
+| jaot-api | 6 | 5xx > 10 % and at least 5, P99 > 5 s and at least 3 slow requests, down 1 m, DB pool of one process > 90 % (crit), > 75 % (warn), a worker without metrics |
 | jaot-infrastructure | 4 | OOM kill, disk < 15 %, mem < 10 %, CPU > 85 % |
 | jaot-postgres | 4 | conn > 90 % (crit), > 80 % (warn), deadlocks |
 | jaot-rabbitmq | 4 | backlog > 100, down, mem > 85 %, unacked > 50 |
@@ -86,18 +88,20 @@ graph TB
 | jaot-llm | 6 | quota exhausted, auth failed, upstream error rate, unexpected errors, monthly budget nearly used / exceeded |
 | jaot-security | 3 | 401 > 10/s, 429 > 20/s, HTTP endpoint down |
 | jaot-containers | 6 | TLS cert < 7 d, CeleryWorkerDown, container memory, one restart, restart loop, no container metrics |
-| contact_form | 2 | delivery failing, spam surge > 5 % |
+| contact_form | 2 | delivery failing, spam surge > 5 % and at least 10 blocked |
 | jaot-queue-routing | 1 | `jaot_default` > 50 for 30 m (no consumer) |
 | jaot-backups | 2 | last backup older than 28 h, backup metric absent |
 
 ## Notes
 
 - **cAdvisor and Docker 29:** Docker keeps images in containerd, and cAdvisor needs `/run/containerd/containerd.sock` to name the containers. Without the names no alert on a container can fire; `ContainerMetricsMissing` watches for that.
-- **The rules have tests:** `monitoring/prometheus/tests/container_alerts_test.yml` runs in CI (`promtool test rules`), and `tests/deploy/test_container_alerts.py` compares the worker list with the compose file.
-- **API counters are per process:** production runs 4 API processes and each answers `/metrics` with its own counters, so consecutive scrapes read different ones. A `rate()` or `increase()` over an API metric is therefore wrong. Open work: the multiprocess mode of `prometheus_client`.
-- **Scrape intervals:** 15 s default (API, cAdvisor, celery), 30 s for node-exporter, postgres, redis, rabbitmq and qdrant, 5 m for the two blackbox jobs (TLS certificate and `GET /api/v2/health/status` of the public site).
+- **The rules have tests:** `monitoring/prometheus/tests/*.yml` run in CI (`promtool test rules`). A rule on a metric or a label that does not exist is valid and never fires, so `tests/contracts/test_alerts_match_the_metrics.py` compares every `jaot_*` and `http_*` selector with what the application exports, and `tests/deploy/` compares the worker lists with the compose file.
+- **Several processes, one answer:** production runs 4 API processes and 1 or 2 per Celery worker. `PROMETHEUS_MULTIPROC_DIR` (a tmpfs) makes them share their numbers, and a scrape adds them up (`app/shared/core/metrics_exposition.py`). Counters survive a process that dies, and go back to zero with the container. The connection-pool gauges are one series per process, with the label `pid`.
+- **A scrape does not use the database:** each process publishes its pool and the AI budget on a timer, so a scrape does not wait for a connection.
+- **A counter an alert watches starts at 0:** Prometheus does not see an increase in a series that appears with the value 1. `prometheus_metrics.py` creates the labels the alerts use when the process starts.
+- **Scrape intervals:** 15 s default (API, workers, cAdvisor, celery), 30 s for node-exporter, postgres, redis, rabbitmq and qdrant, 5 m for the two blackbox jobs (TLS certificate and `GET /api/v2/health/status` of the public site).
 - **Images pinned by sha256:** every monitoring image in `deploy/docker-compose.prod.yml` (Prometheus, Grafana, Alertmanager and all the exporters). Supply-chain defense.
-- **celery-exporter labels:** the alert rules select `celery_queue_length{queue_name=~"solve_.*"}`; a comment in `alert_rules.yml` records that exporter 0.12.2 emits `queue_name`. The "Queue Depth per Solver" panel of `solver-workers.json` still queries the label `queue`.
+- **celery-exporter labels:** the alert rules select `celery_queue_length{queue_name=~"solve_.*"}`; a comment in `alert_rules.yml` records that exporter 0.12.2 emits `queue_name`.
 - **Grafana access:** port 3001 is bound to `127.0.0.1` on the server, so reach it with an SSH port forward: `ssh -L 3001:127.0.0.1:3001 <user>@<server>`.
 - **Backups feed an alert:** `deploy/backup.sh` writes a success timestamp that node-exporter exposes (textfile collector); `jaot-backups` fires when it is too old or missing.
 - **Retention:** 15 days (`storage.tsdb.retention.time=15d`).

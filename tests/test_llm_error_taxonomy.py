@@ -502,3 +502,63 @@ class TestNoLeakageOnAnthropicFailure:
             assert "message" not in e, f"status event leaked a message field: {e}"
             assert "phase" not in e, f"status event leaked a phase field: {e}"
         _assert_no_leaks(events)
+
+
+class TestWhoseAccountFailed:
+    """The alert says "the platform's key was refused". An organization that runs on
+    its own key and lets it expire must not raise it."""
+
+    @staticmethod
+    def _failures(account: str) -> float:
+        from app.shared.core.prometheus_metrics import LLM_UPSTREAM_ERRORS
+
+        counter = LLM_UPSTREAM_ERRORS.labels(
+            provider="anthropic", kind="quota_exhausted", account=account
+        )
+        return counter._value.get()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("own_key", "counted", "other"),
+        [(False, "platform", "organization"), (True, "organization", "platform")],
+    )
+    @pytest.mark.parametrize("generator", ["generate_formulation", "generate_text_response"])
+    async def test_a_failure_counts_for_the_account_it_ran_on(
+        self, generator, own_key, counted, other
+    ):
+        from app.services.llm import formulation_service
+
+        client = MagicMock()
+        client.messages.stream = MagicMock(
+            return_value=_StreamContext(raise_on_enter=Exception("credit_balance_too_low"))
+        )
+        before = self._failures(counted), self._failures(other)
+
+        with patch.object(formulation_service, "get_anthropic_client", return_value=client):
+            stream = getattr(formulation_service, generator)(
+                [{"role": "user", "content": "test"}],
+                "claude-sonnet-5",
+                system_prompt="Answer.",
+                client=client if own_key else None,
+            )
+            events = [event async for event in stream]
+
+        assert [e["type"] for e in events if e["type"] == "error"] == ["error"]
+        assert (self._failures(counted), self._failures(other)) == (before[0] + 1, before[1])
+
+    def test_the_classifier_only_answers_kinds_the_counter_starts_at_zero(self):
+        """A kind missing from LLM_ERROR_KINDS would hide its first failure."""
+        import ast
+        import inspect
+
+        from app.services.llm.errors import classify_anthropic_error
+        from app.shared.core.prometheus_metrics import LLM_ERROR_KINDS
+
+        tree = ast.parse(inspect.getsource(classify_anthropic_error))
+        answers = {
+            node.value.elts[1].value
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Return) and isinstance(node.value, ast.Tuple)
+        }
+
+        assert answers == set(LLM_ERROR_KINDS)

@@ -45,8 +45,8 @@
       },
       "targets": [
         {
-          "expr": "celery_queue_length{queue=~\"solve_.*\"}",
-          "legendFormat": "{{queue}}",
+          "expr": "celery_queue_length{queue_name=~\"solve_.*\"}",
+          "legendFormat": "{{queue_name}}",
           "refId": "A"
         }
       ]

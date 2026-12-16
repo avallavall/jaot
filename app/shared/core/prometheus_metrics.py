@@ -23,6 +23,7 @@ SOLVE_DURATION = Histogram(
 ACTIVE_SOLVES = Gauge(
     "jaot_active_solves",
     "Number of currently running solver instances",
+    multiprocess_mode="livesum",
 )
 
 # Auto-routing observability (Phase 7.4 / D-13 / INT-01)
@@ -40,13 +41,14 @@ SOLVER_AUTO_ROUTE_DECISIONS = Counter(
 # Hexaly platform license expiry (Phase 7.4 / D-07 / HEX-09)
 #
 # Cardinality is bounded by a single label (license_fingerprint = sha256[:8]
-# of the .lic plaintext). Plan 06 wires the daily Celery beat sweep that
-# updates this gauge.
+# of the .lic plaintext). In production the series comes from
+# HexalyLicenseCollector, on the one worker that mounts the licence.
 
 HEXALY_LICENSE_DAYS_REMAINING = Gauge(
     "jaot_hexaly_platform_license_days_remaining",
     "Days until the platform Hexaly license expires (-1 if unknown/unparseable)",
     labelnames=["license_fingerprint"],
+    multiprocess_mode="livemostrecent",
 )
 
 # LLM metrics
@@ -54,8 +56,26 @@ HEXALY_LICENSE_DAYS_REMAINING = Gauge(
 # Track upstream LLM failures separately from generic HTTP metrics so the
 # admin can see "Anthropic is out of quota" at a glance in Grafana and
 # Alertmanager can page on quota exhaustion without noise from unrelated
-# 5xx traffic. Labels are bounded (provider ∈ {anthropic}, kind ∈ a fixed
-# enum from classify_anthropic_error) to keep cardinality tiny.
+# 5xx traffic. Labels are bounded (provider ∈ {anthropic}, kind ∈ LLM_ERROR_KINDS,
+# account ∈ LLM_ACCOUNTS) to keep cardinality tiny.
+
+#: What ``classify_anthropic_error`` can answer.
+LLM_ERROR_KINDS = (
+    "quota_exhausted",
+    "auth_failed",
+    "not_configured",
+    "rate_limit",
+    "overloaded",
+    "timeout",
+    "connection",
+    "api_error",
+    "unexpected",
+    "unknown",
+)
+
+#: Whose Anthropic account the call ran on. A refused key is the platform's problem
+#: in the first case and the organization's own in the second.
+LLM_ACCOUNTS = ("platform", "organization")
 
 LLM_REQUESTS_TOTAL = Counter(
     "jaot_llm_requests_total",
@@ -66,9 +86,7 @@ LLM_REQUESTS_TOTAL = Counter(
 LLM_UPSTREAM_ERRORS = Counter(
     "jaot_llm_upstream_errors_total",
     "LLM upstream provider errors categorized by kind",
-    # kind ∈ rate_limit | overloaded | quota_exhausted | auth_failed
-    #      | connection | timeout | api_error | unexpected
-    labelnames=["provider", "kind"],
+    labelnames=["provider", "kind", "account"],
 )
 
 LLM_RETRIES_TOTAL = Counter(
@@ -95,6 +113,18 @@ CONTACT_SEND_ATTEMPTS = Counter(
     "Attempts to deliver a contact_messages row via SMTP (Celery task).",
     labelnames=["result"],
 )
+
+# A labelled counter has no series until it is first used, and then it appears with
+# the value 1. ``increase()`` needs two values, so it never saw the first event, and
+# the alerts that fire on one event stayed silent: the Anthropic key was refused on
+# 2026-12-03 and nobody heard. These start at 0.
+for _kind in LLM_ERROR_KINDS:
+    for _account in LLM_ACCOUNTS:
+        LLM_UPSTREAM_ERRORS.labels(provider="anthropic", kind=_kind, account=_account)
+for _reason in ("honeypot", "rate_limit_minute", "rate_limit_day", "validation"):
+    CONTACT_SPAM_BLOCKED.labels(reason=_reason)
+for _result in ("sent", "retry", "failed"):
+    CONTACT_SEND_ATTEMPTS.labels(result=_result)
 
 
 APP_INFO = Info(

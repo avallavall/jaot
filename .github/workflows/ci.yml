@@ -55,7 +55,7 @@ jobs:
               -v "$PWD/monitoring/prometheus:/p:ro" "$image" "$@"
           }
           promtool check rules /p/alert_rules.yml
-          promtool test rules /p/tests/container_alerts_test.yml
+          promtool test rules /p/tests/container_alerts_test.yml /p/tests/app_alerts_test.yml
 
   # Supply-chain + static security gates. These existed in the Woodpecker pipeline
   # and were lost in the migration to GitHub Actions — nobody deleted them on

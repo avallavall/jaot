@@ -32,7 +32,9 @@ Example::
             exc_info=True,
             extra={"event_code": f"llm.upstream_{metric_kind}"},
         )
-        LLM_UPSTREAM_ERRORS.labels(provider="anthropic", kind=metric_kind).inc()
+        LLM_UPSTREAM_ERRORS.labels(
+            provider="anthropic", kind=metric_kind, account="platform"
+        ).inc()
         raise InternalLLMError(code) from exc
 """
 
@@ -188,10 +190,8 @@ def classify_anthropic_error(exc: Exception) -> tuple[LLMErrorCode, str]:
     ``ASSISTANT_UNAVAILABLE``, because retrying them never works.
 
     Returns:
-        Tuple of ``(LLMErrorCode, metric_kind)``. The metric kind is one
-        of: ``quota_exhausted``, ``not_configured``, ``rate_limit``, ``auth_failed``,
-        ``overloaded``, ``timeout``, ``connection``, ``api_error``,
-        ``unexpected``, ``unknown``.
+        Tuple of ``(LLMErrorCode, metric_kind)``. The metric kind is one of
+        ``LLM_ERROR_KINDS`` (app/shared/core/prometheus_metrics.py).
     """
     # Import lazily so this module stays importable in environments
     # where the anthropic SDK is not installed (tests, tooling).
@@ -274,6 +274,7 @@ def handle_anthropic_failure(
     logger: logging.Logger,
     context: str,
     request_id: str | None = None,
+    own_key: bool = False,
 ) -> LLMErrorEvent:
     """Classify an exception, log it with structured context, bump the
     upstream-error counter, and return the SSE error event dict ready to
@@ -284,6 +285,10 @@ def handle_anthropic_failure(
     place. Callers look like::
 
         yield handle_anthropic_failure(exc, logger=logger, context="text response")
+
+    ``own_key`` says the call ran on the organization's own Anthropic key (BYOK). An
+    organization with a revoked key is not an emergency of the platform's, and it
+    raised the alert that says the platform's key was refused.
     """
     # Local import so errors.py stays free of hard dependencies on the
     # metrics module at import time (avoids circular imports during tests
@@ -301,5 +306,9 @@ def handle_anthropic_failure(
         exc_info=True,
         extra=extra,
     )
-    LLM_UPSTREAM_ERRORS.labels(provider="anthropic", kind=metric_kind).inc()
+    LLM_UPSTREAM_ERRORS.labels(
+        provider="anthropic",
+        kind=metric_kind,
+        account="organization" if own_key else "platform",
+    ).inc()
     return {"type": "error", "code": code}

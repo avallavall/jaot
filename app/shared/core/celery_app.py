@@ -100,8 +100,8 @@ _REAPER_INTERVAL_SECONDS: int = 900
 # Static fallback -- also works alongside sqlalchemy_celery_beat DB-backed schedules.
 celery_app.conf.beat_schedule = {
     # Phase 7.4 / D-07 / HEX-09 — daily sweep of /etc/jaot/hexaly.lic.
-    # Updates the HEXALY_LICENSE_DAYS_REMAINING gauge (label license_fingerprint)
-    # so Alertmanager fires HexalyPlatformLicenseExpiringSoon when < 30 days.
+    # Logs the days left. The alert does not depend on this run: the worker that
+    # gets it does not mount the licence, and the Hexaly worker reports its own.
     "hexaly-platform-license-expiry-sweep": {
         "task": "hexaly_platform_license_expiry_sweep",
         "schedule": _DAILY_SECONDS,
@@ -150,6 +150,19 @@ def _audit_queue_coherence_on_boot(**_kwargs: object) -> None:
     log-only is not an acceptable failure mode (CONTEXT.md D-08).
     """
     _assert_queue_coherence_on_boot(celery_app)
+
+
+@signals.worker_ready.connect
+def _serve_worker_metrics(**_kwargs: object) -> None:
+    """Let Prometheus read what this worker counts (solves, contact emails).
+
+    Imported here and not above: ``celery inspect ping``, the health check, imports
+    this module every 30 seconds, and each process that imports the metrics leaves
+    its files in the shared directory.
+    """
+    from app.shared.core.metrics_exposition import start_worker_metrics_server
+
+    start_worker_metrics_server()
 
 
 @signals.worker_process_init.connect

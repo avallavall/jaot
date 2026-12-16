@@ -148,8 +148,9 @@ curl -sf "http://localhost:9090/api/v1/query?query=jaot_contact_message_send_att
 ```
 
 Expected: `>= 1`. If `0` → the counter is registered but Prometheus has not scraped a value
-yet (wait 30s and retry) OR the api container is failing to expose `/metrics` (read
-`docker logs jaot_prod_api`).
+yet (wait 30s and retry) OR the worker that sends these emails is not being scraped: look for
+the target `celery_worker_default:8002` in Prometheus and read
+`docker logs jaot_prod_celery_default`.
 
 ---
 
@@ -221,11 +222,11 @@ fired (best-effort admin email).
 
 ## 4. Spam surge response — `ContactFormSpamSurge`
 
-**Trigger:** `(sum(rate(jaot_contact_spam_blocked_total[1h])) / clamp_min(sum(rate(jaot_contact_message_send_attempts_total[1h])) + sum(rate(jaot_contact_spam_blocked_total[1h])), 1)) > 0.05`,
-`for: 1h`. Defined in `monitoring/prometheus/alert_rules.yml` group `contact_form`.
+**Trigger:** more than 5 % of the last hour's submissions were blocked, and at least 10 of
+them, `for: 1h`. Defined in `monitoring/prometheus/alert_rules.yml` group `contact_form`.
 
 **Meaning:** the spam-blocked fraction over the last hour exceeded 5% of total inbound
-(send-attempts + blocked). This is the operationalized escalation criterion for the
+(messages sent or failed, plus blocked). This is the operationalized escalation criterion for the
 captcha-promotion decision (D-01).
 
 **Investigation procedure:**

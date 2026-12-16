@@ -19,6 +19,34 @@ scrape_configs:
         labels:
           service: "jaot-api"
 
+  # What only the workers count: solves, contact emails, the Hexaly licence.
+  # tests/deploy/test_app_metrics_wiring.py compares this list with the compose file.
+  - job_name: "jaot-workers"
+    static_configs:
+      - targets:
+          - "celery_worker_default:8002"
+          - "celery_worker_scip:8002"
+          - "celery_worker_highs:8002"
+          - "celery_worker_cbc:8002"
+          - "celery_worker_glpk:8002"
+          - "celery_worker_jaos:8002"
+          - "celery_worker_compare:8002"
+        labels:
+          service: "jaot-workers"
+    # Hexaly runs on an opt-in profile. Looked up by name, it is a target only where
+    # it runs; in the list above it would be a target that is always down.
+    dns_sd_configs:
+      - names: ["celery_worker_hexaly"]
+        type: A
+        port: 8002
+    relabel_configs:
+      - source_labels: [__meta_dns_name]
+        regex: (.+)
+        target_label: instance
+        replacement: "$1:8002"
+      - target_label: service
+        replacement: "jaot-workers"
+
   - job_name: "node-exporter"
     scrape_interval: 30s
     static_configs:

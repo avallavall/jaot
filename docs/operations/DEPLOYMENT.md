@@ -205,9 +205,10 @@ Access business config at runtime through `PlatformSettingsService` (PSS), not `
 ### Architecture
 
 ```
-Prometheus (10 scrape jobs) ──→ Alert Rules (47 rules, 14 groups)
+Prometheus (11 scrape jobs) ──→ Alert Rules (48 alerts, 14 groups)
     │                              │
     ├── jaot-api (/metrics)        ├──→ Alertmanager ──→ Email (Resend SMTP)
+    ├── jaot-workers (port 8002)   │
     ├── node-exporter              │
     ├── cadvisor                   └──→ Grafana dashboards
     ├── postgres-exporter
@@ -242,11 +243,11 @@ Two dashboards are auto-provisioned from `monitoring/grafana/dashboards/`: `jaot
 
 ### Alert Rules
 
-47 rules organized into 14 groups. The core operational groups:
+48 alerts organized into 14 groups. The core operational groups:
 
 | Group | Rules | Key alerts |
 |-------|-------|------------|
-| `jaot-api` | 5 | HighApiErrorRate (>10% 5xx), HighApiLatencyP99 (>5s), ApiDown, ApiDbPoolSaturated (>90%), ApiDbPoolNearCapacity (>75%) |
+| `jaot-api` | 6 | HighApiErrorRate (>10% 5xx), HighApiLatencyP99 (>5s), ApiDown, ApiDbPoolSaturated (>90%), ApiDbPoolNearCapacity (>75%), WorkerMetricsDown |
 | `jaot-infrastructure` | 4 | ContainerOomKilled, HighDiskUsage (>85%), HostHighMemoryUsage (>90%), HostHighCpuUsage (>85%) |
 | `jaot-postgres` | 4 | PostgresDown, DbConnectionPoolExhausted (>90%), PostgresHighConnectionCount (>80%), PostgresDeadlocks |
 | `jaot-rabbitmq` | 4 | RabbitmqDown, CeleryQueueBacklog (>100 msgs), RabbitmqHighMemoryUsage (>85%), RabbitmqUnackedMessages (>50) |

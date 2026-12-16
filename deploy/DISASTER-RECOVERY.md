@@ -677,7 +677,7 @@ The Hexaly worker image installs the pinned SDK from `requirements-hexaly.txt` (
    ```
 5. **Verify the worker is healthy** (see §6.1 above). The startup log should include `Platform Hexaly license loaded` with the file's sha256-prefix fingerprint and parsed `expires_at`.
 6. **Per-solve activation:** `hexaly_license_scope()` injects the license plaintext into `HX_LICENSE_CONTENT` for the duration of the solve only, then clears it — defense-in-depth so a leaked exception cannot carry the license to the next task on the same worker process.
-7. **Expiry monitoring:** the `hexaly_platform_license_expiry_sweep` Celery Beat task runs daily and updates the `HEXALY_LICENSE_DAYS_REMAINING` Prometheus gauge (Alertmanager alert group `jaot-hexaly-platform-license`). The gauge is set to `-1` (sentinel) when the file is missing or the expiry line cannot be parsed.
+7. **Expiry monitoring:** the Hexaly worker reads the file at each Prometheus scrape and reports `jaot_hexaly_platform_license_days_remaining` (Alertmanager alert group `jaot-hexaly-platform-license`). The value is `-1` (sentinel) when the expiry line cannot be parsed. Without the Hexaly worker there is no such metric.
 
 ### 6.4 Replacing / Rotating the License
 

@@ -1,11 +1,13 @@
-"""Daily Celery Beat task — read platform Hexaly .lic and update Prometheus gauge.
+"""How many days the platform Hexaly licence has left, for Prometheus.
 
 Phase 7.4 / D-07 / HEX-09:
-- Updates the ``HEXALY_LICENSE_DAYS_REMAINING`` Prometheus gauge (label =
-  ``license_fingerprint``) so Alertmanager + Grafana can page on imminent
-  expiry.
-- Sets the gauge to ``-1`` when the .lic file is missing or the expiry line
-  cannot be parsed (RESEARCH Area 5 spec — sentinel for "unknown / unparseable").
+- ``HexalyLicenseCollector`` reads the .lic at each scrape. It is what the alert
+  ``HexalyPlatformLicenseExpiringSoon`` sees in production. Only the Hexaly worker
+  mounts the licence, so only that worker reports it, and an instance without
+  Hexaly reports nothing.
+- The daily Beat task does the same reading into ``HEXALY_LICENSE_DAYS_REMAINING``
+  and logs it. It goes to the generic worker, which has no licence to read.
+- ``-1`` means the file is there and its expiry line cannot be parsed.
 
 Implementation split (mirrors ``app/tasks/license_tasks.py`` pattern):
 - ``hexaly_platform_license_expiry_impl()``: pure function, no Celery context,
@@ -20,7 +22,10 @@ Replaces the deleted ``app/tasks/license_tasks.py`` (Plan 09).
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from typing import Any
+
+from prometheus_client.core import GaugeMetricFamily
 
 from app.domains.solver.adapters._license_utils import (
     extract_expires_at,
@@ -28,6 +33,7 @@ from app.domains.solver.adapters._license_utils import (
 )
 from app.domains.solver.adapters.hexaly import HEXALY_LIC_PATH as LIC_PATH
 from app.shared.core.celery_app import celery_app
+from app.shared.core.metrics_exposition import add_to_shared_scrapes
 from app.shared.core.prometheus_metrics import HEXALY_LICENSE_DAYS_REMAINING
 from app.shared.utils.datetime_helpers import utcnow
 
@@ -55,15 +61,9 @@ def hexaly_platform_license_expiry_impl() -> dict[str, Any]:
         logger.warning("Could not clear HEXALY_LICENSE_DAYS_REMAINING: %s", exc)
 
     if not LIC_PATH.exists():
-        logger.warning(
-            "hexaly_platform_license_expiry: %s not found — emitting -1 sentinel.",
-            LIC_PATH,
-        )
-        # Use a stable label so Alertmanager has a consistent target;
-        # "missing" is a reserved fingerprint value.
-        HEXALY_LICENSE_DAYS_REMAINING.labels(license_fingerprint="missing").set(
-            _UNKNOWN_DAYS_SENTINEL
-        )
+        # No series: "no licence here" is how every instance without Hexaly looks, and
+        # a -1 would keep the alert firing on all of them.
+        logger.info("hexaly_platform_license_expiry: %s not found", LIC_PATH)
         return {"days_remaining": _UNKNOWN_DAYS_SENTINEL, "fingerprint": None}
 
     plaintext_bytes = LIC_PATH.read_bytes()
@@ -91,6 +91,32 @@ def hexaly_platform_license_expiry_impl() -> dict[str, Any]:
     return {"days_remaining": days_remaining, "fingerprint": fp}
 
 
+class HexalyLicenseCollector:
+    """Scrape-time reading of the licence this worker mounts, if it mounts one."""
+
+    def collect(self) -> Iterator[GaugeMetricFamily]:
+        try:
+            if not LIC_PATH.exists():
+                return
+            plaintext = LIC_PATH.read_bytes()
+        except OSError as exc:
+            logger.warning("Could not read the Hexaly licence: %s", exc)
+            return
+        expires_at = extract_expires_at(plaintext)
+        days = _UNKNOWN_DAYS_SENTINEL if expires_at is None else (expires_at - utcnow()).days
+        gauge = GaugeMetricFamily(
+            "jaot_hexaly_platform_license_days_remaining",
+            "Days until the platform Hexaly license expires (-1 if unparseable)",
+            labels=["license_fingerprint"],
+        )
+        gauge.add_metric([fingerprint(plaintext)], days)
+        yield gauge
+
+
+# The worker imports this module when it starts (the Celery include list).
+add_to_shared_scrapes(HexalyLicenseCollector())
+
+
 @celery_app.task(
     bind=True,
     name="hexaly_platform_license_expiry_sweep",
@@ -107,6 +133,7 @@ def hexaly_platform_license_expiry_sweep(self: Any) -> dict[str, Any]:
 
 __all__ = [
     "LIC_PATH",
+    "HexalyLicenseCollector",
     "hexaly_platform_license_expiry_impl",
     "hexaly_platform_license_expiry_sweep",
 ]

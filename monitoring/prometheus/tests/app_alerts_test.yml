@@ -1,0 +1,172 @@
+# promtool unit tests for the alerts on what the application itself counts. CI runs
+# them; by hand:
+#   docker run --rm --entrypoint promtool -v "$PWD/monitoring/prometheus:/p:ro" \
+#     prom/prometheus:v3 test rules /p/tests/app_alerts_test.yml
+# That the metrics and labels below exist is checked by
+# tests/contracts/test_alerts_match_the_metrics.py.
+rule_files:
+  - ../alert_rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: a quiet day with one failure is silent
+    interval: 1m
+    input_series:
+      - { series: 'http_requests_total{handler="/api/v2/health/status", status="200", job="jaot-api"}', values: "0+2x60" }
+      - { series: 'http_requests_total{handler="/api/v2/projects", status="500", job="jaot-api"}', values: "0x30 1x30" }
+      - { series: 'jaot_llm_upstream_errors_total{provider="anthropic", kind="auth_failed", account="platform"}', values: "0x60" }
+      - { series: 'jaot_contact_message_send_attempts_total{result="failed"}', values: "0x60" }
+      - { series: 'jaot_contact_message_send_attempts_total{result="sent"}', values: "0x10 1x50" }
+      - { series: 'jaot_contact_spam_blocked_total{reason="honeypot"}', values: "0x20 2x40" }
+      - { series: 'up{job="jaot-workers", instance="celery_worker_default:8002"}', values: "1x60" }
+    alert_rule_test:
+      - { eval_time: 35m, alertname: HighApiErrorRate, exp_alerts: [] }
+      - { eval_time: 60m, alertname: AnthropicAuthFailed, exp_alerts: [] }
+      - { eval_time: 60m, alertname: ContactFormDeliveryFailing, exp_alerts: [] }
+      - { eval_time: 60m, alertname: ContactFormSpamSurge, exp_alerts: [] }
+      - { eval_time: 60m, alertname: WorkerMetricsDown, exp_alerts: [] }
+
+  # 2026-12-15: two routes of the home page answered 193 errors while the health
+  # check, twice a minute, was fine. No email.
+  - name: the failure of 15 December fires
+    interval: 1m
+    input_series:
+      - { series: 'http_requests_total{handler="/api/v2/health/status", status="200"}', values: "0+2x40" }
+      - { series: 'http_requests_total{handler="/api/v2/auth/signup/status", status="500"}', values: "_x10 1+6x30" }
+      - { series: 'http_requests_total{handler="/api/v2/home/announcement", status="500"}', values: "_x10 1+6x30" }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HighApiErrorRate
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "API 5xx error rate above 10%"
+              description: "85.71% of the API requests of the last 10 minutes failed with a 5xx"
+
+  - name: slow pages fire, slow solves and a single slow page do not
+    interval: 1m
+    input_series:
+      - { series: 'http_request_duration_seconds_bucket{handler="/api/v2/models/catalog", le="5.0", job="a"}', values: "0x40" }
+      - { series: 'http_request_duration_seconds_bucket{handler="/api/v2/models/catalog", le="10.0", job="a"}', values: "0+2x40" }
+      - { series: 'http_request_duration_seconds_bucket{handler="/api/v2/models/catalog", le="+Inf", job="a"}', values: "0+2x40" }
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HighApiLatencyP99
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "API P99 latency above 5 seconds"
+              description: "P99 latency is 9.95s over the last 10 minutes"
+  - name: a solve may take as long as it needs
+    interval: 1m
+    input_series:
+      - { series: 'http_request_duration_seconds_bucket{handler="/api/v2/projects/{project_id}/solve", le="5.0"}', values: "0x40" }
+      - { series: 'http_request_duration_seconds_bucket{handler="/api/v2/projects/{project_id}/solve", le="60.0"}', values: "0+2x40" }
+      - { series: 'http_request_duration_seconds_bucket{handler="/api/v2/projects/{project_id}/solve", le="+Inf"}', values: "0+2x40" }
+      - { series: 'http_request_duration_seconds_bucket{handler="/api/v2/projects", le="5.0"}', values: "0x20 1x20" }
+      - { series: 'http_request_duration_seconds_bucket{handler="/api/v2/projects", le="10.0"}', values: "0x20 2x20" }
+      - { series: 'http_request_duration_seconds_bucket{handler="/api/v2/projects", le="+Inf"}', values: "0x20 2x20" }
+    alert_rule_test:
+      - { eval_time: 26m, alertname: HighApiLatencyP99, exp_alerts: [] }
+      - { eval_time: 30m, alertname: HighApiLatencyP99, exp_alerts: [] }
+
+  # One user tries the assistant once. That is how the refused key showed itself.
+  - name: the first refused AI request fires, and an organization's own key does not
+    interval: 1m
+    input_series:
+      - { series: 'jaot_llm_upstream_errors_total{provider="anthropic", kind="auth_failed", account="platform", job="jaot-api"}', values: "0x10 1x110" }
+      - { series: 'jaot_llm_upstream_errors_total{provider="anthropic", kind="quota_exhausted", account="organization", job="jaot-api"}', values: "0x10 3x110" }
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: AnthropicAuthFailed
+        exp_alerts: &key_refused
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "Anthropic API authentication failed"
+              description: "1 refused request(s) in the last hour -- the key is missing, expired or revoked. Set a new one in Admin, Settings. This clears an hour after the last failure, fixed or not."
+      - { eval_time: 65m, alertname: AnthropicAuthFailed, exp_alerts: *key_refused }
+      - { eval_time: 75m, alertname: AnthropicAuthFailed, exp_alerts: [] }
+      - { eval_time: 12m, alertname: AnthropicQuotaExhausted, exp_alerts: [] }
+
+  - name: one contact message that could not be delivered fires
+    interval: 1m
+    input_series:
+      - { series: 'jaot_contact_message_send_attempts_total{result="failed", instance="celery_worker_default:8002"}', values: "0x10 1x50" }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ContactFormDeliveryFailing
+        exp_alerts:
+          - exp_labels: { severity: warning, result: failed, instance: "celery_worker_default:8002" }
+            exp_annotations:
+              summary: "Contact-form delivery failed (exhausted retries) in the last hour"
+              description: "1 contact_messages rows reached terminal status=failed in the last 1h."
+              runbook_url: "/opt/jaot/deploy/RUNBOOK-contact-form.md#3-alert-response"
+
+  - name: a wave of spam fires
+    interval: 1m
+    input_series:
+      - { series: 'jaot_contact_spam_blocked_total{reason="honeypot", job="jaot-api"}', values: "0x10 0+1x180" }
+      - { series: 'jaot_contact_message_send_attempts_total{result="sent", job="jaot-workers"}', values: "0x60 1x130" }
+    alert_rule_test:
+      - eval_time: 120m
+        alertname: ContactFormSpamSurge
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Contact-form spam rate exceeded 5% over the last hour"
+              description: "Spam-blocked submissions are >5% of total inbound — escalation criterion for promoting CAPTCHA per CONTEXT D-01."
+              runbook_url: "/opt/jaot/deploy/RUNBOOK-contact-form.md#4-spam-surge-response"
+
+  # The other three processes idle. One full pool is enough to fail requests.
+  - name: one process out of four with a full pool fires
+    interval: 1m
+    input_series:
+      - { series: 'jaot_db_pool_checked_out{pid="8"}', values: "10x20" }
+      - { series: 'jaot_db_pool_capacity{pid="8"}', values: "10x20" }
+      - { series: 'jaot_db_pool_checked_out{pid="9"}', values: "0x20" }
+      - { series: 'jaot_db_pool_capacity{pid="9"}', values: "10x20" }
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiDbPoolSaturated
+        exp_alerts:
+          - exp_labels: { severity: critical, pid: "8" }
+            exp_annotations:
+              summary: "API database pool above 90% capacity"
+              description: "100% of an API worker's connections are checked out. Requests beyond capacity wait out pool_timeout and then 500."
+
+  - name: a worker that runs without serving its numbers fires
+    interval: 1m
+    input_series:
+      - { series: 'container_last_seen{name="jaot_prod_prometheus"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_default"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_scip"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_highs"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_cbc"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_glpk"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_jaos"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_compare"}', values: "0+60x60" }
+      - { series: 'up{job="jaot-workers", instance="celery_worker_scip:8002"}', values: "0x60" }
+      - { series: 'up{job="jaot-workers", instance="celery_worker_default:8002"}', values: "1x60" }
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: WorkerMetricsDown
+        exp_alerts:
+          - exp_labels: { severity: warning, job: jaot-workers, instance: "celery_worker_scip:8002" }
+            exp_annotations:
+              summary: "No metrics from celery_worker_scip:8002"
+              description: "The alerts on contact emails and on the Hexaly licence need them. Look for `Could not serve metrics` in the worker's log."
+
+  - name: RabbitMQ down fires although it exports nothing
+    interval: 1m
+    input_series:
+      - { series: 'up{job="rabbitmq", instance="rabbitmq:15692"}', values: "1x5 0x20" }
+      - { series: 'rabbitmq_identity_info', values: "1x5 _x20" }
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: RabbitmqDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: rabbitmq, instance: "rabbitmq:15692" }
+            exp_annotations:
+              summary: "RabbitMQ is unreachable"
+              description: "RabbitMQ node is not responding"

@@ -20,19 +20,15 @@ reached no metric at all, so the failure was invisible right up to the error.
 ``checked_out`` approaching ``capacity`` is the leading indicator; alert on that
 rather than on the 500s it eventually produces.
 
-A custom collector (rather than plain Gauges) reads the pool at scrape time:
-``QueuePool`` already tracks these counters in memory, so the read is cheap and
-needs no background updater. The collector NEVER raises — an exception inside
+A custom collector (rather than plain Gauges) reads the pool when asked:
+``QueuePool`` already tracks these counters in memory, so the read is cheap. The collector NEVER raises — an exception inside
 ``collect()`` breaks the entire /metrics response for every other metric.
 
-**Read these gauges as a sample, not a total.** Production runs ``WORKERS=4``
-behind one port, each process with its own pool, and Prometheus scrapes that
-port — so every scrape reports whichever worker answered it, not the sum across
-workers. A single high sample therefore means "at least one worker is under
-pressure", which is exactly the condition worth alerting on: workers are
-independent, so one saturated worker 500s while the other three sit idle.
-Sustained pressure shows up reliably (a 5m window is ~20 scrapes), but do not
-read an individual value as fleet-wide utilisation.
+**One series per process, not a total.** Production runs ``WORKERS=4`` behind one
+port, each process with its own pool. ``metrics_exposition`` publishes these
+gauges from every process and a scrape returns all four, told apart by the label
+``pid``. Processes are independent: one saturated pool 500s while the other three
+sit idle, so the alert looks at each.
 """
 
 from __future__ import annotations
