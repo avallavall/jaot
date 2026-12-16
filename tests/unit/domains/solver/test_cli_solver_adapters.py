@@ -401,7 +401,8 @@ def test_a_solver_binary_dies_with_the_worker_that_started_it(tmp_path) -> None:
             with open(f"/proc/{solver_pid}/stat") as stat:
                 if stat.read().split()[2] == "Z":
                     return
-        except FileNotFoundError:
+        # ProcessLookupError: it was reaped between the open and the read.
+        except (FileNotFoundError, ProcessLookupError):
             return
         time.sleep(0.05)
     pytest.fail("the solver binary outlived the worker that started it")
