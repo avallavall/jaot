@@ -693,7 +693,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 128M
+          memory: 256M
           cpus: '0.5'
           pids: 100
     healthcheck:
@@ -711,6 +711,10 @@ services:
       # NEXT_PUBLIC_API_URL intentionally unset — browser uses same-origin via Caddy (cross-origin SameSite cookies).
       - API_PROXY_URL=http://api:8001
       - NODE_ENV=production
+      # Node gives itself half of the container's memory for its heap, so it died
+      # at 512 MB with the other half unused (2026-12-15). The rest of the 1 GB is
+      # for what lives outside the heap.
+      - NODE_OPTIONS=--max-old-space-size=768
     depends_on:
       api:
         condition: service_healthy
@@ -915,7 +919,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 128M
+          memory: 256M
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/healthz"]
       interval: 30s
@@ -958,7 +962,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 384M
           cpus: '0.5'
           pids: 100
     healthcheck:
@@ -1085,7 +1089,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 128M
+          memory: 256M
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:9808/metrics')\""]
       interval: 30s

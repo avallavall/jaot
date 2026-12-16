@@ -1,4 +1,5 @@
-import { cache } from "react";
+import { connection } from "next/server";
+import { sharedRead } from "@/lib/shared-read";
 
 const BACKEND_URL =
   process.env.API_PROXY_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001";
@@ -13,18 +14,26 @@ const BACKEND_URL =
  * Any failure reads as "open". That is how the pages behaved before, and the
  * signup page still asks for itself before it draws the form.
  *
- * `cache` lets the layout (footer) and the page share one request per render.
+ * The answer is shared by every page for a second: see shared-read.ts.
  */
-export const fetchSignupOpen = cache(async (): Promise<boolean> => {
-  try {
+const readSignupOpen = sharedRead({
+  read: async () => {
     const res = await fetch(`${BACKEND_URL}/api/v2/auth/signup/status`, {
       cache: "no-store",
       signal: AbortSignal.timeout(3000),
     });
-    if (!res.ok) return true;
+    if (!res.ok) throw new Error(`signup status answered ${res.status}`);
     const data = (await res.json()) as { enabled?: unknown };
     return data.enabled !== false;
-  } catch {
-    return true;
-  }
+  },
+  fallback: true,
+  ttlMs: 1_000,
 });
+
+export async function fetchSignupOpen(): Promise<boolean> {
+  // The uncached fetch used to mark these pages as rendered per request. A
+  // shared answer makes no fetch most of the time, and without this the build
+  // would freeze the page with whatever it found then.
+  await connection();
+  return readSignupOpen();
+}

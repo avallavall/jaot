@@ -27,7 +27,7 @@ graph TB
             CeleryJaos["celery_worker_jaos<br/>-Q solve_jaos<br/>1.5G / 1.0 CPU<br/>concurrency=1"]
             CeleryCompare["celery_worker_compare<br/>-Q solve_compare<br/>3G / 2.0 CPU<br/>concurrency=1"]
             CeleryHexaly["celery_worker_hexaly<br/>-Q solve_hexaly<br/>2G / 1.0 CPU<br/>profile: hexaly"]
-            CeleryBeat["celery_beat<br/>DatabaseScheduler<br/>128M / 0.5 CPU"]
+            CeleryBeat["celery_beat<br/>DatabaseScheduler<br/>256M / 0.5 CPU"]
 
             PostgreSQL["PostgreSQL 18<br/>5432 internal<br/>2.5G / 2.0 CPU<br/>vol: postgres_data + wal_archive"]
             Redis["Redis 7<br/>6379 internal<br/>384M<br/>vol: redis_data"]
@@ -37,11 +37,11 @@ graph TB
 
         subgraph Monitoring_Net["monitoring network"]
             Prometheus["Prometheus<br/>9090 (127.0.0.1)<br/>512M / 0.5 CPU<br/>vol: prometheus_data"]
-            Grafana["Grafana<br/>3001 (127.0.0.1)<br/>256M / 0.5 CPU"]
+            Grafana["Grafana<br/>3001 (127.0.0.1)<br/>384M / 0.5 CPU"]
             Alertmanager["Alertmanager<br/>9093 internal<br/>64M"]
 
             NodeExp["node-exporter 9100<br/>64M"]
-            Cadvisor["cAdvisor 8080<br/>128M"]
+            Cadvisor["cAdvisor 8080<br/>256M"]
             PgExp["postgres-exporter 9187"]
             RedisExp["redis-exporter 9121"]
             CeleryExp["celery-exporter 9808<br/>sha256 pinned"]

@@ -2,22 +2,18 @@ import { type NextRequest, NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
 import { MAINTENANCE_REWRITE_HEADER, fetchMaintenanceMode } from "./lib/maintenance";
+import { sharedRead } from "./lib/shared-read";
 
 const intlMiddleware = createMiddleware(routing);
 
-let maintenanceCache: { value: boolean; expiresAt: number } | null = null;
-const CACHE_TTL_MS = 15_000; // 15 seconds
-
-async function isMaintenanceMode(): Promise<boolean> {
-  const now = Date.now();
-  if (maintenanceCache && now < maintenanceCache.expiresAt) {
-    return maintenanceCache.value;
-  }
-  // An unreachable health check reads as "not in maintenance": don't block users.
-  const value = await fetchMaintenanceMode();
-  maintenanceCache = { value, expiresAt: now + CACHE_TTL_MS };
-  return value;
-}
+// An unreachable health check reads as "not in maintenance": don't block users.
+// It was cached before too, but every request that arrived while the answer was
+// being fetched asked again.
+const isMaintenanceMode = sharedRead({
+  read: fetchMaintenanceMode,
+  fallback: false,
+  ttlMs: 15_000,
+});
 
 // Paths that should never redirect to maintenance
 const MAINTENANCE_BYPASS_PREFIXES = [

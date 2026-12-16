@@ -131,19 +131,19 @@ curl -s https://jaot.io/api/v2/health/status
 | Celery Worker (JAOS) | `jaot_prod_celery_jaos` | 1.5 GB |
 | Celery Worker (compare) | `jaot_prod_celery_compare` | 3 GB |
 | Celery Worker (Hexaly) | `jaot_prod_celery_hexaly` | 2 GB |
-| Celery Beat | `jaot_prod_beat` | 128 MB |
+| Celery Beat | `jaot_prod_beat` | 256 MB |
 | Frontend (Next.js) | `jaot_prod_frontend` | 1 GB |
 | Caddy (reverse proxy) | `jaot_prod_caddy` | 256 MB |
 | cloudflared (Cloudflare tunnel) | `jaot_home_cloudflared` | 128 MB |
 | Prometheus | `jaot_prod_prometheus` | 512 MB |
-| Grafana | `jaot_prod_grafana` | 256 MB |
+| Grafana | `jaot_prod_grafana` | 384 MB |
 | Alertmanager | `jaot_prod_alertmanager` | 64 MB |
 | Node Exporter | `jaot_prod_node_exporter` | 64 MB |
-| cAdvisor | `jaot_prod_cadvisor` | 128 MB |
+| cAdvisor | `jaot_prod_cadvisor` | 256 MB |
 | Postgres Exporter | `jaot_prod_postgres_exporter` | 64 MB |
 | Redis Exporter | `jaot_prod_redis_exporter` | 32 MB |
 | Blackbox Exporter | `jaot_prod_blackbox` | 32 MB |
-| Celery Exporter | `jaot_prod_celery_exporter` | 128 MB |
+| Celery Exporter | `jaot_prod_celery_exporter` | 256 MB |
 
 ### 2.2 Restart an Individual Service
 

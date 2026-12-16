@@ -27,6 +27,9 @@ export type SsrFetchResult<T> =
 // Statuses worth a brief retry — they signal "try again", not "wrong request".
 const TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
 
+/** How long a page waits for the API before it renders without its answer. */
+const SSR_TIMEOUT_MS = 5_000;
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -68,7 +71,14 @@ export async function ssrJsonFetch<T>(
   for (let attempt = 0; attempt <= retries; attempt++) {
     let res: Response;
     try {
-      res = await fetch(url, { next: { revalidate }, headers: SSR_REQUEST_HEADERS });
+      res = await fetch(url, {
+        next: { revalidate },
+        headers: SSR_REQUEST_HEADERS,
+        // A page nobody can finish is memory nobody gets back. The content is
+        // loaded by the browser anyway: without this answer only the metadata
+        // is generic.
+        signal: AbortSignal.timeout(SSR_TIMEOUT_MS),
+      });
     } catch (err) {
       // Network-level failure (proxy down, DNS, connection reset).
       if (attempt < retries) {

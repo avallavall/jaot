@@ -121,6 +121,16 @@ http://www.jaot.io {
             # so this must be overwritten here as well or a caller could hand
             # the API a top-of-trust address of its choosing.
             header_up X-Real-IP {http.request.client_ip}
+
+            # At most 100 pages render at once. The next ones wait here for up
+            # to 10 seconds, where a waiting request costs a few KB; in the
+            # frontend it costs about 1 MB, and 600 of them crashed it
+            # (2026-12-15). A restart of the frontend is waited out the same way
+            # instead of answering 502. fail_duration is what turns the count on.
+            unhealthy_request_count 100
+            fail_duration 1s
+            lb_try_duration 10s
+            lb_try_interval 100ms
         }
     }
 

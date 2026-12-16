@@ -92,6 +92,9 @@ graph TB
 
 ## Notes
 
+- **cAdvisor and Docker 29:** Docker keeps images in containerd, and cAdvisor needs `/run/containerd/containerd.sock` to name the containers. Without the names no alert on a container can fire; `ContainerMetricsMissing` watches for that.
+- **The rules have tests:** `monitoring/prometheus/tests/container_alerts_test.yml` runs in CI (`promtool test rules`), and `tests/deploy/test_container_alerts.py` compares the worker list with the compose file.
+- **API counters are per process:** production runs 4 API processes and each answers `/metrics` with its own counters, so consecutive scrapes read different ones. A `rate()` or `increase()` over an API metric is therefore wrong. Open work: the multiprocess mode of `prometheus_client`.
 - **Scrape intervals:** 15 s default (API, cAdvisor, celery), 30 s for node-exporter, postgres, redis, rabbitmq and qdrant, 5 m for the two blackbox jobs (TLS certificate and `GET /api/v2/health/status` of the public site).
 - **Images pinned by sha256:** every monitoring image in `deploy/docker-compose.prod.yml` (Prometheus, Grafana, Alertmanager and all the exporters). Supply-chain defense.
 - **celery-exporter labels:** the alert rules select `celery_queue_length{queue_name=~"solve_.*"}`; a comment in `alert_rules.yml` records that exporter 0.12.2 emits `queue_name`. The "Queue Depth per Solver" panel of `solver-workers.json` still queries the label `queue`.
