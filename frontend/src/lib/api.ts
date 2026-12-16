@@ -1,4 +1,8 @@
 import type {
+  InviteAccepted,
+  InvitePreview,
+  OrganizationMember,
+  SignupInvite,
   LoginResult,
   UserInfo,
   Organization,
@@ -283,7 +287,7 @@ export interface AuthTokenResponse {
     is_org_owner?: boolean;
   };
   organization: { id: string; name: string; plan: string };
-  permissions: { can_build_plugins: boolean; ai_builder_enabled: boolean };
+  permissions: { ai_builder_enabled: boolean };
   email_verified: boolean;
 }
 
@@ -784,6 +788,14 @@ export const api = {
     return request("/api/v2/auth/signup/status");
   },
 
+  /** What an invite leads to, for a person with no account. Throws its refusal. */
+  signupInvite(token: string): Promise<SignupInvite> {
+    return request("/api/v2/auth/signup/invite", {
+      method: "POST",
+      body: JSON.stringify({ invite_token: token }),
+    });
+  },
+
   async signupWithEmail(data: {
     email: string;
     name: string;
@@ -885,6 +897,21 @@ export const api = {
     a.download = "jaot-data-export.json";
     a.click();
     URL.revokeObjectURL(url);
+  },
+
+  /** The active members an owner can hand the organization to. */
+  listPossibleOwners(): Promise<OrganizationMember[]> {
+    return request("/api/v2/organization/possible-owners");
+  },
+
+  transferOwnership(
+    newOwnerId: string,
+    password: string,
+  ): Promise<{ new_owner_id: string; new_owner_name: string }> {
+    return request("/api/v2/organization/transfer-ownership", {
+      method: "POST",
+      body: JSON.stringify({ new_owner_id: newOwnerId, password }),
+    });
   },
 
   async deleteUserAccount(password: string): Promise<void> {
@@ -1542,7 +1569,13 @@ export const api = {
 
   // ── ModelProject (first-class model entity; P1e) ────────────────────────
   createProject(
-    body: { name?: string; description?: string; workspace_id?: string },
+    body: {
+      name?: string;
+      description?: string;
+      workspace_id?: string;
+      /** Get your last never-saved blank back instead of one more. */
+      reuse_blank?: boolean;
+    },
     workspaceId?: string,
   ): Promise<ProjectRead> {
     return request("/api/v2/projects", {
@@ -1633,6 +1666,8 @@ export const api = {
   ): Promise<ProjectListItem[]> {
     return request("/api/v2/projects", {
       params: {
+        // A project opened from "New model" and never saved is not a model yet.
+        include_blank: false,
         ...params,
         ...(workspaceId ? { workspace_id: workspaceId } : {}),
       },
@@ -2365,6 +2400,10 @@ export const api = {
     });
   },
 
+  leaveWorkspace(workspaceId: string): Promise<void> {
+    return request(`/api/v2/workspaces/${workspaceId}/members/leave`, { method: "POST" });
+  },
+
   removeMember(workspaceId: string, userId: string): Promise<void> {
     return request(`/api/v2/workspaces/${workspaceId}/members/${userId}`, {
       method: "DELETE",
@@ -2391,7 +2430,15 @@ export const api = {
     });
   },
 
-  acceptInvite(token: string): Promise<void> {
+  /** What an invite leads to, without using it. Refuses what accepting would. */
+  previewInvite(token: string): Promise<InvitePreview> {
+    return request("/api/v2/workspaces/invites/preview", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+  },
+
+  acceptInvite(token: string): Promise<InviteAccepted> {
     return request("/api/v2/workspaces/invites/accept", {
       method: "POST",
       body: JSON.stringify({ token }),

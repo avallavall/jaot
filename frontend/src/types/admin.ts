@@ -47,7 +47,6 @@ export interface AdminOrgUser {
   name: string;
   email: string | null;
   is_admin: boolean;
-  can_build_plugins: boolean;
   is_active: boolean;
   created_at: string;
 }

@@ -62,7 +62,6 @@ const overview = (): AdminOrganizationOverview => ({
       name: "Alice",
       email: "alice@acme.test",
       is_admin: true,
-      can_build_plugins: true,
       is_active: true,
       created_at: "2026-06-01T00:00:00Z",
     },

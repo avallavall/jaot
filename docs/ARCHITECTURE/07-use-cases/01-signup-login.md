@@ -15,7 +15,7 @@ sequenceDiagram
 
     User->>Frontend: Enter name, organization, email + password
     Frontend->>API: POST /auth/signup/email {email, name, organization_name, password, confirm_password, tos_accepted}
-    API->>API: rate limit per address, REGISTRATION_ENABLED (503 when closed)
+    API->>API: rate limit per address, REGISTRATION_ENABLED (503 when closed and there is no invite)
     API->>DB: SELECT * FROM users WHERE email=?
     alt Email exists
         API->>Frontend: 400 "Email already registered"
@@ -83,7 +83,8 @@ sequenceDiagram
 - **Password**: minimum 12 characters, with mixed case, a digit or a symbol (`app/schemas/auth.py`)
 - **Terms**: `tos_accepted` must be true (400 otherwise)
 - **Rate limiting**: `AUTH_SIGNUP_RATE_LIMIT_PER_MINUTE` / `_PER_DAY` and `AUTH_LOGIN_RATE_LIMIT_PER_MINUTE` / `_PER_DAY`, per address (check_rate_limit)
-- **Invites**: a signup with `invite_token` creates the account inside the inviting organization and joins the workspace
+- **Invites**: a signup with `invite_token` creates the account inside the inviting organization and joins the workspace. It works while registration is closed. The signup page asks `POST /auth/signup/invite` what the link leads to, and `/join/<token>` asks `POST /workspaces/invites/preview` before it joins
+- **Ownership**: an owner cannot delete their account while other people are active in the organization. `POST /organization/transfer-ownership` hands it over first (`app/services/ownership_service.py`)
 
 ### Security
 - **Argon2id**: OWASP parameters (not bcrypt)

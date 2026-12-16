@@ -71,9 +71,11 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from itertools import product
+from typing import Any
 
 from app.schemas.optimization import (
     Constraint,
@@ -2186,10 +2188,51 @@ class ParamInfo:
 
 @dataclass(frozen=True)
 class ModelDeclarations:
-    """The data-facing declarations (sets + params) of a JModel source."""
+    """The data-facing declarations (sets + params) of a JModel source.
+
+    ``inline_data`` holds the values the source itself carries, in the JSON a
+    dataset is stored as, so a new dataset can start from them. It is None when
+    they are more than :data:`MAX_INSPECTED_VALUES`.
+    """
 
     sets: tuple[SetInfo, ...]
     params: tuple[ParamInfo, ...]
+    inline_data: dict[str, dict[str, Any]] | None = None
+
+
+#: Set members plus param values an inspection returns. The editor shows them as
+#: text, and past this many nobody edits them by hand.
+MAX_INSPECTED_VALUES = 5_000
+
+
+def _inline_data(model: ModelAst) -> dict[str, dict[str, Any]] | None:
+    """The source's own values as dataset JSON, or None when there are too many.
+
+    A symbol whose member or key holds a comma is left out: the dataset format
+    joins components with commas, so it would come back as another key. Left
+    out, it keeps the value the source gives it.
+    """
+
+    def encodable(keys: Iterable[tuple[str, ...]]) -> bool:
+        return all("," not in part for key in keys for part in key)
+
+    sets = {
+        name: definition.members
+        for name, definition in model.sets.items()
+        if definition.members is not None and encodable(definition.members)
+    }
+    params = {
+        p.name: p.data for p in model.params.values() if p.data is not None and encodable(p.data)
+    }
+    if sum(map(len, sets.values())) + sum(map(len, params.values())) > MAX_INSPECTED_VALUES:
+        return None
+    return {
+        "sets": {name: [",".join(m) for m in members] for name, members in sets.items()},
+        "params": {
+            name: data[()] if () in data else {",".join(key): v for key, v in data.items()}
+            for name, data in params.items()
+        },
+    }
 
 
 def inspect_declarations(
@@ -2219,6 +2262,7 @@ def inspect_declarations(
             ParamInfo(p.name, tuple(p.index_sets), flat_arity(p.index_sets), p.data is not None)
             for p in model.params.values()
         ),
+        inline_data=_inline_data(model),
     )
 
 

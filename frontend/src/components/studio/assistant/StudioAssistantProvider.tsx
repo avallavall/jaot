@@ -22,6 +22,7 @@ import type {
 import type { PaginatedResponse } from "@/lib/types";
 import { useFormulationStream, type FormulationStreamState } from "@/hooks/useSSE";
 import { resolveErrorKey } from "@/lib/llm-event-codes";
+import { useAuth } from "@/contexts/AuthContext";
 import { formulationToProblem } from "@/lib/builder/formulationToProblem";
 import { humanizeProblemName, isRealFormulation } from "./formulation-adopt";
 import type { ModelProjectStore } from "../store/createModelProjectStore";
@@ -79,6 +80,7 @@ interface StudioAssistantProviderProps {
 export function StudioAssistantProvider({ store, children }: StudioAssistantProviderProps) {
   const tStudio = useTranslations("studio");
   const tChat = useTranslations("builder");
+  const isAdmin = useAuth().user?.is_admin ?? false;
   const modelId = useStore(store, (s) => s.modelId);
 
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -201,7 +203,7 @@ export function StudioAssistantProvider({ store, children }: StudioAssistantProv
     }
     if (code === lastErrorRef.current) return;
     lastErrorRef.current = code;
-    const localizedError = tChat(resolveErrorKey(code));
+    const localizedError = tChat(resolveErrorKey(code, isAdmin));
     setMessages((prev) => [
       ...prev,
       {

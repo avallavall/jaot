@@ -57,7 +57,6 @@ const mockMe: UserInfo = {
   organization_id: "o1",
   organization_name: "Test Org",
   is_admin: false,
-  can_build_plugins: false,
 };
 
 function TestConsumer() {
@@ -132,7 +131,7 @@ describe("AuthContext", () => {
       success: true,
       user: { id: "u1", name: "Test User", email: "test@test.com", is_admin: false },
       organization: { id: "o1", name: "Org" },
-      permissions: { can_build_plugins: false, can_publish: false, can_manage_keys: false },
+      permissions: { can_publish: false, can_manage_keys: false },
     });
     vi.mocked(api.getMe).mockResolvedValue(mockMe);
 

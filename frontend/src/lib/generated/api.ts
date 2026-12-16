@@ -1017,9 +1017,35 @@ export interface paths {
          * Signup Email
          * @description Create a new user with email and password.
          *
-         *     Returns JWT cookies, API key, and user info.
+         *     Returns JWT cookies and user info. While registration is closed, only a
+         *     request with a valid ``invite_token`` creates an account.
          */
         post: operations["signup_email_api_v2_auth_signup_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/signup/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signup Invite
+         * @description What an invite link leads to, for a person who has no account yet.
+         *
+         *     Public, like the rest of ``/auth/signup``. The signup page asks before it
+         *     draws the form, so an expired or revoked link says so at once. The answer
+         *     names the workspace to whoever holds the token, which is what the token is
+         *     for. It does not say which address an email invite was sent to.
+         */
+        post: operations["signup_invite_api_v2_auth_signup_invite_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2810,6 +2836,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/organization/possible-owners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Possible Owners
+         * @description The active members the organization can be transferred to. Owner only.
+         */
+        get: operations["list_possible_owners_api_v2_organization_possible_owners_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/organization/transfer-ownership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfer Organization Ownership
+         * @description Make another active member the owner of the organization. Owner only.
+         *
+         *     Needs the owner's password: only the new owner can undo this. The old owner
+         *     keeps their account and their workspace roles.
+         */
+        post: operations["transfer_organization_ownership_api_v2_organization_transfer_ownership_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/organizations/{org_id}/models": {
         parameters: {
             query?: never;
@@ -2919,7 +2988,8 @@ export interface paths {
          * @description Create a new blank ModelProject for the current organization.
          *
          *     A ``workspace_id`` in the body must be one of this organization's, and the
-         *     caller needs the solver role in it.
+         *     caller needs the solver role in it. With ``reuse_blank`` an abandoned blank
+         *     of the caller's own comes back instead (200).
          */
         post: operations["create_model_project"];
         delete?: never;
@@ -4573,7 +4643,10 @@ export interface paths {
         post?: never;
         /**
          * Delete workspace (org owner only, soft-delete)
-         * @description Soft-delete a workspace by setting is_active=False. Org owner only.
+         * @description Delete a workspace. Organization owner only.
+         *
+         *     The workspace leaves every list and its invites stop working. Its models,
+         *     runs and triggers are kept, open to the people who could open them before.
          */
         delete: operations["delete_workspace_api_v2_workspaces__workspace_id__delete"];
         options?: never;
@@ -4759,7 +4832,7 @@ export interface paths {
          *
          *     Restrictions:
          *     - Cannot remove the org owner.
-         *     - Cannot remove yourself (admin must transfer admin role first).
+         *     - Cannot remove yourself (POST /leave does that).
          *
          *     The removal is recorded in ``workspace_removals``, so the invites the person
          *     could still open (a link lives for 7 days) no longer let them back in.
@@ -4778,6 +4851,33 @@ export interface paths {
         patch: operations["update_member_role_api_v2_workspaces__workspace_id__members__user_id__patch"];
         trace?: never;
     };
+    "/api/v2/workspaces/{workspace_id}/members/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave the workspace
+         * @description Give up your own membership of a workspace.
+         *
+         *     The organization owner cannot leave: they can open every workspace of the
+         *     organization without being a member of it, so leaving would change nothing.
+         *
+         *     Unlike a removal, leaving is not recorded in ``workspace_removals``. Nobody
+         *     decided against this person, so an invite link that still works lets them
+         *     come back.
+         */
+        post: operations["leave_workspace_api_v2_workspaces__workspace_id__members_leave_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/workspaces/audit/org": {
         parameters: {
             query?: never;
@@ -4794,6 +4894,29 @@ export interface paths {
         get: operations["list_org_audit_logs_api_v2_workspaces_audit_org_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/workspaces/invites/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * See what an invite leads to before joining
+         * @description Say which workspace and role an invite gives, without using it.
+         *
+         *     Refuses an invite for the same reasons accepting it would, so a person who
+         *     sees the question can answer it. Nothing is written.
+         */
+        post: operations["preview_invite_api_v2_workspaces_invites_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6940,6 +7063,15 @@ export interface components {
          */
         DSLInspectResponse: {
             error?: components["schemas"]["DSLCompileError"] | null;
+            /**
+             * Inline Data
+             * @description The values the source defines inline, as a dataset's data_json, so a new dataset can start from them. Null when there are too many to edit by hand.
+             */
+            inline_data?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            } | null;
             /** Ok */
             ok: boolean;
             /** Params */
@@ -8015,12 +8147,33 @@ export interface components {
          *     message says so and the role reported is the one they already hold.
          */
         InviteAcceptResponse: {
+            /**
+             * Already Member
+             * @default false
+             */
+            already_member: boolean;
             /** Message */
             message: string;
             /** Role */
             role: string;
             /** Workspace Id */
             workspace_id: string;
+        };
+        /**
+         * InvitePreviewResponse
+         * @description What an invite leads to, shown before the person joins.
+         */
+        InvitePreviewResponse: {
+            /** Already Member */
+            already_member: boolean;
+            /** Organization Name */
+            organization_name: string;
+            /** Role */
+            role: string;
+            /** Workspace Id */
+            workspace_id: string;
+            /** Workspace Name */
+            workspace_name: string;
         };
         /**
          * InviteResponse
@@ -8160,8 +8313,6 @@ export interface components {
          * @description Current user info response.
          */
         MeResponse: {
-            /** Can Build Plugins */
-            can_build_plugins: boolean;
             /**
              * Email Verified
              * @default false
@@ -9049,6 +9200,20 @@ export interface components {
             name: string;
         };
         /**
+         * OrganizationMemberResponse
+         * @description A member the organization can be transferred to.
+         */
+        OrganizationMemberResponse: {
+            /** Email */
+            email: string;
+            /** Has Password */
+            has_password: boolean;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * OrganizationOverviewResponse
          * @description Rich read-only overview of one organization for platform admins.
          */
@@ -9354,6 +9519,26 @@ export interface components {
              * @enum {string}
              */
             type: "string" | "number" | "integer" | "boolean" | "array" | "object";
+        };
+        /**
+         * OwnershipTransferRequest
+         * @description Who the organization goes to, confirmed with the owner's password.
+         */
+        OwnershipTransferRequest: {
+            /** New Owner Id */
+            new_owner_id: string;
+            /** Password */
+            password: string;
+        };
+        /**
+         * OwnershipTransferResponse
+         * @description The member who owns the organization now.
+         */
+        OwnershipTransferResponse: {
+            /** New Owner Id */
+            new_owner_id: string;
+            /** New Owner Name */
+            new_owner_name: string;
         };
         /**
          * PaginatedRecentEventsResponse
@@ -9727,6 +9912,12 @@ export interface components {
              * @default Untitled Project
              */
             name: string;
+            /**
+             * Reuse Blank
+             * @description Return your own last blank project when nothing was ever saved in it, instead of adding another. The answer is then 200, not 201.
+             * @default false
+             */
+            reuse_blank: boolean;
             /** Workspace Id */
             workspace_id?: string | null;
         };
@@ -10760,6 +10951,26 @@ export interface components {
             value: string;
         };
         /**
+         * SignupInviteRequest
+         * @description The token of the workspace invite the person followed.
+         */
+        SignupInviteRequest: {
+            /** Invite Token */
+            invite_token: string;
+        };
+        /**
+         * SignupInviteResponse
+         * @description What the invite leads to: shown above the signup form.
+         */
+        SignupInviteResponse: {
+            /** Organization Name */
+            organization_name: string;
+            /** Role */
+            role: string;
+            /** Workspace Name */
+            workspace_name: string;
+        };
+        /**
          * SignupRequest
          * @description User signup request (API key flow).
          */
@@ -11625,11 +11836,6 @@ export interface components {
          */
         UserCreate: {
             /**
-             * Can Build Plugins
-             * @default false
-             */
-            can_build_plugins: boolean;
-            /**
              * Email
              * Format: email
              */
@@ -11692,8 +11898,6 @@ export interface components {
          * @description User response.
          */
         UserResponse: {
-            /** Can Build Plugins */
-            can_build_plugins: boolean;
             /**
              * Created At
              * Format: date-time
@@ -11747,8 +11951,6 @@ export interface components {
          * @description Update user request.
          */
         UserUpdate: {
-            /** Can Build Plugins */
-            can_build_plugins?: boolean | null;
             /** Email */
             email?: string | null;
             /** Is Active */
@@ -12262,6 +12464,7 @@ export type InsightsResponse = components['schemas']['InsightsResponse'];
 export type InvitationResponse = components['schemas']['InvitationResponse'];
 export type InviteAccept = components['schemas']['InviteAccept'];
 export type InviteAcceptResponse = components['schemas']['InviteAcceptResponse'];
+export type InvitePreviewResponse = components['schemas']['InvitePreviewResponse'];
 export type InviteResponse = components['schemas']['InviteResponse'];
 export type KeyListResponse = components['schemas']['KeyListResponse'];
 export type LinkInviteCreate = components['schemas']['LinkInviteCreate'];
@@ -12303,6 +12506,7 @@ export type OptimizationProblemInput = components['schemas']['OptimizationProble
 export type OptimizationProblemOutput = components['schemas']['OptimizationProblem-Output'];
 export type OptimizationResult = components['schemas']['OptimizationResult'];
 export type OrganizationCreate = components['schemas']['OrganizationCreate'];
+export type OrganizationMemberResponse = components['schemas']['OrganizationMemberResponse'];
 export type OrganizationOverviewResponse = components['schemas']['OrganizationOverviewResponse'];
 export type OrganizationPublicProfile = components['schemas']['OrganizationPublicProfile'];
 export type OrganizationResponse = components['schemas']['OrganizationResponse'];
@@ -12315,6 +12519,8 @@ export type OrgExecutionSummary = components['schemas']['OrgExecutionSummary'];
 export type OrgModelSummary = components['schemas']['OrgModelSummary'];
 export type OrgOwnerSummary = components['schemas']['OrgOwnerSummary'];
 export type OverrideFieldSchema = components['schemas']['OverrideFieldSchema'];
+export type OwnershipTransferRequest = components['schemas']['OwnershipTransferRequest'];
+export type OwnershipTransferResponse = components['schemas']['OwnershipTransferResponse'];
 export type PaginatedRecentEventsResponse = components['schemas']['PaginatedRecentEventsResponse'];
 export type PaginatedResponseAuditLogResponse = components['schemas']['PaginatedResponse_AuditLogResponse_'];
 export type PaginatedResponseConversationResponse = components['schemas']['PaginatedResponse_ConversationResponse_'];
@@ -12378,6 +12584,8 @@ export type SettingsUpdateRequest = components['schemas']['SettingsUpdateRequest
 export type SettingsUpdateResponse = components['schemas']['SettingsUpdateResponse'];
 export type SettingsValuesResponse = components['schemas']['SettingsValuesResponse'];
 export type SettingValueResponse = components['schemas']['SettingValueResponse'];
+export type SignupInviteRequest = components['schemas']['SignupInviteRequest'];
+export type SignupInviteResponse = components['schemas']['SignupInviteResponse'];
 export type SignupRequest = components['schemas']['SignupRequest'];
 export type SignupResponse = components['schemas']['SignupResponse'];
 export type SignupStatusResponse = components['schemas']['SignupStatusResponse'];
@@ -14151,6 +14359,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    signup_invite_api_v2_auth_signup_invite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupInviteResponse"];
                 };
             };
             /** @description Validation Error */
@@ -16976,6 +17217,59 @@ export interface operations {
             };
         };
     };
+    list_possible_owners_api_v2_organization_possible_owners_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMemberResponse"][];
+                };
+            };
+        };
+    };
+    transfer_organization_ownership_api_v2_organization_transfer_ownership_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnershipTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnershipTransferResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_organization_models_api_v2_organizations__org_id__models_get: {
         parameters: {
             query?: {
@@ -17108,6 +17402,8 @@ export interface operations {
     list_model_projects: {
         parameters: {
             query?: {
+                /** @description False leaves out projects nothing was ever saved in. */
+                include_blank?: boolean;
                 limit?: number;
                 mine?: boolean;
                 q?: string | null;
@@ -20217,6 +20513,35 @@ export interface operations {
             };
         };
     };
+    leave_workspace_api_v2_workspaces__workspace_id__members_leave_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_org_audit_logs_api_v2_workspaces_audit_org_get: {
         parameters: {
             query?: {
@@ -20250,6 +20575,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedResponse_AuditLogResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_invite_api_v2_workspaces_invites_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePreviewResponse"];
                 };
             };
             /** @description Validation Error */

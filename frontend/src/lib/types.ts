@@ -157,7 +157,6 @@ export interface LoginResult {
     name: string;
   };
   permissions: {
-    can_build_plugins: boolean;
     can_publish: boolean;
     can_manage_keys: boolean;
   };
@@ -171,7 +170,6 @@ export interface UserInfo {
   organization_name: string;
   is_admin: boolean;
   is_org_owner?: boolean;
-  can_build_plugins: boolean;
   plan_limits?: _PlanLimits;
 }
 
@@ -761,6 +759,11 @@ export interface DslInspectResult {
   ok: boolean;
   sets?: DslSetDecl[] | null;
   params?: DslParamDecl[] | null;
+  /** The source's own values in a dataset's shape. Null when there are too many. */
+  inline_data?: {
+    sets?: Record<string, string[]>;
+    params?: Record<string, number | Record<string, number>>;
+  } | null;
   error?: DslCompileError | null;
 }
 
@@ -1164,6 +1167,39 @@ export interface WorkspaceInvite {
   created_at: string;
   expires_at: string;
   is_revoked: boolean;
+}
+
+/** What an invite leads to, shown before the person joins. */
+export interface InvitePreview {
+  workspace_id: string;
+  workspace_name: string;
+  organization_name: string;
+  /** The role the invite gives, or the one the person already holds. */
+  role: WorkspaceRole;
+  already_member: boolean;
+}
+
+/** The same question from somebody with no account yet. */
+export interface SignupInvite {
+  workspace_name: string;
+  organization_name: string;
+  role: WorkspaceRole;
+}
+
+export interface InviteAccepted {
+  message: string;
+  workspace_id: string;
+  role: WorkspaceRole;
+  already_member?: boolean;
+}
+
+/** A member the organization can be transferred to. */
+export interface OrganizationMember {
+  id: string;
+  name: string;
+  email: string;
+  /** False while an invited account has not chosen a password yet. */
+  has_password: boolean;
 }
 
 export interface AuditLogEntry {

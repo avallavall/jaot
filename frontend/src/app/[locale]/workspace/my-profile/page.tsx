@@ -19,6 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useGuidance } from "@/contexts/GuidanceContext";
 import { SkillLevelSelector } from "@/components/guidance/SkillLevelSelector";
 import { AccountDataSection } from "@/components/account/AccountDataSection";
+import { TransferOwnershipSection } from "@/components/account/TransferOwnershipSection";
 import { AccountSecuritySection } from "@/components/account/AccountSecuritySection";
 import { useFormatter, useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -280,6 +281,8 @@ export default function MyProfilePage() {
       </div>
 
       <AccountSecuritySection />
+
+      <TransferOwnershipSection />
 
       <AccountDataSection />
 

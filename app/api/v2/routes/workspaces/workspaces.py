@@ -24,6 +24,7 @@ from app.schemas.workspace import (
     WorkspaceUpdate,
 )
 from app.services.audit_service import log_action
+from app.services.team_notifications import notify_workspace_deleted
 from app.shared.utils.datetime_helpers import utcnow
 from app.shared.utils.id_generator import generate_id
 from app.shared.utils.pagination import PaginatedResponse, create_paginated_response, paginate_query
@@ -231,7 +232,11 @@ def delete_workspace(
     user: CurrentUser,
     org: CurrentOrg,
 ) -> None:
-    """Soft-delete a workspace by setting is_active=False. Org owner only."""
+    """Delete a workspace. Organization owner only.
+
+    The workspace leaves every list and its invites stop working. Its models,
+    runs and triggers are kept, open to the people who could open them before.
+    """
     if getattr(org, "owner_user_id", None) != user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -241,5 +246,16 @@ def delete_workspace(
     ws = get_workspace_or_404(db, workspace_id, org.id)
     ws.is_active = False
     ws.updated_at = utcnow()
+    log_action(
+        db=db,
+        organization_id=org.id,
+        actor=user,
+        action=AuditAction.WORKSPACE_DELETE,
+        workspace_id=ws.id,
+        target_type="workspace",
+        target_id=ws.id,
+        target_name=ws.name,
+    )
+    notify_workspace_deleted(db, ws, user)
     db.commit()
     logger.info("Soft-deleted workspace %s by owner %s", workspace_id, user.id)

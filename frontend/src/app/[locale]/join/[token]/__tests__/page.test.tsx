@@ -28,11 +28,22 @@ vi.mock("next/navigation", () => ({
 }));
 
 const mockAcceptInvite = vi.fn();
+const mockPreviewInvite = vi.fn();
+const INVITE = {
+  workspace_id: "wks_1",
+  workspace_name: "Blending",
+  organization_name: "Pons",
+  role: "editor",
+  already_member: false,
+};
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
-    api: { acceptInvite: (...args: unknown[]) => mockAcceptInvite(...args) },
+    api: {
+      acceptInvite: (...args: unknown[]) => mockAcceptInvite(...args),
+      previewInvite: (...args: unknown[]) => mockPreviewInvite(...args),
+    },
   };
 });
 
@@ -52,17 +63,60 @@ describe("JoinPage", () => {
   beforeEach(() => {
     mockPush.mockClear();
     mockAcceptInvite.mockReset();
+    mockPreviewInvite.mockReset().mockResolvedValue(INVITE);
     logout.mockReset();
     auth.isAuthenticated = true;
     auth.isLoading = false;
   });
 
-  it("accepts the invite and says so", async () => {
-    mockAcceptInvite.mockResolvedValue({});
+  // CONTRACT-TEST: opening the link joins nothing. It used to join at once.
+  it("asks before it joins, and joins on the answer", async () => {
+    mockAcceptInvite.mockResolvedValue({ role: "editor", already_member: false });
     await render();
 
+    expect(await screen.findByText(/^auth\.join\.confirmTitle/)).toBeInTheDocument();
+    expect(mockPreviewInvite).toHaveBeenCalledWith("tok_abc");
+    expect(mockAcceptInvite).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "auth.join.joinButton" }));
+
     expect(mockAcceptInvite).toHaveBeenCalledWith("tok_abc");
-    expect(screen.getByText("auth.join.successTitle")).toBeInTheDocument();
+    expect(await screen.findByText("auth.join.successTitle")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "auth.join.openWorkspace" })).toHaveAttribute(
+      "href",
+      "/workspace/workspaces/wks_1",
+    );
+  });
+
+  it("lets a person say no", async () => {
+    await render();
+
+    expect(await screen.findByRole("link", { name: "auth.join.notNow" })).toHaveAttribute(
+      "href",
+      "/workspace/workspaces",
+    );
+    expect(mockAcceptInvite).not.toHaveBeenCalled();
+  });
+
+  it("tells a member they are one, and asks nothing", async () => {
+    mockPreviewInvite.mockResolvedValue({ ...INVITE, already_member: true });
+    await render();
+
+    expect(await screen.findByText("auth.join.alreadyTitle")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "auth.join.joinButton" })).toBeNull();
+    expect(mockAcceptInvite).not.toHaveBeenCalled();
+  });
+
+  it("prints why joining was refused after the question", async () => {
+    mockAcceptInvite.mockRejectedValue(
+      new ApiError(400, "Revoked", undefined, "invite.revoked"),
+    );
+    await render();
+    await userEvent.click(await screen.findByRole("button", { name: "auth.join.joinButton" }));
+
+    expect(await screen.findByTestId("join-error-message")).toHaveTextContent(
+      "errors.codes.invite.revoked",
+    );
   });
 
   // CONTRACT-TEST: an anonymous visitor comes back to the invite after signing in
@@ -92,7 +146,7 @@ describe("JoinPage", () => {
   });
 
   it("tells an account of another organization how to join, and offers it", async () => {
-    mockAcceptInvite.mockRejectedValue(
+    mockPreviewInvite.mockRejectedValue(
       new ApiError(403, "Other organization", undefined, "invite.other_organization"),
     );
     await render();
@@ -113,7 +167,7 @@ describe("JoinPage", () => {
 
   // CONTRACT-TEST: a refused invite prints the server's reason, once
   it("prints the server's reason and not the generic one as well", async () => {
-    mockAcceptInvite.mockRejectedValue(
+    mockPreviewInvite.mockRejectedValue(
       new ApiError(400, "Invite already used", undefined, "workspace.invite_used"),
     );
     await render();
@@ -124,7 +178,7 @@ describe("JoinPage", () => {
   });
 
   it("falls back to its own sentence when the refusal names no reason", async () => {
-    mockAcceptInvite.mockRejectedValue(new Error("network down"));
+    mockPreviewInvite.mockRejectedValue(new Error("network down"));
     await render();
 
     const message = await screen.findByTestId("join-error-message");

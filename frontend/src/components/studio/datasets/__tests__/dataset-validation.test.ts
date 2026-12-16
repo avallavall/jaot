@@ -60,6 +60,14 @@ describe("checkDatasetAgainstDeclarations (S5)", () => {
     );
   });
 
+  it("warns about a set or a param that is there and empty", () => {
+    const messages = check({ sets: { I: [] }, params: { w: {}, cap: 5 } }) ?? [];
+    expect(messages).toEqual([
+      { level: "warn", key: "datasetCheckEmptySet", values: { name: "I" } },
+      { level: "warn", key: "datasetCheckEmptyParam", values: { name: "w" } },
+    ]);
+  });
+
   it("stays quiet on invalid JSON or a failed inspect", () => {
     expect(checkDatasetAgainstDeclarations("{ not json", INSPECT)).toBeNull();
     expect(

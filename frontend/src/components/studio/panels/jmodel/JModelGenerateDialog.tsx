@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { AdvancedModelToggle } from "@/components/llm/AdvancedModelToggle";
 import { useAdvancedModel } from "@/hooks/useAdvancedModel";
 import { api, ApiError } from "@/lib/api";
+import { translateApiError } from "@/lib/errors";
 import type { DslGenerateAttachment } from "@/lib/types";
 
 const ACCEPT = "image/png,image/jpeg,image/gif,image/webp,application/pdf";
@@ -183,7 +184,7 @@ export function JModelGenerateDialog({
       onOpenChange(false);
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "";
-      setError(t("jmodelGenerateFailed", { message }));
+      setError(translateApiError(err, tError, t("jmodelGenerateFailed", { message })));
     } finally {
       setGenerating(false);
     }

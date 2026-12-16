@@ -61,6 +61,20 @@ class SignupResponse(BaseModel):
     message: str
 
 
+class SignupInviteRequest(BaseModel):
+    """The token of the workspace invite the person followed."""
+
+    invite_token: str = Field(..., min_length=1, max_length=256)
+
+
+class SignupInviteResponse(BaseModel):
+    """What the invite leads to: shown above the signup form."""
+
+    workspace_name: str
+    organization_name: str
+    role: str
+
+
 class SignupStatusResponse(BaseModel):
     """Whether this instance is taking new accounts.
 
@@ -96,7 +110,6 @@ class MeResponse(BaseModel):
     # the safe choice so callers that receive a response without this field
     # (e.g. old cached responses) never silently gain owner privileges. (D-7.1-06)
     is_org_owner: bool = False
-    can_build_plugins: bool
     skill_level: str = "beginner"
     guidance_state: dict[str, Any] | None = None
     email_verified: bool = False

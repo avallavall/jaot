@@ -20,6 +20,7 @@ from fastapi import (
     HTTPException,
     Query,
     Request,
+    Response,
     UploadFile,
     status,
 )
@@ -181,6 +182,7 @@ def _writable_project_or_404(
 )
 def create_model_project(
     body: ProjectCreate,
+    response: Response,
     db: DBSession,
     user: CurrentUser,
     org: CurrentOrg,
@@ -189,7 +191,8 @@ def create_model_project(
     """Create a new blank ModelProject for the current organization.
 
     A ``workspace_id`` in the body must be one of this organization's, and the
-    caller needs the solver role in it.
+    caller needs the solver role in it. With ``reuse_blank`` an abandoned blank
+    of the caller's own comes back instead (200).
     """
     # ``OptionalRequireSolver`` reads workspace_id from the QUERY STRING. This
     # route also takes one in the body, and nothing checked that one: a caller
@@ -199,6 +202,16 @@ def create_model_project(
     # tenant's workspace and outlived that workspace being deleted.
     if body.workspace_id is not None:
         check_workspace_role(db, user, org, body.workspace_id, WorkspaceRole.SOLVER)
+
+    if body.reuse_blank:
+        blank = svc.reusable_blank(
+            db, org_id=org.id, user_id=user.id, workspace_id=body.workspace_id
+        )
+        if blank is not None:
+            db.commit()
+            db.refresh(blank)
+            response.status_code = status.HTTP_200_OK
+            return blank
 
     project = svc.create_blank(
         db,
@@ -603,6 +616,9 @@ def list_model_projects(
     workspace_id: str | None = Query(None),
     q: str | None = Query(None),
     mine: bool = Query(False),
+    include_blank: bool = Query(
+        True, description="False leaves out projects nothing was ever saved in."
+    ),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=500),
 ) -> list[ProjectListItem]:
@@ -620,6 +636,7 @@ def list_model_projects(
         q=q,
         created_by=user.id if mine else None,
         open_workspace_ids=workspace_ids_open_to(db, user, org),
+        include_blank=include_blank,
         skip=skip,
         limit=limit,
     )

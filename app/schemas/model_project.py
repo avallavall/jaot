@@ -24,6 +24,13 @@ class ProjectCreate(BaseModel):
     name: str = Field(default="Untitled Project", max_length=255)
     description: str | None = None
     workspace_id: str | None = None
+    reuse_blank: bool = Field(
+        default=False,
+        description=(
+            "Return your own last blank project when nothing was ever saved in it, "
+            "instead of adding another. The answer is then 200, not 201."
+        ),
+    )
 
     model_config = ConfigDict(extra="forbid")
 

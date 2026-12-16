@@ -181,7 +181,7 @@ console.log(`${data.organization.name} — users: ${data.counts.users}`);
 | `owner` | object \| null | The owning user (`id`, `name`, `email`) |
 | `counts` | object | `users`, `active_users`, `api_keys`, `active_api_keys`, `models`, `executions` |
 | `execution_stats` | object | `total`, `completed`, `failed`, `running` |
-| `users` | array | The org's users (`id`, `name`, `email`, `is_admin`, `can_build_plugins`, `is_active`, `has_password`, `created_at`) |
+| `users` | array | The org's users (`id`, `name`, `email`, `is_admin`, `is_active`, `has_password`, `created_at`) |
 | `api_keys` | array | The org's API keys — `key_prefix` only; the secret is never returned |
 | `models` | array | The org's models (`display_name`, `source`: `marketplace`/`custom`, `total_executions`, `last_executed_at`) |
 | `recent_executions` | array | Up to 20 most-recent solve executions |

@@ -64,7 +64,6 @@ class UserCreate(BaseModel):
     # address is also where the invitation to choose a password goes.
     email: NormalizedEmail
     is_admin: bool = False
-    can_build_plugins: bool = False
 
 
 class UserUpdate(BaseModel):
@@ -79,7 +78,6 @@ class UserUpdate(BaseModel):
     name: str | None = None
     email: NormalizedEmail | None = None
     is_admin: bool | None = None
-    can_build_plugins: bool | None = None
     is_active: bool | None = None
 
 
@@ -91,7 +89,6 @@ class UserResponse(BaseModel):
     name: str
     email: str | None
     is_admin: bool
-    can_build_plugins: bool
     is_active: bool
     created_at: datetime
     #: False until the person chooses a password (an account an administrator

@@ -172,6 +172,7 @@ The body is `{"source": "..."}`.
 | `params[].index_sets` | array | The sets the param is indexed over. Empty for a scalar |
 | `params[].arity` | integer | How many index components a dataset key of this param has. 0 for a scalar |
 | `params[].has_inline_values` | boolean | `true` when the source gives the values itself |
+| `inline_data` | object | The values the source gives itself, in the shape of a dataset's `data_json`, so a new dataset can start from them. Null when there are more than 5,000 |
 | `error` | object | The error described above (null when `ok` is true) |
 
 For this source:
@@ -195,6 +196,7 @@ the answer is:
     {"name": "w", "index_sets": ["I"], "arity": 1, "has_inline_values": false},
     {"name": "cap", "index_sets": [], "arity": 0, "has_inline_values": false}
   ],
+  "inline_data": {"sets": {}, "params": {}},
   "error": null
 }
 ```

@@ -201,7 +201,7 @@ The response body describes the session and carries no token:
     "is_admin": false
   },
   "organization": {"id": "org_b7e4d1a09c3f2e18", "name": "Acme"},
-  "permissions": {"can_build_plugins": false, "ai_builder_enabled": true},
+  "permissions": {"ai_builder_enabled": true},
   "email_verified": true
 }
 ```
@@ -240,10 +240,11 @@ An account is created with one of two public endpoints. Both make a user and, un
 | Endpoint | What you get |
 |----------|--------------|
 | `GET /api/v2/auth/signup/status` | `{"enabled": true}` or `{"enabled": false}`: whether this instance takes new accounts |
+| `POST /api/v2/auth/signup/invite` | What an invite link leads to: `workspace_name`, `organization_name` and `role`, for `{"invite_token": "..."}` |
 | `POST /api/v2/auth/signup/email` | An account with a password, signed in with the session cookies. This is what the web app's sign-up form calls |
 | `POST /api/v2/auth/signup` | An account with no password and one API key, for a client that will only use the API |
 
-**Registration can be closed.** The platform setting `REGISTRATION_ENABLED` decides whether an instance takes new accounts. It is off by default, so a new instance accepts no sign-up until an administrator switches it on. While it is off, both `POST` endpoints answer `503` with `Registration is currently disabled` in `detail`, also for a sign-up from an invite link. Ask `signup/status` first to know.
+**Registration can be closed.** The platform setting `REGISTRATION_ENABLED` decides whether an instance takes new accounts. It is off by default, so a new instance accepts no sign-up until an administrator switches it on. While it is off, creating an account answers `503` with `Registration is currently disabled` in `detail`. One kind of sign-up still works: `signup/email` with a valid `invite_token`, because an administrator of that organization asked for that person. Ask `signup/status` first to know.
 
 ### With an email address and a password
 

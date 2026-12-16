@@ -24,6 +24,7 @@ from app.models.workspace import (
     WorkspaceRemoval,
 )
 from app.services.audit_service import log_action
+from app.services.team_notifications import notify_joined
 from app.shared.core.http_errors import CodedHTTPException
 from app.shared.utils.datetime_helpers import utcnow
 from app.shared.utils.id_generator import generate_id
@@ -136,8 +137,30 @@ def refuse_if_removed_since(db: Session, invite: WorkspaceInvite, user_id: str) 
         )
 
 
+def refuse_other_organization(invite: WorkspaceInvite, user: User) -> None:
+    """An invite can only be accepted from inside the organization that sent it.
+
+    A workspace lives inside one organization and an account belongs to one
+    organization. Without this the accept answered "Successfully joined
+    workspace", wrote a membership row that showed the outsider in the owner's
+    member list, and then every call to that workspace answered 404 — both
+    people misled.
+    """
+    if user.organization_id != invite.organization_id:
+        raise CodedHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "This invite belongs to another organization's workspace, and an "
+                "account belongs to one organization. Sign out and create a new "
+                "account from the invite link, with another email address."
+            ),
+            code="invite.other_organization",
+        )
+
+
 def add_member_from_invite(db: Session, invite: WorkspaceInvite, user: User) -> WorkspaceMember:
-    """Write the membership the invite grants, and its audit entry. No commit."""
+    """Write the membership the invite grants, its audit entry and the bell
+    notification for whoever made the invite. Flushes; does not commit."""
     now = utcnow()
     member = WorkspaceMember(
         id=generate_id("wkm_"),
@@ -166,4 +189,5 @@ def add_member_from_invite(db: Session, invite: WorkspaceInvite, user: User) -> 
         target_name=user.name,
         metadata={"method": invite.method, "role": invite.role, "invite_id": invite.id},
     )
+    notify_joined(db, invite, user)
     return member

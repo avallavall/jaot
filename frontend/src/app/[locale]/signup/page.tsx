@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -19,6 +19,8 @@ import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
 import { getErrorMessage, translateApiError } from "@/lib/errors";
 import { useAuth } from "@/contexts/AuthContext";
+import { useRoleLabel } from "@/components/workspaces/PermissionTooltip";
+import type { SignupInvite } from "@/lib/types";
 import { getPasswordStrength, isPasswordTooSimple } from "@/lib/password-strength";
 import {
   RETURN_PARAM,
@@ -47,6 +49,11 @@ export default function SignupPage() {
   // Set when the person came from a workspace invite. The account is then made
   // inside the organization that sent it, so the form asks for no organization.
   const [inviteToken, setInviteToken] = useState<string | null>(null);
+  const [invite, setInvite] = useState<SignupInvite | null>(null);
+  // Why the link cannot be used. Nobody should fill in a form to learn that.
+  const [inviteRefusal, setInviteRefusal] = useState("");
+  const signedUpHere = useRef(false);
+  const roleLabel = useRoleLabel();
 
   const strength = password ? getPasswordStrength(password) : null;
 
@@ -57,8 +64,12 @@ export default function SignupPage() {
   // /login sends a signed-in visitor on; /signup used to render the form under
   // the welcome wizard, and going through with it would create a second
   // account and organisation and swap the session for it.
+  //
+  // Not for the person who has just signed up here: handleSubmit sends them on,
+  // to the workspace they joined when they came with an invite. This effect ran
+  // after it and took them to the studio.
   useEffect(() => {
-    if (!isLoading && isAuthenticated) {
+    if (!isLoading && isAuthenticated && !signedUpHere.current) {
       const next = new URLSearchParams(window.location.search).get(RETURN_PARAM);
       router.push(safeReturnPath(next, defaultLandingPath(user?.is_admin)));
     }
@@ -69,18 +80,35 @@ export default function SignupPage() {
   // everything they typed replaced by "Registration is currently closed".
   // A failure here leaves the form up — refusing to draw it because one read
   // did not answer would be worse than the 503 it is guarding against.
+  //
+  // With an invite the question is another one. A valid invite creates an
+  // account on a closed instance too, so only the invite is asked about.
   useEffect(() => {
     let cancelled = false;
-    api
-      .signupStatus()
-      .then((status) => {
-        if (!cancelled && !status.enabled) setRegistrationDisabled(true);
-      })
-      .catch(() => {});
+    const token = inviteTokenFrom(window.location.search);
+    if (token) {
+      api
+        .signupInvite(token)
+        .then((found) => {
+          if (!cancelled) setInvite(found);
+        })
+        .catch((err) => {
+          if (!cancelled && err instanceof ApiError && err.code) {
+            setInviteRefusal(translateApiError(err, tError, t("join.errorMessage")));
+          }
+        });
+    } else {
+      api
+        .signupStatus()
+        .then((status) => {
+          if (!cancelled && !status.enabled) setRegistrationDisabled(true);
+        })
+        .catch(() => {});
+    }
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t, tError]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,6 +165,7 @@ export default function SignupPage() {
 
       // Signup endpoint already sets JWT cookies, so log in with email to set
       // AuthContext state (this will use the cookies already set)
+      signedUpHere.current = true;
       await loginWithEmail(email, password);
 
       // The signup redeemed the invite: open the workspace it joined.
@@ -151,6 +180,7 @@ export default function SignupPage() {
       const next = new URLSearchParams(window.location.search).get(RETURN_PARAM);
       router.push(safeReturnPath(next, "/studio"));
     } catch (err) {
+      signedUpHere.current = false;
       if (err instanceof ApiError && err.status === 503) {
         setRegistrationDisabled(true);
         setError(t("signup.registrationDisabled"));
@@ -169,6 +199,26 @@ export default function SignupPage() {
   // by a redirect.
   if (!isLoading && isAuthenticated) {
     return null;
+  }
+
+  if (inviteRefusal) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+        <Card className="w-full max-w-md border-border shadow-lg">
+          <CardHeader className="text-center space-y-2">
+            <CardTitle className="text-2xl">{t("join.errorTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent className="text-center space-y-4">
+            <p className="text-muted-foreground" role="alert">
+              {inviteRefusal}
+            </p>
+            <Button asChild variant="outline" className="w-full">
+              <Link href="/login">{t("signup.backToLogin")}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   if (registrationDisabled) {
@@ -247,7 +297,13 @@ export default function SignupPage() {
                 className="p-3 text-sm bg-muted rounded-md text-muted-foreground"
                 data-testid="signup-invite-notice"
               >
-                {t("signup.inviteNotice")}
+                {invite
+                  ? t("signup.inviteNoticeNamed", {
+                      workspace: invite.workspace_name,
+                      organization: invite.organization_name,
+                      role: roleLabel(invite.role),
+                    })
+                  : t("signup.inviteNotice")}
               </p>
             ) : (
               <div className="space-y-2">

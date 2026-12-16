@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { api } from "@/lib/api";
-import { getErrorMessage } from "@/lib/errors";
+import { getErrorMessage, translateApiError } from "@/lib/errors";
 import type { DecisionScenario, RhsScenario, ScenarioAnalysisJob } from "@/lib/types";
 import { AdvancedModelToggle } from "@/components/llm/AdvancedModelToggle";
 import { useAdvancedModel } from "@/hooks/useAdvancedModel";
@@ -347,6 +347,7 @@ function ScenarioExplanation({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [advanced, setAdvanced] = useAdvancedModel();
+  const tError = useTranslations("errors.codes");
 
   useEffect(() => {
     setText(cached);
@@ -358,9 +359,9 @@ function ScenarioExplanation({
     api
       .explainExecutionScenarios(executionId, advanced)
       .then((res) => setText(res.explanation))
-      .catch((err: unknown) => setError(getErrorMessage(err, t("explainError"))))
+      .catch((err: unknown) => setError(translateApiError(err, tError, t("explainError"))))
       .finally(() => setLoading(false));
-  }, [executionId, t, advanced]);
+  }, [executionId, t, tError, advanced]);
 
   return (
     <div className="space-y-2" data-testid="scenario-explanation">

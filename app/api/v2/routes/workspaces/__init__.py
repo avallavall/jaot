@@ -14,10 +14,12 @@ Route layout:
     GET    /workspaces/{workspace_id}/members/      List members
     PATCH  /workspaces/{workspace_id}/members/{uid} Update role
     DELETE /workspaces/{workspace_id}/members/{uid} Remove member
+    POST   /workspaces/{workspace_id}/members/leave Leave
 
   Invites:
     POST   /workspaces/{workspace_id}/invites/email  Email invite
     POST   /workspaces/{workspace_id}/invites/link   Link invite
+    POST   /workspaces/invites/preview               What a token leads to
     POST   /workspaces/invites/accept                Accept token
     GET    /workspaces/{workspace_id}/invites/       List pending
     DELETE /workspaces/{workspace_id}/invites/{id}   Revoke

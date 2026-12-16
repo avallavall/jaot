@@ -66,6 +66,7 @@ from app.services.llm.errors import (
     LLMErrorCode,
     LLMStatusCode,
     handle_anthropic_failure,
+    provider_error_detail,
 )
 from app.services.llm.prompt_templates import build_messages, build_system_prompt
 from app.services.platform_settings_service import PlatformSettingsService as PSS
@@ -1574,6 +1575,7 @@ async def explain_execution_scenarios(
                 "error": "feature_not_available",
                 "message": "The AI assistant is not configured on this instance.",
                 "reason": "llm_not_configured",
+                "code": "llm.assistant_unavailable",
             },
         ) from None
 
@@ -1588,16 +1590,12 @@ async def explain_execution_scenarios(
             locale=locale,
         )
     except Exception as exc:
-        handle_anthropic_failure(
+        error_event = handle_anthropic_failure(
             exc, logger=logger, context="scenario explanation", request_id=request_id
         )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail={
-                "error": "ai_error",
-                "message": "The AI service could not complete the request. Please try again.",
-                "reason": "upstream_error",
-            },
+            detail=provider_error_detail(error_event["code"]),
         ) from None
 
     if not outcome.text:

@@ -59,7 +59,7 @@ class TestClassifyAnthropicError:
         # out of billing — this is the exact signal Alertmanager pages on.
         exc = Exception("Error code: 400 - credit_balance_too_low: Your credit balance is too low")
         code, kind = classify_anthropic_error(exc)
-        assert code is LLMErrorCode.SERVICE_UNAVAILABLE
+        assert code is LLMErrorCode.ASSISTANT_UNAVAILABLE
         assert kind == "quota_exhausted"
 
     # CONTRACT-TEST: the reply Anthropic actually sends for an empty account.
@@ -87,8 +87,19 @@ class TestClassifyAnthropicError:
             "Error code: 400 - " + str(body), response=response, body=body
         )
         code, kind = classify_anthropic_error(exc)
-        assert code is LLMErrorCode.SERVICE_UNAVAILABLE
+        assert code is LLMErrorCode.ASSISTANT_UNAVAILABLE
         assert kind == "quota_exhausted"
+
+    def test_a_missing_key_is_not_an_unexpected_error(self, db_session):
+        """No key on the instance read as "something went wrong on our side"."""
+        from app.services.llm.anthropic_client import get_anthropic_client
+        from app.services.llm.errors import LLMErrorCode, classify_anthropic_error
+
+        with pytest.raises(ValueError) as raised:
+            get_anthropic_client()
+        code, kind = classify_anthropic_error(raised.value)
+        assert code is LLMErrorCode.ASSISTANT_UNAVAILABLE
+        assert kind == "not_configured"
 
     def test_rate_limit_error_maps_to_service_unavailable(self):
         import anthropic
@@ -109,7 +120,7 @@ class TestClassifyAnthropicError:
         exc = anthropic.AuthenticationError.__new__(anthropic.AuthenticationError)
         Exception.__init__(exc, "bad api key")
         code, kind = classify_anthropic_error(exc)
-        assert code is LLMErrorCode.SERVICE_UNAVAILABLE
+        assert code is LLMErrorCode.ASSISTANT_UNAVAILABLE
         assert kind == "auth_failed"
 
     def test_connection_error_maps_to_connection_kind(self):
@@ -343,7 +354,7 @@ class TestNoLeakageOnAnthropicFailure:
 
     @pytest.mark.asyncio
     async def test_anthropic_quota_exhausted_does_not_leak(self):
-        """Quota exhaustion returns service_unavailable to the user and
+        """Quota exhaustion returns assistant_unavailable to the user and
         is classified as ``quota_exhausted`` internally so Alertmanager
         can page the admin to top up billing."""
         from app.services.llm.errors import LLMErrorCode
@@ -370,9 +381,10 @@ class TestNoLeakageOnAnthropicFailure:
 
         error_events = [e for e in events if e["type"] == "error"]
         assert len(error_events) == 1
-        # User sees a generic "service unavailable" — never "your platform's
-        # credit balance is too low", which would leak billing state.
-        assert error_events[0]["code"] is LLMErrorCode.SERVICE_UNAVAILABLE
+        # The user learns that retrying will not help, and not why: the same code
+        # covers no key and a refused key. "Your platform's credit balance is
+        # too low" would leak billing state.
+        assert error_events[0]["code"] is LLMErrorCode.ASSISTANT_UNAVAILABLE
         _assert_no_leaks(events)
 
     @pytest.mark.asyncio

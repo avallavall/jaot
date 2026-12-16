@@ -26,6 +26,8 @@ class AuditAction(str, Enum):
     # log said "Member Invited" for the person who had just joined.
     MEMBER_JOIN = "member_join"
     MEMBER_REMOVE = "member_remove"
+    # The member left on their own. member_remove is an admin's decision.
+    MEMBER_LEAVE = "member_leave"
     ROLE_CHANGE = "role_change"
     INVITE_REVOKE = "invite_revoke"
     # API keys belong to a user, not to a workspace: these entries are
@@ -36,6 +38,9 @@ class AuditAction(str, Enum):
     # Old rows keep the value and the log shows it by its raw name.
     WORKSPACE_CREATE = "workspace_create"
     WORKSPACE_UPDATE = "workspace_update"
+    WORKSPACE_DELETE = "workspace_delete"
+    # Organization-level (workspace_id is NULL).
+    OWNERSHIP_TRANSFER = "ownership_transfer"
     TRIGGER_CREATE = "trigger_create"
     TRIGGER_UPDATE = "trigger_update"
     TRIGGER_DELETE = "trigger_delete"

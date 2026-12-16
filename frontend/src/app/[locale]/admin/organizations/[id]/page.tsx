@@ -267,7 +267,6 @@ export default function OrganizationDetailPage() {
                 <TableHead>{t("usersTable.name")}</TableHead>
                 <TableHead>{t("usersTable.email")}</TableHead>
                 <TableHead>{t("usersTable.role")}</TableHead>
-                <TableHead>{t("usersTable.builder")}</TableHead>
                 <TableHead>{t("usersTable.status")}</TableHead>
                 <TableHead>{t("usersTable.joined")}</TableHead>
               </TableRow>
@@ -281,13 +280,6 @@ export default function OrganizationDetailPage() {
                     <Badge variant={u.is_admin ? "default" : "outline"}>
                       {u.is_admin ? t("roleAdmin") : t("roleMember")}
                     </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {u.can_build_plugins ? (
-                      <Badge variant="secondary">{t("canBuild")}</Badge>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
                   </TableCell>
                   <TableCell>
                     <Badge variant={u.is_active ? "default" : "secondary"}>

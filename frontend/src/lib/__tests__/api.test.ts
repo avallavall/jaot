@@ -121,7 +121,7 @@ describe("ApiClient", () => {
         success: true,
         user: { id: "u1", name: "Test", email: "t@t.com", is_admin: false },
         organization: { id: "o1", name: "Org", plan: "free" },
-        permissions: { can_build_plugins: false, ai_builder_enabled: false },
+        permissions: { ai_builder_enabled: false },
       });
 
       const result = await api.login("ok_live_testkey");

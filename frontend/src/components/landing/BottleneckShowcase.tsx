@@ -78,7 +78,7 @@ export async function BottleneckShowcase() {
                       inPlan ? "text-foreground" : "text-muted-foreground",
                     )}
                   >
-                    {t("units", { count: format.number(item.units) })}
+                    {t("units", { count: item.units })}
                   </span>
                 </div>
               </li>

@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import Organization, RefreshToken, User
+from app.models import Organization, RefreshToken, User, Workspace
 from app.schemas.auth import (
     ChangePasswordRequest,
     EmailChangeRequest,
@@ -31,6 +31,8 @@ from app.schemas.auth import (
     MeResponse,
     PlanLimitsResponse,
     ResetPasswordRequest,
+    SignupInviteRequest,
+    SignupInviteResponse,
     SignupRequest,
     SignupResponse,
     SignupStatusResponse,
@@ -287,7 +289,6 @@ def _build_auth_response_data(user: User, org: Organization) -> dict[str, Any]:
             "name": org.name,
         },
         "permissions": {
-            "can_build_plugins": user.can_build_plugins,
             "ai_builder_enabled": getattr(org, "ai_builder_enabled", False),
         },
         "email_verified": getattr(user, "email_verified", False),
@@ -332,7 +333,6 @@ def login(request: LoginRequest, db: DBSession) -> LoginResponse:
             "name": org.name,
         },
         permissions={
-            "can_build_plugins": user.can_build_plugins,
             "ai_builder_enabled": org.ai_builder_enabled,
         },
     )
@@ -491,6 +491,27 @@ def signup_status(db: DBSession) -> SignupStatusResponse:
     return SignupStatusResponse(enabled=PSS.get_bool(db, "REGISTRATION_ENABLED"))
 
 
+@router.post("/signup/invite", response_model=SignupInviteResponse)
+def signup_invite(body: SignupInviteRequest, db: DBSession) -> SignupInviteResponse:
+    """What an invite link leads to, for a person who has no account yet.
+
+    Public, like the rest of ``/auth/signup``. The signup page asks before it
+    draws the form, so an expired or revoked link says so at once. The answer
+    names the workspace to whoever holds the token, which is what the token is
+    for. It does not say which address an email invite was sent to.
+    """
+    invite = find_redeemable_invite(db, body.invite_token)
+    workspace_name, organization_name = (
+        db.query(Workspace.name, Organization.name)
+        .join(Organization, Organization.id == Workspace.organization_id)
+        .filter(Workspace.id == invite.workspace_id)
+        .one()
+    )
+    return SignupInviteResponse(
+        workspace_name=workspace_name, organization_name=organization_name, role=invite.role
+    )
+
+
 @router.post("/signup/email")
 def signup_email(
     body: EmailSignupRequest,
@@ -499,7 +520,8 @@ def signup_email(
 ) -> Response:
     """Create a new user with email and password.
 
-    Returns JWT cookies, API key, and user info.
+    Returns JWT cookies and user info. While registration is closed, only a
+    request with a valid ``invite_token`` creates an account.
     """
     client_ip = get_client_ip(request)
     _rate_limit_or_raise(
@@ -508,7 +530,10 @@ def signup_email(
         PSS.get_int(db, "AUTH_SIGNUP_RATE_LIMIT_PER_DAY"),
     )
 
-    if not PSS.get_bool(db, "REGISTRATION_ENABLED"):
+    # Closed registration keeps strangers out. An invite is an admin letting one
+    # person in, and the account goes into that admin's organization, so it works
+    # either way. The token is checked below, before anything is written.
+    if body.invite_token is None and not PSS.get_bool(db, "REGISTRATION_ENABLED"):
         raise HTTPException(
             status_code=503,
             detail=("Registration is currently disabled. Contact support@jaot.io for access."),
@@ -1058,7 +1083,6 @@ def get_me(
         organization_name=org.name,
         is_admin=user.is_admin,
         is_org_owner=is_org_owner,
-        can_build_plugins=user.can_build_plugins,
         skill_level=user.skill_level,
         guidance_state=user.guidance_state,
         email_verified=getattr(user, "email_verified", False),

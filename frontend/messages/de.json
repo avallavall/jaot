@@ -333,7 +333,7 @@
     "datasetTableUnparseable": "Korrigiere zuerst das JSON. Die Tabellenansicht braucht gültiges Dataset-JSON.",
     "datasetTableEmpty": "Noch keine Sets oder Parameter. Starte mit dem Gerüst oder der JSON-Ansicht.",
     "datasetTableMembers": "Mitglieder, kommagetrennt",
-    "datasetTableArity": "{count} Indizes",
+    "datasetTableArity": "{count, plural, one {# Index} other {# Indizes}}",
     "datasetTableValue": "Wert",
     "datasetTableAddRow": "Zeile hinzufügen",
     "datasetTableRemoveRow": "Zeile entfernen",
@@ -396,7 +396,7 @@
       "cellFailed": "Fehler",
       "cellCancelled": "gestoppt",
       "cellNoValue": "Dieser Solver hat für diese Kennzahl keinen Wert geliefert.",
-      "winner": "{solver} führt bei {metric}: am besten in {wins} von {total} Datensätzen.",
+      "winner": "{solver} führt bei {metric}: am besten in {wins} von {total, plural, one {# Datensatz} other {# Datensätzen}}.",
       "hardest": "Schwerster Datensatz: {dataset}.",
       "scope": "Die Zeiten sind nur innerhalb dieser Matrix vergleichbar: eine Maschine, ein Lauf nach dem anderen.",
       "machineLabel": "Gemessen auf:",
@@ -420,7 +420,9 @@
     },
     "statsUngrounded": "Der JModel-Quelltext deklariert die Form, ein Datensatz liefert die Zahlen. Binden Sie im Reiter Daten einen ein, dann füllen sich diese Zählungen.",
     "jmodelEmptyKeepsModel": "Editor leer. Das vorherige Modell ist weiterhin das aktive",
-    "versionRestoreLabel": "Version {version} wiederherstellen"
+    "versionRestoreLabel": "Version {version} wiederherstellen",
+    "datasetCheckEmptySet": "Set {name} ist leer",
+    "datasetCheckEmptyParam": "{name} hat keine Werte"
   },
   "common": {
     "languageSwitcher": {
@@ -615,6 +617,30 @@
         "new_review": {
           "title": "Neue Bewertung",
           "message": "Ihr Modell „{model}“ hat eine Bewertung erhalten: {stars}"
+        },
+        "workspace_invited": {
+          "title": "Einladung in einen Arbeitsbereich",
+          "message": "{actor} hat Sie zu „{workspace}“ mit der Rolle {role, select, admin {Admin} editor {Bearbeiter} solver {Solver} viewer {Betrachter} other {{role}}} eingeladen. Öffnen Sie den Link in der E-Mail, um beizutreten."
+        },
+        "workspace_joined": {
+          "title": "Neues Mitglied",
+          "message": "{member} ist „{workspace}“ mit der Rolle {role, select, admin {Admin} editor {Bearbeiter} solver {Solver} viewer {Betrachter} other {{role}}} beigetreten."
+        },
+        "workspace_role_changed": {
+          "title": "Ihre Rolle hat sich geändert",
+          "message": "{actor} hat Ihre Rolle in „{workspace}“ zu {role, select, admin {Admin} editor {Bearbeiter} solver {Solver} viewer {Betrachter} other {{role}}} geändert."
+        },
+        "workspace_removed": {
+          "title": "Aus einem Arbeitsbereich entfernt",
+          "message": "{actor} hat Sie aus „{workspace}“ entfernt."
+        },
+        "workspace_deleted": {
+          "title": "Arbeitsbereich gelöscht",
+          "message": "{actor} hat „{workspace}“ gelöscht. Die Modelle bleiben in Ihrer Modellliste."
+        },
+        "ownership_received": {
+          "title": "Die Organisation gehört Ihnen",
+          "message": "{actor} hat Ihnen „{organization}“ übertragen."
         }
       }
     },
@@ -665,7 +691,7 @@
       "skillExpertSubtext": "Minimale Anleitung, maximale Geschwindigkeit"
     },
     "filters": {
-      "filtersActive": "{count} Filter aktiv",
+      "filtersActive": "{count, plural, one {# Filter aktiv} other {# Filter aktiv}}",
       "clearFilters": "Filter löschen"
     },
     "categories": {
@@ -747,7 +773,7 @@
       "planMeta": "{units} Stück · {solver}, als optimal bewiesen",
       "bindingHeading": "Was ausgeht",
       "perUnit": "{margin} / Stück",
-      "units": "{count} Stück",
+      "units": "{count, plural, one {# Stück} other {# Stück}}",
       "totalMargin": "Deckungsbeitrag",
       "floorMet": "{actual} geliefert, {required} gefordert",
       "binding": "ausgelastet",
@@ -1272,7 +1298,8 @@
       "contactSupport": "<link>Kontaktieren Sie uns</link>, wenn Sie ein Konto benötigen.",
       "backToLogin": "Zurück zur Anmeldung",
       "inviteNotice": "Sie treten einem Team bei. Ihr Konto gehört zu der Organisation, die Sie eingeladen hat. Sie müssen also keine Organisation benennen.",
-      "joinedWorkspace": "Konto erstellt. Sie sind dem Arbeitsbereich beigetreten."
+      "joinedWorkspace": "Konto erstellt. Sie sind dem Arbeitsbereich beigetreten.",
+      "inviteNoticeNamed": "Sie treten {workspace} bei, einem Arbeitsbereich von {organization}, mit der Rolle {role}. Ihr Konto gehört dann zu {organization}."
     },
     "passwordStrength": {
       "weak": "Schwach",
@@ -1335,8 +1362,7 @@
       "processing": "Ihre Einladung wird verarbeitet...",
       "accepting": "Einladung wird angenommen...",
       "successTitle": "Sie sind dabei!",
-      "successMessage": "Sie sind dem Workspace erfolgreich beigetreten. Sie können jetzt mit Ihrem Team zusammenarbeiten.",
-      "goToWorkspaces": "Zu den Workspaces",
+      "successMessage": "Sie sind {workspace} mit der Rolle {role} beigetreten.",
       "errorTitle": "Einladung ungültig",
       "errorMessage": "Dieser Einladungslink ist möglicherweise abgelaufen, wurde widerrufen oder wurde bereits verwendet.",
       "goToDashboard": "Zum Dashboard",
@@ -1345,7 +1371,14 @@
       "invitedTitle": "Sie wurden in einen Arbeitsbereich eingeladen",
       "invitedMessage": "Neu bei JAOT? Erstellen Sie ein Konto: Es tritt dem Team bei, das Sie eingeladen hat. Wenn Sie in dieser Organisation schon ein Konto haben, melden Sie sich an.",
       "createAccount": "Konto erstellen",
-      "signOutAndCreate": "Abmelden und Konto erstellen"
+      "signOutAndCreate": "Abmelden und Konto erstellen",
+      "confirmTitle": "{workspace} beitreten?",
+      "confirmMessage": "Sie treten diesem Arbeitsbereich von {organization} mit der Rolle {role} bei.",
+      "joinButton": "Beitreten",
+      "notNow": "Jetzt nicht",
+      "alreadyTitle": "Sie sind bereits Mitglied",
+      "alreadyMessage": "Sie gehören bereits zu {workspace}, mit der Rolle {role}.",
+      "openWorkspace": "Arbeitsbereich öffnen"
     },
     "emailBanner": {
       "message": "Bitte verifizieren Sie Ihre E-Mail-Adresse. Überprüfen Sie Ihren Posteingang auf einen Verifizierungslink.",
@@ -1374,7 +1407,7 @@
       "updated": "Aktualisiert am {date}",
       "today": "Heute",
       "yesterday": "Gestern",
-      "daysAgo": "Vor {count} Tagen",
+      "daysAgo": "{count, plural, one {Vor # Tag} other {Vor # Tagen}}",
       "importInvalid": "Ungültiges Optimierungsproblem. Variablen oder Ziel fehlen.",
       "importNotRepresentable": "Dieses Modell lässt sich nicht exakt auf der visuellen Leinwand zeichnen (nichtlineare oder nicht unterstützte Ausdrücke). Importiere es stattdessen in ein Studio-Projekt.",
       "importSuccess": "{count} Knoten importiert.",
@@ -1517,7 +1550,7 @@
       "subtitle": "Lösen Sie gängige Optimierungsprobleme mit vorgefertigten Vorlagen",
       "noTemplates": "Keine Vorlagen verfügbar.",
       "useTemplate": "Vorlage verwenden",
-      "solves": "{count} Lösungen",
+      "solves": "{count, plural, one {# Lösung} other {# Lösungen}}",
       "new": "Neu",
       "categories": {
         "advertising_media": "Werbung und Medien",
@@ -1690,7 +1723,7 @@
         "fixIssues": "{count} {count, plural, one {Problem} other {Probleme}} vor der Annahme beheben",
         "noVariables": "Keine Variablen definiert",
         "noConstraints": "Keine Nebenbedingungen definiert",
-        "subjectTo": "Unter ({count} Nebenbedingungen)",
+        "subjectTo": "Unter ({count, plural, one {# Nebenbedingung} other {# Nebenbedingungen}})",
         "variableColumns": {
           "name": "Name",
           "type": "Typ",
@@ -1719,7 +1752,9 @@
         "contentModeration": "Ihre Nachricht wurde von der Inhaltsmoderation abgelehnt. Formulieren Sie sie um und versuchen Sie es erneut.",
         "parametricUnsupported": "Parametrische Formulierungen werden für diese Aktion noch nicht unterstützt.",
         "assistantPaused": "Der KI-Assistent macht eine Pause: Das monatliche KI-Budget dieser Plattform ist erreicht. Er ist zu Beginn des nächsten Monats wieder da.",
-        "modelTooLarge": "Dieses Modell ist zu groß für den KI-Assistenten. Sie können es weiterhin im Studio bearbeiten und lösen."
+        "modelTooLarge": "Dieses Modell ist zu groß für den KI-Assistenten. Sie können es weiterhin im Studio bearbeiten und lösen.",
+        "assistantUnavailable": "Der KI-Assistent ist hier derzeit nicht verfügbar, und ein neuer Versuch hilft nicht. Wer das KI-Konto verwaltet, muss das beheben.",
+        "assistantUnavailableManager": "Der KI-Anbieter ist nicht nutzbar: Das Konto hat kein Guthaben, oder der Schlüssel fehlt oder ist falsch. Prüfen Sie Schlüssel und Guthaben des Anthropic-Kontos."
       },
       "validation": {
         "errors": "{count, plural, one {# Fehler} other {# Fehler}}"
@@ -1732,8 +1767,8 @@
         "supportedFormats": "PDF, CSV oder TXT (max. 10MB)",
         "uploading": "Wird hochgeladen...",
         "uploadFailed": "Hochladen fehlgeschlagen: {error}",
-        "chars": "{count} Zeichen",
-        "estimatedTokens": "~{count} Tokens",
+        "chars": "{count, plural, one {# Zeichen} other {# Zeichen}}",
+        "estimatedTokens": "~{count, plural, one {# Token} other {# Tokens}}",
         "remove": "Anhang entfernen",
         "replace": "Datei ersetzt",
         "fileTooLarge": "Die Datei ist zu groß. Die maximale Größe beträgt 10MB.",
@@ -1773,7 +1808,6 @@
       "administrator": "Administrator",
       "user": "Benutzer",
       "permissions": "Berechtigungen",
-      "canBuildPlugins": "Kann Plugins erstellen",
       "standard": "Standard",
       "quickLinks": "Schnelllinks",
       "executions": "Ausführungen",
@@ -1885,7 +1919,9 @@
         "trigger_fire": "Trigger ausgelöst",
         "trigger_schedule_create": "Zeitplan erstellt",
         "trigger_schedule_update": "Zeitplan aktualisiert",
-        "trigger_schedule_delete": "Zeitplan gelöscht"
+        "trigger_schedule_delete": "Zeitplan gelöscht",
+        "member_leave": "Mitglied ausgetreten",
+        "workspace_delete": "Arbeitsbereich gelöscht"
       }
     },
     "myProfile": {
@@ -2015,7 +2051,19 @@
       "adminOnlySettings": "Ihre Rolle ({role}) erlaubt es nicht, die Einstellungen des Arbeitsbereichs zu verwalten. Bitten Sie den Admin des Arbeitsbereichs um die Admin-Rolle.",
       "settingsSaved": "Arbeitsbereich-Einstellungen gespeichert",
       "loadError": "Arbeitsbereich konnte nicht geladen werden",
-      "saveError": "Einstellungen konnten nicht gespeichert werden"
+      "saveError": "Einstellungen konnten nicht gespeichert werden",
+      "leaveTitle": "Diesen Arbeitsbereich verlassen",
+      "leaveDescription": "Sie verlieren den Zugriff auf den Arbeitsbereich und seine Modelle, auch auf die von Ihnen erstellten. Diese bleiben hier für das restliche Team.",
+      "leaveButton": "Verlassen",
+      "leaveConfirm": "„{name}“ verlassen? Um zurückzukommen, brauchen Sie eine Einladung.",
+      "left": "Sie haben „{name}“ verlassen",
+      "leaveError": "Der Arbeitsbereich konnte nicht verlassen werden",
+      "deleteTitle": "Diesen Arbeitsbereich löschen",
+      "deleteDescription": "Der Arbeitsbereich verschwindet für alle und seine Einladungen funktionieren nicht mehr. Seine Modelle, Ausführungen und Trigger werden nicht gelöscht: Wer sie öffnen konnte, findet sie weiterhin in der Modellliste.",
+      "deleteButton": "Arbeitsbereich löschen",
+      "deleteConfirm": "„{name}“ für alle löschen? Das lässt sich nicht rückgängig machen.",
+      "deleted": "„{name}“ wurde gelöscht",
+      "deleteError": "Der Arbeitsbereich konnte nicht gelöscht werden"
     },
     "switchPrompt": {
       "title": "Arbeitsbereich wechseln?",
@@ -2105,7 +2153,18 @@
       "deletePasswordPlaceholder": "Geben Sie Ihr Passwort ein",
       "permanentlyDelete": "Konto dauerhaft löschen",
       "deleting": "Wird gelöscht...",
-      "deleteError": "Konto konnte nicht gelöscht werden"
+      "deleteError": "Konto konnte nicht gelöscht werden",
+      "transferTitle": "Organisation übertragen",
+      "transferDescription": "Ihnen gehört {organization}. Ein anderes Mitglied kann sie übernehmen. Sie bleiben Mitglied, und nur der neue Inhaber kann sie Ihnen zurückgeben.",
+      "transferNobody": "Niemand sonst ist in Ihrer Organisation aktiv. Es gibt also niemanden, dem Sie sie übertragen könnten.",
+      "transferTo": "Neuer Inhaber",
+      "transferChoose": "Mitglied wählen",
+      "transferNoPassword": "noch kein Passwort",
+      "transferButton": "Organisation übertragen",
+      "transferring": "Wird übertragen...",
+      "transferred": "Die Organisation gehört jetzt {name}.",
+      "transferError": "Die Organisation konnte nicht übertragen werden",
+      "transferLoadError": "Die Mitglieder Ihrer Organisation konnten nicht geladen werden"
     },
     "accountSecurity": {
       "title": "Anmeldung und Sicherheit",
@@ -2360,7 +2419,7 @@
       "validationError": "Validierungsfehler: {error}",
       "searchPlaceholder": "Einstellungen suchen...",
       "searchNoResults": "Keine Einstellungen entsprechen Ihrer Suche",
-      "settingsCount": "{count} Einstellungen",
+      "settingsCount": "{count, plural, one {# Einstellung} other {# Einstellungen}}",
       "configured": "Konfiguriert",
       "configuredEnv": "Konfiguriert (env)",
       "notConfigured": "Nicht konfiguriert",
@@ -2417,15 +2476,12 @@
         "email": "E-Mail",
         "organization": "Organisation",
         "role": "Rolle",
-        "builder": "Builder",
         "status": "Status",
         "actions": "Aktionen"
       },
       "noUsers": "Keine Benutzer gefunden",
       "admin": "Admin",
       "member": "Mitglied",
-      "canBuild": "Ja",
-      "cannotBuild": "Nein",
       "active": "Aktiv",
       "inactive": "Inaktiv",
       "edit": "Bearbeiten",
@@ -2434,8 +2490,6 @@
       "nameLabel": "Name",
       "emailLabel": "E-Mail",
       "isAdmin": "Admin",
-      "canBuildPlugins": "Kann Plugins erstellen",
-      "canBuildShort": "Kann erstellen",
       "activeLabel": "Aktiv",
       "create": "Erstellen",
       "saveChanges": "Änderungen speichern",
@@ -2712,7 +2766,6 @@
         "name": "Name",
         "email": "E-Mail",
         "role": "Rolle",
-        "builder": "Builder",
         "status": "Status",
         "joined": "Beigetreten"
       },
@@ -2749,7 +2802,6 @@
       "roleMember": "Mitglied",
       "active": "Aktiv",
       "inactive": "Inaktiv",
-      "canBuild": "Builder",
       "enabled": "Aktiviert",
       "disabled": "Deaktiviert",
       "yes": "Ja",
@@ -2878,7 +2930,7 @@
     },
     "hero": {
       "viewModel": "Modell ansehen",
-      "activations": "{count} Übernahmen",
+      "activations": "{count, plural, one {# Übernahme} other {# Übernahmen}}",
       "rating": "{rating} Sterne",
       "goToSlide": "Zu Folie {number}"
     },
@@ -3104,7 +3156,7 @@
         "error": "Analyse konnte nicht berechnet werden.",
         "noSolution": "Keine Lösung zum Analysieren.",
         "notAProblem": "Diese Ausführung hat kein analysierbares flaches Modell.",
-        "bindingSummary": "{binding} von {total} Nebenbedingungen sind in dieser Lösung bindend (kein Spielraum).",
+        "bindingSummary": "{binding} von {total, plural, one {# Nebenbedingung} other {# Nebenbedingungen}} {binding, plural, one {ist} other {sind}} in dieser Lösung bindend (kein Spielraum).",
         "objectiveContributions": "Was den Zielwert treibt",
         "contribution": "Beitrag",
         "utilization": "Auslastung der Nebenbedingungen",
@@ -3257,7 +3309,7 @@
       "variablesMustHaveName": "Alle Variablen müssen einen Namen haben.",
       "bothExpressionsRequired": "Beide Zielfunktionsausdrücke sind erforderlich.",
       "noConstraintsWarning": "Keine Nebenbedingungen definiert. Das Problem könnte unbeschränkt sein.",
-      "paretoComputed": "Pareto-Front berechnet: {count} Lösungen gefunden.",
+      "paretoComputed": "Pareto-Front berechnet: {count, plural, one {# Lösung} other {# Lösungen}} gefunden.",
       "solveFailed": "Lösung fehlgeschlagen",
       "solving": "Wird gelöst...",
       "description": "Erkunden Sie <tooltip>Pareto-optimale</tooltip> Kompromisse zwischen zwei Zielfunktionen.",
@@ -3287,8 +3339,8 @@
       "loadingItems": "Laden...",
       "importButton": "Importieren",
       "importedFrom": "Importiert von: {name}",
-      "importedVariables": "{count} Variablen importiert",
-      "importedConstraints": "{count} Einschränkungen importiert",
+      "importedVariables": "{count, plural, one {# Variable} other {# Variablen}} importiert",
+      "importedConstraints": "{count, plural, one {# Einschränkung} other {# Einschränkungen}} importiert",
       "clearImport": "Import löschen",
       "importSuccess": "Problem erfolgreich von \"{name}\" importiert.",
       "importFailed": "Fehler beim Importieren des Modells.",
@@ -3651,12 +3703,12 @@
           "solved_slow": "Die Lösung dauerte {seconds} s. Für schnellere Ergebnisse verkleinern Sie das Problem oder lockern Sie die Gap-Toleranz."
         },
         "variables": {
-          "at_bounds": "{count} von {total} Variablen ({share, number, percent}) liegen auf ihren Schranken. Ein Lockern könnte die Zielfunktion verbessern.",
-          "zero_valued": "{count} von {total} Variablen ({share, number, percent}) sind in der Lösung null.",
+          "at_bounds": "{count} von {total, plural, one {# Variable} other {# Variablen}} ({share, number, percent}) {count, plural, one {liegt auf einer ihrer Schranken} other {liegen auf ihren Schranken}}. Ein Lockern könnte die Zielfunktion verbessern.",
+          "zero_valued": "{count} von {total, plural, one {# Variable} other {# Variablen}} ({share, number, percent}) {count, plural, one {ist} other {sind}} in der Lösung null.",
           "type_mix": "Variablenzusammensetzung: {mix}."
         },
         "constraints": {
-          "binding": "{count} von {total} Nebenbedingungen ({share, number, percent}) sind aktiv (in dieser Lösung bindend).",
+          "binding": "{count} von {total, plural, one {# Nebenbedingung} other {# Nebenbedingungen}} ({share, number, percent}) {count, plural, one {ist} other {sind}} aktiv (in dieser Lösung bindend).",
           "most_impactful": "Einflussreichste Nebenbedingung: „{name}“ (Schattenpreis: {shadowPrice}). Sie zu lockern würde die Zielfunktion am stärksten verbessern."
         }
       }
@@ -3819,7 +3871,7 @@
       "title": "Ausführungsverlauf",
       "noRuns": "Noch keine Ausführungen",
       "noRunsDescription": "Lösen Sie diesen Trigger aus, um hier Ergebnisse zu sehen.",
-      "showing": "Zeige {start}-{end} von {total} Ausführungen",
+      "showing": "Zeige {start}-{end} von {total, plural, one {# Ausführung} other {# Ausführungen}}",
       "loadError": "Ausführungsverlauf konnte nicht geladen werden",
       "rerunQueued": "Ausführung erfolgreich in die Warteschlange gestellt",
       "rerunError": "Erneute Ausführung fehlgeschlagen",
@@ -3851,7 +3903,7 @@
       "webhookDelivered": "Webhook zugestellt",
       "webhookYes": "Ja",
       "webhookNo": "Nein",
-      "webhookAttempts": "({count} Versuche)",
+      "webhookAttempts": "({count, plural, one {# Versuch} other {# Versuche}})",
       "createdAt": "Erstellt am",
       "errorMessage": "Fehlermeldung",
       "overrideData": "Überschreibungsdaten",
@@ -4907,7 +4959,7 @@
         "linear_only": "{solver} löst nur lineare Modelle, und dieses Modell enthält quadratische Terme. Verwenden Sie SCIP (oder die automatische Auswahl) für quadratische Modelle.",
         "quadratic_in_objective": "{solver} löst nur lineare Modelle. Die Zielfunktion enthält den quadratischen Term {term}. Verwenden Sie SCIP (oder die automatische Auswahl) für quadratische Modelle.",
         "quadratic_in_constraint": "{solver} löst nur lineare Modelle. Die Nebenbedingung {constraint} enthält den quadratischen Term {term}. Verwenden Sie SCIP (oder die automatische Auswahl) für quadratische Modelle."
-    },
+      },
       "problem": {
         "objective_undefined_variables": "Die Zielfunktion verwendet nicht deklarierte Variablen: {names}.",
         "objective_unreadable": "Die Zielfunktion ist nicht lesbar. Prüfe Operatoren und Klammern.",
@@ -4922,19 +4974,31 @@
       "multi_objective": {
         "solver_no_quadratic": "{solver} kann kein Modell mit quadratischen Termen lösen. Wähle SCIP oder Auto.",
         "solver_no_integer": "{solver} kann kein Modell mit ganzzahligen Variablen lösen. Wähle einen anderen Solver."
-    },
+      },
       "workspace": {
         "member_not_found": "Diese Person ist kein Mitglied dieses Arbeitsbereichs.",
         "own_role": "Sie können Ihre eigene Rolle nicht ändern. Bitten Sie einen anderen Admin.",
         "owner_role": "Die Rolle des Organisationsinhabers kann nicht geändert werden.",
         "owner_not_removable": "Der Organisationsinhaber kann nicht aus einem Arbeitsbereich entfernt werden.",
-        "remove_self": "Sie können sich nicht selbst entfernen. Geben Sie die Admin-Rolle zuerst jemand anderem."
+        "remove_self": "Hier können Sie sich nicht selbst entfernen. Nutzen Sie „Verlassen“ in den Einstellungen des Arbeitsbereichs.",
+        "owner_cannot_leave": "Ihnen gehört die Organisation, deshalb können Sie ihre Arbeitsbereiche nicht verlassen. Sie können den Arbeitsbereich löschen."
       },
       "account": {
-        "wrong_password": "Das Passwort ist nicht korrekt. Ihr Konto wurde nicht gelöscht."
+        "wrong_password": "Das Passwort ist nicht korrekt. Ihr Konto wurde nicht gelöscht.",
+        "transfer_ownership_first": "Ihnen gehört diese Organisation und andere Personen nutzen sie. Übertragen Sie sie zuerst einer von ihnen, oben unter „Organisation übertragen“."
       },
       "profile": {
         "name_required": "Der Anzeigename darf nicht leer sein."
+      },
+      "organization": {
+        "not_owner": "Nur der Inhaber der Organisation kann sie übertragen.",
+        "member_not_found": "Diese Person ist kein aktives Mitglied Ihrer Organisation.",
+        "wrong_password": "Das Passwort ist nicht richtig. Es hat sich nichts geändert."
+      },
+      "llm": {
+        "assistant_unavailable": "Der KI-Assistent ist hier derzeit nicht verfügbar, und ein neuer Versuch hilft nicht. Wer das KI-Konto verwaltet, muss das beheben.",
+        "service_unavailable": "Der KI-Assistent ist vorübergehend nicht verfügbar. Bitte versuchen Sie es gleich erneut.",
+        "internal_error": "Es ist ein interner Fehler aufgetreten. Bitte versuchen Sie es erneut."
       }
     }
   },
@@ -5078,7 +5142,7 @@
       "colViews": "Aufrufe",
       "colAdoptions": "Übernahmen",
       "geoUnknown": "Woher die {views} erfassten Besuche kamen, wissen wir noch nicht.",
-      "geoCoverage": "Land bekannt bei {known} von {total} Besuchen.",
+      "geoCoverage": "Land bekannt bei {known} von {total, plural, one {# Besuch} other {# Besuchen}}.",
       "loadFailed": "Deine Analytik konnte nicht geladen werden. Versuch es gleich noch einmal."
     },
     "verification": {

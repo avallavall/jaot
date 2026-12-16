@@ -333,7 +333,7 @@
     "datasetTableUnparseable": "Fix the JSON first. The table view needs valid dataset JSON.",
     "datasetTableEmpty": "No sets or params yet. Start from the skeleton or the JSON view.",
     "datasetTableMembers": "members, comma-separated",
-    "datasetTableArity": "{count} indices",
+    "datasetTableArity": "{count, plural, one {# index} other {# indices}}",
     "datasetTableValue": "value",
     "datasetTableAddRow": "Add row",
     "datasetTableRemoveRow": "Remove row",
@@ -396,7 +396,7 @@
       "cellFailed": "error",
       "cellCancelled": "stopped",
       "cellNoValue": "This solver reported no value for this metric.",
-      "winner": "{solver} leads on {metric}: best in {wins} of {total} datasets.",
+      "winner": "{solver} leads on {metric}: best in {wins} of {total, plural, one {# dataset} other {# datasets}}.",
       "hardest": "Hardest dataset: {dataset}.",
       "scope": "The times are comparable inside this matrix only: one machine, one solve at a time.",
       "machineLabel": "Measured on:",
@@ -420,7 +420,9 @@
     },
     "statsUngrounded": "The JModel source declares the shape and a dataset supplies the numbers. Bind one on the Data tab and these counts fill in.",
     "jmodelEmptyKeepsModel": "Editor empty. The model from before is still the active one",
-    "versionRestoreLabel": "Restore version {version}"
+    "versionRestoreLabel": "Restore version {version}",
+    "datasetCheckEmptySet": "Set {name} is empty",
+    "datasetCheckEmptyParam": "{name} has no values"
   },
   "common": {
     "languageSwitcher": {
@@ -615,6 +617,30 @@
         "new_review": {
           "title": "New review",
           "message": "Your model “{model}” got a review: {stars}"
+        },
+        "workspace_invited": {
+          "title": "Workspace invitation",
+          "message": "{actor} invited you to “{workspace}” with the role {role, select, admin {Admin} editor {Editor} solver {Solver} viewer {Viewer} other {{role}}}. Open the link in the email to join."
+        },
+        "workspace_joined": {
+          "title": "New member",
+          "message": "{member} joined “{workspace}” with the role {role, select, admin {Admin} editor {Editor} solver {Solver} viewer {Viewer} other {{role}}}."
+        },
+        "workspace_role_changed": {
+          "title": "Your role changed",
+          "message": "{actor} changed your role in “{workspace}” to {role, select, admin {Admin} editor {Editor} solver {Solver} viewer {Viewer} other {{role}}}."
+        },
+        "workspace_removed": {
+          "title": "Removed from a workspace",
+          "message": "{actor} removed you from “{workspace}”."
+        },
+        "workspace_deleted": {
+          "title": "Workspace deleted",
+          "message": "{actor} deleted “{workspace}”. Its models are still in your models list."
+        },
+        "ownership_received": {
+          "title": "The organization is yours",
+          "message": "{actor} made you the owner of “{organization}”."
         }
       }
     },
@@ -665,7 +691,7 @@
       "skillExpertSubtext": "Minimal guidance, maximum speed"
     },
     "filters": {
-      "filtersActive": "{count} filters active",
+      "filtersActive": "{count, plural, one {# filter active} other {# filters active}}",
       "clearFilters": "Clear filters"
     },
     "categories": {
@@ -747,7 +773,7 @@
       "planMeta": "{units} units · {solver}, proven optimal",
       "bindingHeading": "What runs out",
       "perUnit": "{margin} / unit",
-      "units": "{count} units",
+      "units": "{count, plural, one {# unit} other {# units}}",
       "totalMargin": "Contribution margin",
       "floorMet": "{actual} shipped, {required} required",
       "binding": "at capacity",
@@ -1272,7 +1298,8 @@
       "contactSupport": "<link>Contact us</link> if you need an account.",
       "backToLogin": "Back to login",
       "inviteNotice": "You are joining a team. Your account will belong to the organization that invited you, so there is no organization to name.",
-      "joinedWorkspace": "Account created. You have joined the workspace."
+      "joinedWorkspace": "Account created. You have joined the workspace.",
+      "inviteNoticeNamed": "You are joining {workspace}, a workspace of {organization}, with the role {role}. Your account will belong to {organization}."
     },
     "passwordStrength": {
       "weak": "Weak",
@@ -1335,8 +1362,7 @@
       "processing": "Processing your invite...",
       "accepting": "Accepting invite...",
       "successTitle": "You're in!",
-      "successMessage": "You've successfully joined the workspace. You can now collaborate with your team.",
-      "goToWorkspaces": "Go to Workspaces",
+      "successMessage": "You joined {workspace} with the role {role}.",
       "errorTitle": "Invite not valid",
       "errorMessage": "This invite link may have expired, been revoked, or already been used.",
       "goToDashboard": "Go to Dashboard",
@@ -1345,7 +1371,14 @@
       "invitedTitle": "You have been invited to a workspace",
       "invitedMessage": "New to JAOT? Create an account: it joins the team that invited you. If you already have an account in that organization, sign in.",
       "createAccount": "Create an account",
-      "signOutAndCreate": "Sign out and create an account"
+      "signOutAndCreate": "Sign out and create an account",
+      "confirmTitle": "Join {workspace}?",
+      "confirmMessage": "You will join this workspace of {organization} with the role {role}.",
+      "joinButton": "Join workspace",
+      "notNow": "Not now",
+      "alreadyTitle": "You are already a member",
+      "alreadyMessage": "You already belong to {workspace}, with the role {role}.",
+      "openWorkspace": "Open the workspace"
     },
     "emailBanner": {
       "message": "Please verify your email address. Check your inbox for a verification link.",
@@ -1374,10 +1407,10 @@
       "updated": "Updated {date}",
       "today": "Today",
       "yesterday": "Yesterday",
-      "daysAgo": "{count} days ago",
+      "daysAgo": "{count, plural, one {# day ago} other {# days ago}}",
       "importInvalid": "Invalid optimization problem. Variables or objective are missing.",
       "importNotRepresentable": "This model can't be drawn exactly on the visual canvas (nonlinear or unsupported expressions). Import it into a studio project instead.",
-      "importSuccess": "Imported {count} nodes.",
+      "importSuccess": "Imported {count, plural, one {# node} other {# nodes}}.",
       "importParseFailed": "Could not parse the model file. Supported formats: JSON, MPS, LP, CIP.",
       "emptyTitle": "No documents yet",
       "emptyDescription": "The visual builder lets you design optimization models by dragging and connecting variables, constraints, and objectives. Start with the AI assistant for a quick head start.",
@@ -1419,7 +1452,7 @@
       "saveFailed": "Failed to save. Please try again.",
       "importInvalid": "Invalid optimization problem JSON. Variables or objective are missing.",
       "importNotRepresentable": "This model can't be drawn exactly on the visual canvas (nonlinear or unsupported expressions). Import it into a studio project instead.",
-      "importSuccess": "Imported {count} nodes.",
+      "importSuccess": "Imported {count, plural, one {# node} other {# nodes}}.",
       "importParseFailed": "Could not parse JSON file. Ensure it is a valid OptimizationProblem.",
       "restoreTitle": "Restore this version?",
       "restoreDescription": "Restoring will apply these changes to your canvas:",
@@ -1517,7 +1550,7 @@
       "subtitle": "Solve common optimization problems with pre-built templates",
       "noTemplates": "No templates available.",
       "useTemplate": "Use Template",
-      "solves": "{count} solves",
+      "solves": "{count, plural, one {# solve} other {# solves}}",
       "new": "New",
       "categories": {
         "advertising_media": "Advertising & Media",
@@ -1707,7 +1740,7 @@
         "fixIssues": "Fix {count} {count, plural, one {issue} other {issues}} before accepting",
         "noVariables": "No variables defined",
         "noConstraints": "No constraints defined",
-        "subjectTo": "Subject to ({count} constraints)",
+        "subjectTo": "Subject to ({count, plural, one {# constraint} other {# constraints}})",
         "variableColumns": {
           "name": "Name",
           "type": "Type",
@@ -1736,7 +1769,9 @@
         "contentModeration": "Your message was rejected by content moderation. Please rephrase and try again.",
         "parametricUnsupported": "Parametric formulations are not yet supported for this action.",
         "assistantPaused": "The AI assistant is taking a short break: this platform's monthly AI budget has been reached. It will be back at the start of next month.",
-        "modelTooLarge": "This model is too large for the AI assistant to work on. You can still edit and solve it in the studio."
+        "modelTooLarge": "This model is too large for the AI assistant to work on. You can still edit and solve it in the studio.",
+        "assistantUnavailable": "The AI assistant is not available here at the moment, and trying again will not help. Whoever manages the AI account has to fix it.",
+        "assistantUnavailableManager": "The AI provider cannot be used: the account has no credit, or its key is missing or wrong. Check the key and the credit of the Anthropic account."
       },
       "validation": {
         "errors": "{count, plural, one {# error} other {# errors}}"
@@ -1749,8 +1784,8 @@
         "supportedFormats": "PDF, CSV, or TXT (max 10MB)",
         "uploading": "Uploading...",
         "uploadFailed": "Upload failed: {error}",
-        "chars": "{count} characters",
-        "estimatedTokens": "~{count} tokens",
+        "chars": "{count, plural, one {# character} other {# characters}}",
+        "estimatedTokens": "~{count, plural, one {# token} other {# tokens}}",
         "remove": "Remove attachment",
         "replace": "File replaced",
         "fileTooLarge": "File is too large. Maximum size is 10MB.",
@@ -1773,7 +1808,6 @@
       "administrator": "Administrator",
       "user": "User",
       "permissions": "Permissions",
-      "canBuildPlugins": "Can build plugins",
       "standard": "Standard",
       "quickLinks": "Quick Links",
       "executions": "Executions",
@@ -1885,7 +1919,9 @@
         "trigger_fire": "Trigger Fired",
         "trigger_schedule_create": "Schedule Created",
         "trigger_schedule_update": "Schedule Updated",
-        "trigger_schedule_delete": "Schedule Deleted"
+        "trigger_schedule_delete": "Schedule Deleted",
+        "member_leave": "Member Left",
+        "workspace_delete": "Workspace Deleted"
       }
     },
     "myProfile": {
@@ -2015,7 +2051,19 @@
       "adminOnlySettings": "Your role ({role}) does not allow managing workspace settings. Contact your workspace admin to get the Admin role.",
       "settingsSaved": "Workspace settings saved",
       "loadError": "Failed to load workspace",
-      "saveError": "Failed to save settings"
+      "saveError": "Failed to save settings",
+      "leaveTitle": "Leave this workspace",
+      "leaveDescription": "You lose access to the workspace and to the models in it, including the ones you made. They stay here for the rest of the team.",
+      "leaveButton": "Leave workspace",
+      "leaveConfirm": "Leave “{name}”? To come back you need an invite.",
+      "left": "You left “{name}”",
+      "leaveError": "Could not leave the workspace",
+      "deleteTitle": "Delete this workspace",
+      "deleteDescription": "The workspace disappears for everyone and its invites stop working. Its models, runs and triggers are not deleted: whoever could open them still finds them in the models list.",
+      "deleteButton": "Delete workspace",
+      "deleteConfirm": "Delete “{name}” for everyone? You cannot undo this.",
+      "deleted": "“{name}” was deleted",
+      "deleteError": "Could not delete the workspace"
     },
     "switchPrompt": {
       "title": "Switch Workspace?",
@@ -2105,7 +2153,18 @@
       "deletePasswordPlaceholder": "Enter your password",
       "permanentlyDelete": "Permanently Delete Account",
       "deleting": "Deleting...",
-      "deleteError": "Failed to delete account"
+      "deleteError": "Failed to delete account",
+      "transferTitle": "Transfer the organization",
+      "transferDescription": "You own {organization}. Another member can take it over. You stay as a member, and only the new owner can give it back.",
+      "transferNobody": "Nobody else is active in your organization, so there is nobody to transfer it to.",
+      "transferTo": "New owner",
+      "transferChoose": "Choose a member",
+      "transferNoPassword": "no password yet",
+      "transferButton": "Transfer organization",
+      "transferring": "Transferring...",
+      "transferred": "{name} owns the organization now.",
+      "transferError": "Could not transfer the organization",
+      "transferLoadError": "Could not load the members of your organization"
     },
     "accountSecurity": {
       "title": "Sign-in and security",
@@ -2360,7 +2419,7 @@
       "validationError": "Validation error: {error}",
       "searchPlaceholder": "Search settings...",
       "searchNoResults": "No settings match your search",
-      "settingsCount": "{count} settings",
+      "settingsCount": "{count, plural, one {# setting} other {# settings}}",
       "configured": "Configured",
       "configuredEnv": "Configured (env)",
       "notConfigured": "Not Configured",
@@ -2417,15 +2476,12 @@
         "email": "Email",
         "organization": "Organization",
         "role": "Role",
-        "builder": "Builder",
         "status": "Status",
         "actions": "Actions"
       },
       "noUsers": "No users found",
       "admin": "Admin",
       "member": "Member",
-      "canBuild": "Yes",
-      "cannotBuild": "No",
       "active": "Active",
       "inactive": "Inactive",
       "edit": "Edit",
@@ -2434,8 +2490,6 @@
       "nameLabel": "Name",
       "emailLabel": "Email",
       "isAdmin": "Admin",
-      "canBuildPlugins": "Can Build Plugins",
-      "canBuildShort": "Can Build",
       "activeLabel": "Active",
       "create": "Create",
       "saveChanges": "Save Changes",
@@ -2712,7 +2766,6 @@
         "name": "Name",
         "email": "Email",
         "role": "Role",
-        "builder": "Builder",
         "status": "Status",
         "joined": "Joined"
       },
@@ -2749,7 +2802,6 @@
       "roleMember": "Member",
       "active": "Active",
       "inactive": "Inactive",
-      "canBuild": "Builder",
       "enabled": "Enabled",
       "disabled": "Disabled",
       "yes": "Yes",
@@ -2776,7 +2828,7 @@
     "viewFullCatalog": "View Full Catalog",
     "hero": {
       "viewModel": "View Model",
-      "activations": "{count} adoptions",
+      "activations": "{count, plural, one {# adoption} other {# adoptions}}",
       "rating": "{rating} stars",
       "goToSlide": "Go to slide {number}"
     },
@@ -3132,7 +3184,7 @@
         "error": "Could not compute the analysis.",
         "noSolution": "No solution to analyze.",
         "notAProblem": "This execution has no analyzable flat model.",
-        "bindingSummary": "{binding} of {total} constraints are binding in this solution (no slack).",
+        "bindingSummary": "{binding} of {total, plural, one {# constraint} other {# constraints}} {binding, plural, one {is} other {are}} binding in this solution (no slack).",
         "objectiveContributions": "What drives the objective",
         "contribution": "Contribution",
         "utilization": "Constraint utilization",
@@ -3282,7 +3334,7 @@
       "variablesMustHaveName": "All variables must have a name.",
       "bothExpressionsRequired": "Both objective expressions are required.",
       "noConstraintsWarning": "No constraints defined. The problem may be unbounded.",
-      "paretoComputed": "Pareto front computed: {count} solutions found.",
+      "paretoComputed": "Pareto front computed: {count, plural, one {# solution} other {# solutions}} found.",
       "solveFailed": "Solve failed",
       "solving": "Solving...",
       "description": "Explore <tooltip>Pareto-optimal</tooltip> trade-offs between two objectives.",
@@ -3312,8 +3364,8 @@
       "loadingItems": "Loading...",
       "importButton": "Import",
       "importedFrom": "Imported from: {name}",
-      "importedVariables": "{count} variables imported",
-      "importedConstraints": "{count} constraints imported",
+      "importedVariables": "{count, plural, one {# variable} other {# variables}} imported",
+      "importedConstraints": "{count, plural, one {# constraint} other {# constraints}} imported",
       "clearImport": "Clear import",
       "importSuccess": "Problem imported successfully from \"{name}\".",
       "importFailed": "Failed to import model.",
@@ -3651,12 +3703,12 @@
           "solved_slow": "Solve took {seconds}s. For faster results, consider reducing the problem size or relaxing gap tolerance."
         },
         "variables": {
-          "at_bounds": "{count} of {total} variables ({share, number, percent}) are at their bounds. Relaxing these bounds could improve the objective.",
-          "zero_valued": "{count} of {total} variables ({share, number, percent}) are zero in the solution.",
+          "at_bounds": "{count} of {total, plural, one {# variable} other {# variables}} ({share, number, percent}) {count, plural, one {is at one of its bounds. Relaxing it} other {are at their bounds. Relaxing these bounds}} could improve the objective.",
+          "zero_valued": "{count} of {total, plural, one {# variable} other {# variables}} ({share, number, percent}) {count, plural, one {is} other {are}} zero in the solution.",
           "type_mix": "Variable mix: {mix}."
         },
         "constraints": {
-          "binding": "{count} of {total} constraints ({share, number, percent}) are binding (active in this solution).",
+          "binding": "{count} of {total, plural, one {# constraint} other {# constraints}} ({share, number, percent}) {count, plural, one {is} other {are}} binding (active in this solution).",
           "most_impactful": "Most impactful constraint: “{name}” (shadow price: {shadowPrice}). Relaxing this constraint would most improve the objective."
         }
       }
@@ -3819,7 +3871,7 @@
       "title": "Run History",
       "noRuns": "No runs yet",
       "noRunsDescription": "Fire this trigger to see results here.",
-      "showing": "Showing {start}-{end} of {total} runs",
+      "showing": "Showing {start}-{end} of {total, plural, one {# run} other {# runs}}",
       "loadError": "Failed to load run history",
       "rerunQueued": "Run queued successfully",
       "rerunError": "Failed to rerun",
@@ -3851,7 +3903,7 @@
       "webhookDelivered": "Webhook Delivered",
       "webhookYes": "Yes",
       "webhookNo": "No",
-      "webhookAttempts": "({count} attempts)",
+      "webhookAttempts": "({count, plural, one {# attempt} other {# attempts}})",
       "createdAt": "Created At",
       "errorMessage": "Error Message",
       "overrideData": "Override Data",
@@ -4907,7 +4959,7 @@
         "linear_only": "{solver} solves linear models only, and this model has quadratic terms. Use SCIP (or automatic selection) for quadratic models.",
         "quadratic_in_objective": "{solver} solves linear models only. The objective has the quadratic term {term}. Use SCIP (or automatic selection) for quadratic models.",
         "quadratic_in_constraint": "{solver} solves linear models only. Constraint {constraint} has the quadratic term {term}. Use SCIP (or automatic selection) for quadratic models."
-    },
+      },
       "problem": {
         "objective_undefined_variables": "The objective uses variables that are not declared: {names}.",
         "objective_unreadable": "The objective cannot be read. Check its operators and parentheses.",
@@ -4922,19 +4974,31 @@
       "multi_objective": {
         "solver_no_quadratic": "{solver} cannot solve a model with quadratic terms. Choose SCIP or Auto.",
         "solver_no_integer": "{solver} cannot solve a model with integer variables. Choose another solver."
-    },
+      },
       "workspace": {
         "member_not_found": "This person is not a member of this workspace.",
         "own_role": "You cannot change your own role. Ask another admin.",
         "owner_role": "The organization owner's role cannot be changed.",
         "owner_not_removable": "The organization owner cannot be removed from a workspace.",
-        "remove_self": "You cannot remove yourself. Give the admin role to someone else first."
+        "remove_self": "You cannot remove yourself here. Use “Leave workspace” in its settings.",
+        "owner_cannot_leave": "You own the organization, so you cannot leave its workspaces. You can delete the workspace instead."
       },
       "account": {
-        "wrong_password": "That password is not correct. Your account has not been deleted."
+        "wrong_password": "That password is not correct. Your account has not been deleted.",
+        "transfer_ownership_first": "You own this organization and other people use it. Transfer it to one of them first, in “Transfer the organization” above."
       },
       "profile": {
         "name_required": "The display name cannot be empty."
+      },
+      "organization": {
+        "not_owner": "Only the owner of the organization can transfer it.",
+        "member_not_found": "That person is not an active member of your organization.",
+        "wrong_password": "That password is not correct. Nothing has changed."
+      },
+      "llm": {
+        "assistant_unavailable": "The AI assistant is not available here at the moment, and trying again will not help. Whoever manages the AI account has to fix it.",
+        "service_unavailable": "The AI assistant is temporarily unavailable. Please try again in a moment.",
+        "internal_error": "Something went wrong on our side. Please try again."
       }
     }
   },
@@ -5078,7 +5142,7 @@
       "colViews": "Views",
       "colAdoptions": "Adoptions",
       "geoUnknown": "We don't know where the {views} recorded visits came from yet.",
-      "geoCoverage": "Country known for {known} of {total} visits.",
+      "geoCoverage": "Country known for {known} of {total, plural, one {# visit} other {# visits}}.",
       "loadFailed": "Could not load your analytics. Try again in a moment."
     },
     "verification": {

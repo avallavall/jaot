@@ -100,6 +100,32 @@ function messageKeyAndValues(
         values: { model: modelName, stars: "★".repeat(Math.max(0, Math.round(rating))) },
       };
     }
+    case "workspace_invited":
+    case "workspace_role_changed":
+    case "workspace_removed":
+    case "workspace_deleted": {
+      const workspace = text(data, "workspace_name");
+      const actor = text(data, "actor_name");
+      if (!workspace || !actor) return null;
+      const role = text(data, "role");
+      return {
+        key: `${notification.type}.message`,
+        values: { workspace, actor, ...(role ? { role } : {}) },
+      };
+    }
+    case "workspace_joined": {
+      const workspace = text(data, "workspace_name");
+      const member = text(data, "member_name");
+      const role = text(data, "role");
+      if (!workspace || !member || !role) return null;
+      return { key: "workspace_joined.message", values: { workspace, member, role } };
+    }
+    case "ownership_received": {
+      const organization = text(data, "organization_name");
+      const actor = text(data, "actor_name");
+      if (!organization || !actor) return null;
+      return { key: "ownership_received.message", values: { organization, actor } };
+    }
     default:
       return null;
   }

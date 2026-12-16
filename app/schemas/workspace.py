@@ -183,3 +183,15 @@ class InviteAcceptResponse(BaseModel):
     message: str
     workspace_id: str
     role: str
+    already_member: bool = False
+
+
+class InvitePreviewResponse(BaseModel):
+    """What an invite leads to, shown before the person joins."""
+
+    workspace_id: str
+    workspace_name: str
+    organization_name: str
+    #: The role the invite gives, or the one the person already holds.
+    role: str
+    already_member: bool

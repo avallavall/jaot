@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MemberTable } from "@/components/workspaces/MemberTable";
 import { InviteDialog } from "@/components/workspaces/InviteDialog";
+import { WorkspaceDangerZone } from "@/components/workspaces/WorkspaceDangerZone";
 import {
   Tooltip,
   TooltipContent,
@@ -211,6 +212,7 @@ export default function WorkspaceDetailPage({ params }: WorkspaceDetailPageProps
                 {t("adminOnlySettings", { role: roleName })}
               </div>
             )}
+            <WorkspaceDangerZone workspaceId={workspaceId} workspaceName={workspace.name} />
           </TabsContent>
         </Tabs>
 

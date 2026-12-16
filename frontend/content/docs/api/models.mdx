@@ -173,6 +173,7 @@ Create a new blank model project.
 | `name` | string | No | Project name (default `"Untitled Project"`, at most 255 characters) |
 | `description` | string | No | Project description |
 | `workspace_id` | string | No | Workspace to attach the project to (see [Workspaces](/docs/api/workspaces)) |
+| `reuse_blank` | boolean | No | Get your own last blank project back when nothing was ever saved in it, instead of one more. The answer is then **200** |
 
 Returns **201** with the project (id prefixed `mp_`).
 
@@ -194,6 +195,7 @@ List your organization's model projects (newest-updated first). The list is org-
 | `workspace_id` | string | -- | Filter by workspace |
 | `q` | string | -- | Search in name/description |
 | `mine` | boolean | false | Only projects created by the current user |
+| `include_blank` | boolean | true | `false` leaves out projects nothing was ever saved in |
 | `skip` | integer | 0 | Pagination offset |
 | `limit` | integer | 50 | Page size (max 500) |
 

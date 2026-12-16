@@ -27,6 +27,13 @@ class NotificationType(str, Enum):
     # Author experience events
     NEW_REVIEW = "new_review"
     MODEL_ACTIVATED = "model_activated"
+    # Team events (app/services/team_notifications.py)
+    WORKSPACE_INVITED = "workspace_invited"
+    WORKSPACE_JOINED = "workspace_joined"
+    WORKSPACE_ROLE_CHANGED = "workspace_role_changed"
+    WORKSPACE_REMOVED = "workspace_removed"
+    WORKSPACE_DELETED = "workspace_deleted"
+    OWNERSHIP_RECEIVED = "ownership_received"
 
 
 class NotificationChannel(str, Enum):

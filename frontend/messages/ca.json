@@ -333,7 +333,7 @@
     "datasetTableUnparseable": "Arregla primer el JSON. La vista de taula necessita un dataset JSON vàlid.",
     "datasetTableEmpty": "Encara no hi ha sets ni params. Comença per l'esquelet o la vista JSON.",
     "datasetTableMembers": "membres, separats per comes",
-    "datasetTableArity": "{count} índexs",
+    "datasetTableArity": "{count, plural, one {# índex} other {# índexs}}",
     "datasetTableValue": "valor",
     "datasetTableAddRow": "Afegir fila",
     "datasetTableRemoveRow": "Treure fila",
@@ -396,7 +396,7 @@
       "cellFailed": "error",
       "cellCancelled": "aturada",
       "cellNoValue": "Aquest solver no ha donat cap valor per a aquesta mètrica.",
-      "winner": "{solver} va al davant en {metric}: el millor en {wins} de {total} conjunts de dades.",
+      "winner": "{solver} va al davant en {metric}: el millor en {wins} de {total, plural, one {# conjunt de dades} other {# conjunts de dades}}.",
       "hardest": "Conjunt de dades més dur: {dataset}.",
       "scope": "Els temps només es poden comparar dins d'aquesta matriu: una màquina i una resolució cada vegada.",
       "machineLabel": "Mesurat a:",
@@ -420,7 +420,9 @@
     },
     "statsUngrounded": "El codi JModel declara la forma i un conjunt de dades hi posa els nombres. Enllaça'n un a la pestanya Dades i aquests comptatges s'omplen.",
     "jmodelEmptyKeepsModel": "Editor buit. El model d'abans continua sent l'actiu",
-    "versionRestoreLabel": "Restaura la versió {version}"
+    "versionRestoreLabel": "Restaura la versió {version}",
+    "datasetCheckEmptySet": "El set {name} és buit",
+    "datasetCheckEmptyParam": "{name} no té valors"
   },
   "common": {
     "languageSwitcher": {
@@ -615,6 +617,30 @@
         "new_review": {
           "title": "Ressenya nova",
           "message": "El teu model «{model}» ha rebut una ressenya: {stars}"
+        },
+        "workspace_invited": {
+          "title": "Invitació a un espai de treball",
+          "message": "{actor} t’ha convidat a «{workspace}» amb el rol {role, select, admin {Administrador} editor {Editor} solver {Solucionador} viewer {Visualitzador} other {{role}}}. Obre l’enllaç del correu per unir-t’hi."
+        },
+        "workspace_joined": {
+          "title": "Nou membre",
+          "message": "{member} s’ha unit a «{workspace}» amb el rol {role, select, admin {Administrador} editor {Editor} solver {Solucionador} viewer {Visualitzador} other {{role}}}."
+        },
+        "workspace_role_changed": {
+          "title": "El teu rol ha canviat",
+          "message": "{actor} ha canviat el teu rol a «{workspace}» a {role, select, admin {Administrador} editor {Editor} solver {Solucionador} viewer {Visualitzador} other {{role}}}."
+        },
+        "workspace_removed": {
+          "title": "T’han tret d’un espai de treball",
+          "message": "{actor} t’ha tret de «{workspace}»."
+        },
+        "workspace_deleted": {
+          "title": "Espai de treball eliminat",
+          "message": "{actor} ha eliminat «{workspace}». Els seus models continuen a la teva llista de models."
+        },
+        "ownership_received": {
+          "title": "L’organització és teva",
+          "message": "{actor} t’ha traspassat «{organization}»."
         }
       }
     },
@@ -665,7 +691,7 @@
       "skillExpertSubtext": "Mínima guia, màxima velocitat"
     },
     "filters": {
-      "filtersActive": "{count} filtres actius",
+      "filtersActive": "{count, plural, one {# filtre actiu} other {# filtres actius}}",
       "clearFilters": "Esborra filtres"
     },
     "categories": {
@@ -747,7 +773,7 @@
       "planMeta": "{units} unitats · {solver}, òptim demostrat",
       "bindingHeading": "Què s'esgota",
       "perUnit": "{margin} / unitat",
-      "units": "{count} unitats",
+      "units": "{count, plural, one {# unitat} other {# unitats}}",
       "totalMargin": "Marge de contribució",
       "floorMet": "{actual} lliurades, {required} exigides",
       "binding": "al límit",
@@ -1272,7 +1298,8 @@
       "contactSupport": "<link>Contacta amb nosaltres</link> si necessites un compte.",
       "backToLogin": "Tornar a l'inici de sessió",
       "inviteNotice": "T'uneixes a un equip. El teu compte pertanyerà a l'organització que t'ha convidat, així que no cal posar nom a cap organització.",
-      "joinedWorkspace": "Compte creat. T'has unit a l'espai de treball."
+      "joinedWorkspace": "Compte creat. T'has unit a l'espai de treball.",
+      "inviteNoticeNamed": "T’uneixes a {workspace}, un espai de treball de {organization}, amb el rol {role}. El teu compte pertanyerà a {organization}."
     },
     "passwordStrength": {
       "weak": "Feble",
@@ -1335,8 +1362,7 @@
       "processing": "Processant la teva invitació...",
       "accepting": "Acceptant invitació...",
       "successTitle": "Ja hi ets!",
-      "successMessage": "T'has unit a l'espai de treball correctament. Ja pots col·laborar amb el teu equip.",
-      "goToWorkspaces": "Anar als espais de treball",
+      "successMessage": "T’has unit a {workspace} amb el rol {role}.",
       "errorTitle": "Invitació no vàlida",
       "errorMessage": "Aquest enllaç d'invitació pot haver expirat, estat revocat o ja utilitzat.",
       "goToDashboard": "Anar al tauler",
@@ -1345,7 +1371,14 @@
       "invitedTitle": "T'han convidat a un espai de treball",
       "invitedMessage": "Nou a JAOT? Crea un compte: s'uneix a l'equip que t'ha convidat. Si ja tens un compte en aquella organització, inicia la sessió.",
       "createAccount": "Crear un compte",
-      "signOutAndCreate": "Tancar la sessió i crear un compte"
+      "signOutAndCreate": "Tancar la sessió i crear un compte",
+      "confirmTitle": "Vols unir-te a {workspace}?",
+      "confirmMessage": "T’uniràs a aquest espai de treball de {organization} amb el rol {role}.",
+      "joinButton": "Unir-m’hi",
+      "notNow": "Ara no",
+      "alreadyTitle": "Ja n’ets membre",
+      "alreadyMessage": "Ja formes part de {workspace}, amb el rol {role}.",
+      "openWorkspace": "Obrir l’espai de treball"
     },
     "emailBanner": {
       "message": "Verifica el teu correu electrònic. Busca l'enllaç de verificació a la teva safata d'entrada.",
@@ -1374,10 +1407,10 @@
       "updated": "Actualitzat {date}",
       "today": "Avui",
       "yesterday": "Ahir",
-      "daysAgo": "Fa {count} dies",
+      "daysAgo": "{count, plural, one {Fa # dia} other {Fa # dies}}",
       "importInvalid": "Problema d'optimització no vàlid. Falten variables o objectiu.",
       "importNotRepresentable": "Aquest model no es pot dibuixar exactament al llenç visual (expressions no lineals o no suportades). Importa'l en un projecte de l'estudi.",
-      "importSuccess": "S'han importat {count} nodes.",
+      "importSuccess": "{count, plural, one {S’ha importat # node} other {S’han importat # nodes}}.",
       "importParseFailed": "No s'ha pogut analitzar el fitxer de model. Formats admesos: JSON, MPS, LP, CIP.",
       "emptyTitle": "Encara no hi ha documents",
       "emptyDescription": "El constructor visual us permet dissenyar models d'optimització arrossegant i connectant variables, restriccions i objectius. Comenceu amb l'assistent d'IA per un inici ràpid.",
@@ -1417,7 +1450,7 @@
       "saveFailed": "Error en desar. Si us plau, torneu-ho a provar.",
       "importInvalid": "JSON de problema d'optimització no vàlid. Falten variables o objectiu.",
       "importNotRepresentable": "Aquest model no es pot dibuixar exactament al llenç visual (expressions no lineals o no suportades). Importa'l en un projecte de l'estudi.",
-      "importSuccess": "S'han importat {count} nodes.",
+      "importSuccess": "{count, plural, one {S’ha importat # node} other {S’han importat # nodes}}.",
       "importParseFailed": "No s'ha pogut analitzar el fitxer JSON. Assegureu-vos que sigui un OptimizationProblem vàlid.",
       "restoreTitle": "Restaurar aquesta versió?",
       "restoreDescription": "La restauració aplicarà aquests canvis al vostre llenç:",
@@ -1517,7 +1550,7 @@
       "subtitle": "Resol problemes comuns d'optimització amb plantilles predefinides",
       "noTemplates": "No hi ha plantilles disponibles.",
       "useTemplate": "Utilitzar Plantilla",
-      "solves": "{count} resolucions",
+      "solves": "{count, plural, one {# resolució} other {# resolucions}}",
       "new": "Nou",
       "categories": {
         "advertising_media": "Publicitat i mitjans",
@@ -1690,7 +1723,7 @@
         "fixIssues": "Corregiu {count} {count, plural, one {problema} other {problemes}} abans d'acceptar",
         "noVariables": "No hi ha variables definides",
         "noConstraints": "No hi ha restriccions definides",
-        "subjectTo": "Subjecte a ({count} restriccions)",
+        "subjectTo": "Subjecte a ({count, plural, one {# restricció} other {# restriccions}})",
         "variableColumns": {
           "name": "Nom",
           "type": "Tipus",
@@ -1719,7 +1752,9 @@
         "contentModeration": "El vostre missatge ha estat rebutjat pel filtre de contingut. Reformuleu-lo i torneu-ho a provar.",
         "parametricUnsupported": "Les formulacions paramètriques encara no s'admeten per a aquesta acció.",
         "assistantPaused": "L'assistent d'IA es pren un descans: s'ha arribat al pressupost mensual d'IA d'aquesta plataforma. Tornarà a principis del mes que ve.",
-        "modelTooLarge": "Aquest model és massa gran perquè l'assistent d'IA hi pugui treballar. El pots continuar editant i resolent a l'estudi."
+        "modelTooLarge": "Aquest model és massa gran perquè l'assistent d'IA hi pugui treballar. El pots continuar editant i resolent a l'estudi.",
+        "assistantUnavailable": "L’assistent d’IA no està disponible aquí ara mateix, i tornar-ho a provar no servirà de res. Ho ha d’arreglar qui gestiona el compte d’IA.",
+        "assistantUnavailableManager": "No es pot fer servir el proveïdor d’IA: el compte no té saldo, o falta la clau o no és correcta. Revisa la clau i el saldo del compte d’Anthropic."
       },
       "validation": {
         "errors": "{count, plural, one {# error} other {# errors}}"
@@ -1732,8 +1767,8 @@
         "supportedFormats": "PDF, CSV o TXT (màx. 10MB)",
         "uploading": "Pujant...",
         "uploadFailed": "Error en pujar: {error}",
-        "chars": "{count} caràcters",
-        "estimatedTokens": "~{count} tokens",
+        "chars": "{count, plural, one {# caràcter} other {# caràcters}}",
+        "estimatedTokens": "~{count, plural, one {# token} other {# tokens}}",
         "remove": "Eliminar adjunt",
         "replace": "Fitxer reemplaçat",
         "fileTooLarge": "El fitxer és massa gran. La mida màxima és 10MB.",
@@ -1773,7 +1808,6 @@
       "administrator": "Administrador",
       "user": "Usuari",
       "permissions": "Permisos",
-      "canBuildPlugins": "Pot crear connectors",
       "standard": "Estàndard",
       "quickLinks": "Enllaços Ràpids",
       "executions": "Execucions",
@@ -1885,7 +1919,9 @@
         "trigger_fire": "Disparador executat",
         "trigger_schedule_create": "Programació creada",
         "trigger_schedule_update": "Programació actualitzada",
-        "trigger_schedule_delete": "Programació eliminada"
+        "trigger_schedule_delete": "Programació eliminada",
+        "member_leave": "Membre ha sortit",
+        "workspace_delete": "Espai de treball eliminat"
       }
     },
     "myProfile": {
@@ -2015,7 +2051,19 @@
       "adminOnlySettings": "El teu rol ({role}) no permet gestionar la configuració de l'espai de treball. Demana a l'admin de l'espai de treball el rol d'Admin.",
       "settingsSaved": "Configuració de l'espai de treball desada",
       "loadError": "Error en carregar l'espai de treball",
-      "saveError": "Error en desar la configuració"
+      "saveError": "Error en desar la configuració",
+      "leaveTitle": "Sortir d’aquest espai de treball",
+      "leaveDescription": "Perds l’accés a l’espai de treball i als seus models, també als que has creat tu. Es queden aquí per a la resta de l’equip.",
+      "leaveButton": "Sortir",
+      "leaveConfirm": "Vols sortir de «{name}»? Per tornar-hi et caldrà una invitació.",
+      "left": "Has sortit de «{name}»",
+      "leaveError": "No s’ha pogut sortir de l’espai de treball",
+      "deleteTitle": "Eliminar aquest espai de treball",
+      "deleteDescription": "L’espai de treball desapareix per a tothom i les seves invitacions deixen de funcionar. Els seus models, execucions i triggers no s’esborren: qui els podia obrir els continua trobant a la llista de models.",
+      "deleteButton": "Eliminar l’espai de treball",
+      "deleteConfirm": "Vols eliminar «{name}» per a tothom? No es pot desfer.",
+      "deleted": "S’ha eliminat «{name}»",
+      "deleteError": "No s’ha pogut eliminar l’espai de treball"
     },
     "switchPrompt": {
       "title": "Canviar d'Espai de Treball?",
@@ -2105,7 +2153,18 @@
       "deletePasswordPlaceholder": "Introduïu la vostra contrasenya",
       "permanentlyDelete": "Eliminar Compte Permanentment",
       "deleting": "Eliminant...",
-      "deleteError": "Error en eliminar el compte"
+      "deleteError": "Error en eliminar el compte",
+      "transferTitle": "Traspassar l’organització",
+      "transferDescription": "Ets el propietari de {organization}. La pots traspassar a un altre membre. Tu en continuaràs sent membre, i només el nou propietari te la podrà tornar.",
+      "transferNobody": "No hi ha ningú més actiu a la teva organització, així que no hi ha a qui traspassar-la.",
+      "transferTo": "Nou propietari",
+      "transferChoose": "Tria un membre",
+      "transferNoPassword": "encara sense contrasenya",
+      "transferButton": "Traspassar l’organització",
+      "transferring": "Traspassant...",
+      "transferred": "Ara el propietari de l’organització és {name}.",
+      "transferError": "No s’ha pogut traspassar l’organització",
+      "transferLoadError": "No s’han pogut carregar els membres de la teva organització"
     },
     "accountSecurity": {
       "title": "Inici de sessió i seguretat",
@@ -2360,7 +2419,7 @@
       "validationError": "Error de validació: {error}",
       "searchPlaceholder": "Cercar configuracions...",
       "searchNoResults": "Cap configuració coincideix amb la cerca",
-      "settingsCount": "{count} configuracions",
+      "settingsCount": "{count, plural, one {# configuració} other {# configuracions}}",
       "configured": "Configurat",
       "configuredEnv": "Configurat (env)",
       "notConfigured": "No configurat",
@@ -2417,15 +2476,12 @@
         "email": "Correu electrònic",
         "organization": "Organització",
         "role": "Rol",
-        "builder": "Constructor",
         "status": "Estat",
         "actions": "Accions"
       },
       "noUsers": "No s'han trobat usuaris",
       "admin": "Administrador",
       "member": "Membre",
-      "canBuild": "Sí",
-      "cannotBuild": "No",
       "active": "Actiu",
       "inactive": "Inactiu",
       "edit": "Editar",
@@ -2434,8 +2490,6 @@
       "nameLabel": "Nom",
       "emailLabel": "Correu electrònic",
       "isAdmin": "Administrador",
-      "canBuildPlugins": "Pot Crear Connectors",
-      "canBuildShort": "Pot Crear",
       "activeLabel": "Actiu",
       "create": "Crear",
       "saveChanges": "Desar Canvis",
@@ -2712,7 +2766,6 @@
         "name": "Nom",
         "email": "Correu",
         "role": "Rol",
-        "builder": "Builder",
         "status": "Estat",
         "joined": "Alta"
       },
@@ -2749,7 +2802,6 @@
       "roleMember": "Membre",
       "active": "Actiu",
       "inactive": "Inactiu",
-      "canBuild": "Builder",
       "enabled": "Activat",
       "disabled": "Desactivat",
       "yes": "Sí",
@@ -2878,7 +2930,7 @@
     },
     "hero": {
       "viewModel": "Veure model",
-      "activations": "{count} adopcions",
+      "activations": "{count, plural, one {# adopció} other {# adopcions}}",
       "rating": "{rating} estrelles",
       "goToSlide": "Anar a la diapositiva {number}"
     },
@@ -3104,7 +3156,7 @@
         "error": "No s'ha pogut calcular l'anàlisi.",
         "noSolution": "No hi ha solució per analitzar.",
         "notAProblem": "Aquesta execució no té un model pla analitzable.",
-        "bindingSummary": "{binding} de {total} restriccions són actives en aquesta solució (sense marge).",
+        "bindingSummary": "{binding} de {total, plural, one {# restricció} other {# restriccions}} {binding, plural, one {és activa} other {són actives}} en aquesta solució (sense marge).",
         "objectiveContributions": "Què impulsa l'objectiu",
         "contribution": "Contribució",
         "utilization": "Utilització de restriccions",
@@ -3257,7 +3309,7 @@
       "variablesMustHaveName": "Totes les variables han de tenir un nom.",
       "bothExpressionsRequired": "Es requereixen ambdues expressions d'objectiu.",
       "noConstraintsWarning": "No hi ha restriccions definides. El problema pot ser il·limitat.",
-      "paretoComputed": "Front de Pareto calculat: {count} solucions trobades.",
+      "paretoComputed": "Front de Pareto calculat: {count, plural, one {# solució trobada} other {# solucions trobades}}.",
       "solveFailed": "Error en resoldre",
       "solving": "Resolent...",
       "description": "Exploreu compromisos <tooltip>Pareto-òptims</tooltip> entre dos objectius.",
@@ -3287,8 +3339,8 @@
       "loadingItems": "Carregant...",
       "importButton": "Importar",
       "importedFrom": "Importat de: {name}",
-      "importedVariables": "{count} variables importades",
-      "importedConstraints": "{count} restriccions importades",
+      "importedVariables": "{count, plural, one {# variable importada} other {# variables importades}}",
+      "importedConstraints": "{count, plural, one {# restricció importada} other {# restriccions importades}}",
       "clearImport": "Netejar importació",
       "importSuccess": "Problema importat correctament de \"{name}\".",
       "importFailed": "Error en importar el model.",
@@ -3651,12 +3703,12 @@
           "solved_slow": "La resolució ha trigat {seconds} s. Per anar més ràpid, prova de reduir la mida del problema o de relaxar la tolerància de gap."
         },
         "variables": {
-          "at_bounds": "{count} de {total} variables ({share, number, percent}) són a les seves fites. Relaxar-les podria millorar l’objectiu.",
-          "zero_valued": "{count} de {total} variables ({share, number, percent}) valen zero en la solució.",
+          "at_bounds": "{count} de {total, plural, one {# variable} other {# variables}} ({share, number, percent}) {count, plural, one {és en una de les seves fites. Relaxar-la} other {són a les seves fites. Relaxar-les}} podria millorar l’objectiu.",
+          "zero_valued": "{count} de {total, plural, one {# variable} other {# variables}} ({share, number, percent}) {count, plural, one {val} other {valen}} zero en la solució.",
           "type_mix": "Composició de variables: {mix}."
         },
         "constraints": {
-          "binding": "{count} de {total} restriccions ({share, number, percent}) són actives (saturades en aquesta solució).",
+          "binding": "{count} de {total, plural, one {# restricció} other {# restriccions}} ({share, number, percent}) {count, plural, one {és activa (saturada} other {són actives (saturades}} en aquesta solució).",
           "most_impactful": "Restricció més influent: «{name}» (preu ombra: {shadowPrice}). Relaxar-la és el que més milloraria l’objectiu."
         }
       }
@@ -3819,7 +3871,7 @@
       "title": "Historial d'Execucions",
       "noRuns": "Encara no hi ha execucions",
       "noRunsDescription": "Dispareu aquest trigger per veure els resultats aquí.",
-      "showing": "Mostrant {start}-{end} de {total} execucions",
+      "showing": "Mostrant {start}-{end} de {total, plural, one {# execució} other {# execucions}}",
       "loadError": "Error en carregar l'historial d'execucions",
       "rerunQueued": "Execució posada a la cua correctament",
       "rerunError": "Error en reexecutar",
@@ -3851,7 +3903,7 @@
       "webhookDelivered": "Webhook Lliurat",
       "webhookYes": "Sí",
       "webhookNo": "No",
-      "webhookAttempts": "({count} intents)",
+      "webhookAttempts": "({count, plural, one {# intent} other {# intents}})",
       "createdAt": "Creat el",
       "errorMessage": "Missatge d'Error",
       "overrideData": "Dades de Sobreescriptura",
@@ -4907,7 +4959,7 @@
         "linear_only": "{solver} només resol models lineals, i aquest model té termes quadràtics. Fes servir SCIP (o la selecció automàtica) per a models quadràtics.",
         "quadratic_in_objective": "{solver} només resol models lineals. L'objectiu té el terme quadràtic {term}. Fes servir SCIP (o la selecció automàtica) per a models quadràtics.",
         "quadratic_in_constraint": "{solver} només resol models lineals. La restricció {constraint} té el terme quadràtic {term}. Fes servir SCIP (o la selecció automàtica) per a models quadràtics."
-    },
+      },
       "problem": {
         "objective_undefined_variables": "L'objectiu fa servir variables que no estan declarades: {names}.",
         "objective_unreadable": "No es pot llegir l'objectiu. Revisa'n els operadors i els parèntesis.",
@@ -4922,19 +4974,31 @@
       "multi_objective": {
         "solver_no_quadratic": "{solver} no pot resoldre un model amb termes quadràtics. Tria SCIP o Auto.",
         "solver_no_integer": "{solver} no pot resoldre un model amb variables enteres. Tria un altre solver."
-    },
+      },
       "workspace": {
         "member_not_found": "Aquesta persona no és membre d'aquest espai de treball.",
         "own_role": "No pots canviar el teu propi rol. Demana-ho a un altre administrador.",
         "owner_role": "El rol del propietari de l'organització no es pot canviar.",
         "owner_not_removable": "El propietari de l'organització no es pot treure d'un espai de treball.",
-        "remove_self": "No et pots treure a tu mateix. Primer dona el rol d'administrador a una altra persona."
+        "remove_self": "Aquí no et pots treure a tu mateix. Fes servir «Sortir» a la configuració de l’espai de treball.",
+        "owner_cannot_leave": "Ets el propietari de l’organització, així que no pots sortir dels seus espais de treball. Pots eliminar l’espai de treball."
       },
       "account": {
-        "wrong_password": "La contrasenya no és correcta. El teu compte no s'ha eliminat."
+        "wrong_password": "La contrasenya no és correcta. El teu compte no s'ha eliminat.",
+        "transfer_ownership_first": "Ets el propietari d’aquesta organització i hi ha més persones que la fan servir. Traspassa-la abans a una d’elles, a «Traspassar l’organització», aquí a dalt."
       },
       "profile": {
         "name_required": "El nom visible no pot estar buit."
+      },
+      "organization": {
+        "not_owner": "Només el propietari de l’organització la pot traspassar.",
+        "member_not_found": "Aquesta persona no és un membre actiu de la teva organització.",
+        "wrong_password": "La contrasenya no és correcta. No ha canviat res."
+      },
+      "llm": {
+        "assistant_unavailable": "L’assistent d’IA no està disponible aquí ara mateix, i tornar-ho a provar no servirà de res. Ho ha d’arreglar qui gestiona el compte d’IA.",
+        "service_unavailable": "L'assistent d'IA no està disponible temporalment. Torneu-ho a provar d'aquí un moment.",
+        "internal_error": "Ha ocorregut un error intern. Torneu-ho a provar."
       }
     }
   },
@@ -5078,7 +5142,7 @@
       "colViews": "Visites",
       "colAdoptions": "Adopcions",
       "geoUnknown": "Encara no sabem d'on van venir les {views} visites registrades.",
-      "geoCoverage": "País conegut en {known} de {total} visites.",
+      "geoCoverage": "País conegut en {known} de {total, plural, one {# visita} other {# visites}}.",
       "loadFailed": "No s'han pogut carregar les teves analítiques. Torna-ho a provar en un moment."
     },
     "verification": {

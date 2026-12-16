@@ -16,9 +16,9 @@ Classification rules:
 * Public codes carry information the user can act on (reformulate, top up
   credits, fix validation). The frontend may show the concrete message.
 * Internal codes surface as a generic "service unavailable" / "internal error"
-  to the user. Detail stays server-side. This covers Anthropic upstream
-  failures (rate limit, overload, quota exhaustion, auth) and unexpected
-  exceptions.
+  to the user. Detail stays server-side. This covers passing Anthropic failures
+  (rate limit, overload, timeout) and unexpected exceptions. An empty account or
+  a refused key does not pass, so it has a public code of its own.
 
 Example::
 
@@ -63,6 +63,10 @@ class LLMErrorCode(str, Enum):
     # The conversation's model is too large to send with a message. Sent as a
     # 413 before any stream starts, and before anything is billed.
     MODEL_TOO_LARGE = "model_too_large"
+    # The provider account has no credit, the provider refuses its key, or there
+    # is no key. It lasts until somebody fixes it, so "try again in a moment"
+    # was wrong advice for as long as that took.
+    ASSISTANT_UNAVAILABLE = "assistant_unavailable"
 
     # --- Internal (generic message to user, detail in logs) ---
     SERVICE_UNAVAILABLE = "service_unavailable"
@@ -76,6 +80,7 @@ PUBLIC_CODES: frozenset[LLMErrorCode] = frozenset(
         LLMErrorCode.PARAMETRIC_UNSUPPORTED,
         LLMErrorCode.ASSISTANT_PAUSED,
         LLMErrorCode.MODEL_TOO_LARGE,
+        LLMErrorCode.ASSISTANT_UNAVAILABLE,
     }
 )
 
@@ -176,15 +181,15 @@ def classify_anthropic_error(exc: Exception) -> tuple[LLMErrorCode, str]:
     """Map an Anthropic SDK exception to (client code, metric kind).
 
     ``metric kind`` is the value for the ``kind`` label on
-    ``jaot_llm_upstream_errors_total`` and is intentionally more
-    granular than the client-facing code — quota exhaustion and a plain
-    rate-limit response both map to ``SERVICE_UNAVAILABLE`` for the user
-    but are tracked separately in Grafana so the admin alert for
-    exhausted billing fires only on the right condition.
+    ``jaot_llm_upstream_errors_total`` and is more granular than the
+    client-facing code: a timeout and a rate limit are both
+    ``SERVICE_UNAVAILABLE`` for the user and separate series in Grafana.
+    An exhausted account, a refused key and no key at all are
+    ``ASSISTANT_UNAVAILABLE``, because retrying them never works.
 
     Returns:
         Tuple of ``(LLMErrorCode, metric_kind)``. The metric kind is one
-        of: ``quota_exhausted``, ``rate_limit``, ``auth_failed``,
+        of: ``quota_exhausted``, ``not_configured``, ``rate_limit``, ``auth_failed``,
         ``overloaded``, ``timeout``, ``connection``, ``api_error``,
         ``unexpected``, ``unknown``.
     """
@@ -195,6 +200,11 @@ def classify_anthropic_error(exc: Exception) -> tuple[LLMErrorCode, str]:
     except ImportError:  # pragma: no cover — anthropic is a hard dep in prod
         return LLMErrorCode.SERVICE_UNAVAILABLE, "unknown"
 
+    from app.services.llm.anthropic_client import AnthropicNotConfiguredError
+
+    if isinstance(exc, AnthropicNotConfiguredError):
+        return LLMErrorCode.ASSISTANT_UNAVAILABLE, "not_configured"
+
     # Credit/quota exhaustion surfaces as a 400 BadRequestError body with
     # ``credit_balance_too_low`` in the message. Prefer the structured
     # body over the repr so an SDK wording change does not silently break
@@ -203,7 +213,7 @@ def classify_anthropic_error(exc: Exception) -> tuple[LLMErrorCode, str]:
     body_message = _extract_error_body_message(exc)
     fallback_str = str(exc).lower()
     if any(marker in body_message or marker in fallback_str for marker in _QUOTA_MARKERS):
-        return LLMErrorCode.SERVICE_UNAVAILABLE, "quota_exhausted"
+        return LLMErrorCode.ASSISTANT_UNAVAILABLE, "quota_exhausted"
 
     # APITimeoutError is a subclass of APIConnectionError in the SDK, so
     # it must be checked first or it gets mislabeled as ``connection``.
@@ -215,7 +225,7 @@ def classify_anthropic_error(exc: Exception) -> tuple[LLMErrorCode, str]:
         return LLMErrorCode.SERVICE_UNAVAILABLE, "rate_limit"
 
     if isinstance(exc, anthropic.AuthenticationError):
-        return LLMErrorCode.SERVICE_UNAVAILABLE, "auth_failed"
+        return LLMErrorCode.ASSISTANT_UNAVAILABLE, "auth_failed"
 
     if isinstance(exc, anthropic.APIConnectionError):
         return LLMErrorCode.SERVICE_UNAVAILABLE, "connection"
@@ -230,6 +240,25 @@ def classify_anthropic_error(exc: Exception) -> tuple[LLMErrorCode, str]:
 
     # Any other exception — not an Anthropic error at all.
     return LLMErrorCode.INTERNAL_ERROR, "unexpected"
+
+
+def provider_error_detail(code: LLMErrorCode) -> dict[str, str]:
+    """The body of a refusal from a route that answers with JSON, not a stream.
+
+    ``code`` is what the web page translates (``errors.codes`` in
+    frontend/messages); ``message`` is the English an API client reads.
+    """
+    lasting = code is LLMErrorCode.ASSISTANT_UNAVAILABLE
+    return {
+        "error": "ai_error",
+        "message": (
+            "The AI assistant is not available on this instance. Trying again will not help."
+            if lasting
+            else "The AI service could not complete the request. Please try again."
+        ),
+        "reason": code.value,
+        "code": f"llm.{code.value}",
+    }
 
 
 class LLMErrorEvent(TypedDict):

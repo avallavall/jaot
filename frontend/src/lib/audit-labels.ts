@@ -5,7 +5,7 @@
  * of each lives in the messages under `workspace.audit.actions.<value>`: it was
  * English here, so the Spanish log read "Member Removed".
  *
- * Organization-level actions (API keys) are not listed: they carry no
+ * Organization-level actions (API keys, ownership) are not listed: they carry no
  * workspace, so a workspace log never holds them. `pool_allocate` went with the
  * credit pools (ADR-008); an old row shows by its raw name.
  */
@@ -24,10 +24,12 @@ export const AUDIT_ACTION_COLORS: Record<string, string> = {
   member_invite: GREEN,
   member_join: GREEN,
   member_remove: RED,
+  member_leave: YELLOW,
   role_change: YELLOW,
   invite_revoke: RED,
   workspace_create: GREEN,
   workspace_update: BLUE,
+  workspace_delete: RED,
   trigger_create: GREEN,
   trigger_update: BLUE,
   trigger_delete: RED,

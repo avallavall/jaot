@@ -14,6 +14,11 @@ from anthropic import AsyncAnthropic
 
 logger = logging.getLogger(__name__)
 
+
+class AnthropicNotConfiguredError(ValueError):
+    """This instance has no Anthropic key for the call."""
+
+
 # Singleton client cache keyed by API key (thread-safe)
 _client_cache: dict[str, AsyncAnthropic] = {}
 _client_cache_lock = threading.Lock()
@@ -29,7 +34,7 @@ def get_anthropic_client(db: Any | None = None) -> AsyncAnthropic:
         AsyncAnthropic client instance (cached singleton per key).
 
     Raises:
-        ValueError: If ANTHROPIC_API_KEY is not configured.
+        AnthropicNotConfiguredError: If ANTHROPIC_API_KEY is not configured.
     """
     from app.services.platform_settings_service import PlatformSettingsService as PSS
 
@@ -39,7 +44,7 @@ def get_anthropic_client(db: Any | None = None) -> AsyncAnthropic:
         api_key = ""
 
     if not api_key:
-        raise ValueError(
+        raise AnthropicNotConfiguredError(
             "ANTHROPIC_API_KEY is not set. Configure it in .env or via the admin panel."
         )
 
@@ -73,7 +78,7 @@ def get_anthropic_client_for_org(
         api_key = ""
 
     if not api_key:
-        raise ValueError(
+        raise AnthropicNotConfiguredError(
             "No Anthropic API key available. Set ANTHROPIC_API_KEY "
             "in .env or configure an organization-level key."
         )

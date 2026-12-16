@@ -4,6 +4,7 @@ Routes mounted under /{workspace_id}/members/:
   GET    /                         List members (viewer+)
   PATCH  /{user_id}                Update member role (admin only)
   DELETE /{user_id}                Remove member (admin only)
+  POST   /leave                    Leave the workspace (any member but the owner)
 """
 
 import logging
@@ -12,11 +13,13 @@ from fastapi import APIRouter, status
 from sqlalchemy.orm import load_only
 
 from app.api.deps import CurrentOrg, CurrentUser, DBSession, RequireAdmin, RequireViewer
+from app.api.v2.routes.workspaces._common import get_workspace_or_404
 from app.models.audit_log import AuditAction
 from app.models.user import User
 from app.models.workspace import WorkspaceMember, WorkspaceRemoval
 from app.schemas.workspace import MemberRoleUpdate, WorkspaceMemberResponse
 from app.services.audit_service import log_action
+from app.services.team_notifications import notify_removed, notify_role_changed
 from app.shared.core.http_errors import CodedHTTPException
 from app.shared.utils.datetime_helpers import utcnow
 from app.shared.utils.id_generator import generate_id
@@ -143,6 +146,7 @@ def update_member_role(
             code="workspace.owner_role",
         )
 
+    workspace = get_workspace_or_404(db, workspace_id, org.id)
     member = _get_member_or_404(db, workspace_id, user_id, org.id)
     before_role = member.role
     member.role = body.role
@@ -161,6 +165,8 @@ def update_member_role(
         before_state={"role": before_role},
         after_state={"role": body.role},
     )
+    if body.role != before_role:
+        notify_role_changed(db, workspace, member, user)
 
     db.commit()
     db.refresh(member)
@@ -172,6 +178,52 @@ def update_member_role(
         body.role,
     )
     return _members_to_response(db, [member], getattr(org, "owner_user_id", None))[0]
+
+
+@router.post(
+    "/leave",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Leave the workspace",
+)
+def leave_workspace(
+    workspace_id: str,
+    db: DBSession,
+    user: CurrentUser,
+    org: CurrentOrg,
+    _member: RequireViewer,
+) -> None:
+    """Give up your own membership of a workspace.
+
+    The organization owner cannot leave: they can open every workspace of the
+    organization without being a member of it, so leaving would change nothing.
+
+    Unlike a removal, leaving is not recorded in ``workspace_removals``. Nobody
+    decided against this person, so an invite link that still works lets them
+    come back.
+    """
+    if org.owner_user_id == user.id:
+        raise CodedHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The organization owner cannot leave a workspace. Delete it instead.",
+            code="workspace.owner_cannot_leave",
+        )
+
+    get_workspace_or_404(db, workspace_id, org.id)
+    member = _get_member_or_404(db, workspace_id, user.id, org.id)
+    log_action(
+        db=db,
+        organization_id=org.id,
+        actor=user,
+        action=AuditAction.MEMBER_LEAVE,
+        workspace_id=workspace_id,
+        target_type="user",
+        target_id=user.id,
+        target_name=user.name,
+        metadata={"role": member.role},
+    )
+    db.delete(member)
+    db.commit()
+    logger.info("User %s left workspace %s", user.id, workspace_id)
 
 
 @router.delete(
@@ -191,7 +243,7 @@ def remove_member(
 
     Restrictions:
     - Cannot remove the org owner.
-    - Cannot remove yourself (admin must transfer admin role first).
+    - Cannot remove yourself (POST /leave does that).
 
     The removal is recorded in ``workspace_removals``, so the invites the person
     could still open (a link lives for 7 days) no longer let them back in.
@@ -205,10 +257,11 @@ def remove_member(
     if user_id == user.id:
         raise CodedHTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot remove yourself. Transfer admin role first.",
+            detail="Cannot remove yourself. Leave the workspace instead.",
             code="workspace.remove_self",
         )
 
+    workspace = get_workspace_or_404(db, workspace_id, org.id)
     member = _get_member_or_404(db, workspace_id, user_id, org.id)
     target_user = db.query(User).filter(User.id == user_id).first()
 
@@ -226,6 +279,7 @@ def remove_member(
 
     db.delete(member)
     _record_removal(db, workspace_id, user_id, org.id, removed_by=user.id)
+    notify_removed(db, workspace, user_id, user)
     db.commit()
     logger.info("Removed user %s from workspace %s", user_id, workspace_id)
 

@@ -3,6 +3,7 @@
 Routes:
   POST   /{workspace_id}/invites/email   Create email invite (admin only)
   POST   /{workspace_id}/invites/link    Create shareable link invite (admin only)
+  POST   /invites/preview                What an invite leads to, before joining
   POST   /invites/accept                 Accept invite via token (authenticated user)
   GET    /{workspace_id}/invites         List pending invites (admin only)
   DELETE /{workspace_id}/invites/{id}   Revoke invite (admin only)
@@ -25,24 +26,27 @@ from sqlalchemy.exc import IntegrityError
 from app.api.deps import CurrentOrg, CurrentUser, DBSession, RequireAdmin
 from app.api.v2.routes.workspaces._common import get_workspace_or_404
 from app.models.audit_log import AuditAction
-from app.models.workspace import InviteMethod, WorkspaceInvite, WorkspaceMember
+from app.models.organization import Organization
+from app.models.workspace import InviteMethod, Workspace, WorkspaceInvite, WorkspaceMember
 from app.schemas.workspace import (
     EmailInviteCreate,
     InviteAccept,
     InviteAcceptResponse,
+    InvitePreviewResponse,
     InviteResponse,
     LinkInviteCreate,
     LinkInviteResponse,
 )
 from app.services.audit_service import log_action
+from app.services.team_notifications import notify_invited
 from app.services.workspace_invite_service import (
     add_member_from_invite,
     find_redeemable_invite,
     hash_invite_token,
     refuse_if_removed_since,
     refuse_other_email,
+    refuse_other_organization,
 )
-from app.shared.core.http_errors import CodedHTTPException
 from app.shared.utils.datetime_helpers import utcnow
 from app.shared.utils.id_generator import generate_id
 
@@ -130,6 +134,7 @@ def create_email_invite(
         target_name=str(body.email),
         metadata={"method": "email", "role": body.role, "invite_id": invite.id},
     )
+    notify_invited(db, workspace, invite, user)
 
     db.commit()
     db.refresh(invite)
@@ -244,6 +249,57 @@ def create_link_invite(
     )
 
 
+def _membership(db: DBSession, workspace_id: str, user_id: str) -> WorkspaceMember | None:
+    return (
+        db.query(WorkspaceMember)
+        .filter(
+            WorkspaceMember.workspace_id == workspace_id,
+            WorkspaceMember.user_id == user_id,
+        )
+        .first()
+    )
+
+
+# POST, not GET: the token is a credential, and a query string ends up in access
+# logs. Flat path only: the caller has a token, not a workspace id.
+@accept_router.post(
+    "/preview",
+    response_model=InvitePreviewResponse,
+    summary="See what an invite leads to before joining",
+)
+def preview_invite(
+    body: InviteAccept,
+    db: DBSession,
+    user: CurrentUser,
+) -> InvitePreviewResponse:
+    """Say which workspace and role an invite gives, without using it.
+
+    Refuses an invite for the same reasons accepting it would, so a person who
+    sees the question can answer it. Nothing is written.
+    """
+    invite = find_redeemable_invite(db, body.token)
+    refuse_other_email(invite, user.email)
+    refuse_other_organization(invite, user)
+
+    member = _membership(db, invite.workspace_id, user.id)
+    if member is None:
+        refuse_if_removed_since(db, invite, user.id)
+
+    workspace_name, organization_name = (
+        db.query(Workspace.name, Organization.name)
+        .join(Organization, Organization.id == Workspace.organization_id)
+        .filter(Workspace.id == invite.workspace_id)
+        .one()
+    )
+    return InvitePreviewResponse(
+        workspace_id=invite.workspace_id,
+        workspace_name=workspace_name,
+        organization_name=organization_name,
+        role=member.role if member else invite.role,
+        already_member=member is not None,
+    )
+
+
 # POST /invites/accept — Accept invite (authenticated user required)
 # Registered on BOTH router (for /{workspace_id}/invites/accept) and
 # accept_router (for flat /invites/accept). accept_router is mounted at
@@ -283,42 +339,26 @@ def accept_invite(
     invite = find_redeemable_invite(db, body.token)
     refuse_other_email(invite, user.email)
 
-    # A workspace lives inside one organization and an account belongs to one
-    # organization, so an invite can only be accepted from inside the same one.
-    # Without this the accept answered "Successfully joined workspace", wrote a
-    # membership row that showed the outsider in the owner's member list, and
-    # then every call to that workspace answered 404 — both people misled.
-    if user.organization_id != invite.organization_id:
-        raise CodedHTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=(
-                "This invite belongs to another organization's workspace, and an "
-                "account belongs to one organization. Sign out and create a new "
-                "account from the invite link, with another email address."
-            ),
-            code="invite.other_organization",
-        )
+    refuse_other_organization(invite, user)
 
     # Link invite: idempotent — check if user is already a member
-    existing = (
-        db.query(WorkspaceMember)
-        .filter(
-            WorkspaceMember.workspace_id == invite.workspace_id,
-            WorkspaceMember.user_id == user.id,
-        )
-        .first()
-    )
+    existing = _membership(db, invite.workspace_id, user.id)
     if existing:
         return InviteAcceptResponse(
             message="You are already a member of this workspace",
             workspace_id=invite.workspace_id,
             role=existing.role,
+            already_member=True,
         )
 
     refuse_if_removed_since(db, invite, user.id)
-    add_member_from_invite(db, invite, user)
 
+    # Read before the write below: a rollback expires the row.
+    invited_workspace_id = invite.workspace_id
     try:
+        # Writing the notification flushes the membership, so the race below
+        # can surface here and not only at the commit.
+        add_member_from_invite(db, invite, user)
         db.commit()
     except IntegrityError:
         # Two clicks on the same link at the same moment: both passed the
@@ -327,20 +367,14 @@ def accept_invite(
         # service error". The row the other one wrote is the answer, so read it
         # back and give the idempotent reply the second click deserved.
         db.rollback()
-        existing = (
-            db.query(WorkspaceMember)
-            .filter(
-                WorkspaceMember.workspace_id == invite.workspace_id,
-                WorkspaceMember.user_id == user.id,
-            )
-            .first()
-        )
+        existing = _membership(db, invited_workspace_id, user.id)
         if existing is None:
             raise
         return InviteAcceptResponse(
             message="You are already a member of this workspace",
-            workspace_id=invite.workspace_id,
+            workspace_id=invited_workspace_id,
             role=existing.role,
+            already_member=True,
         )
 
     logger.info(

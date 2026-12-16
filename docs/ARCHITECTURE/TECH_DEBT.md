@@ -9,26 +9,18 @@ turned this file into 500 lines of post-mortem nobody could act on.
 
 ## Open
 
-### D-37 · Drop `users.display_name`
+### D-37 · Drop `users.display_name` and `users.can_build_plugins`
 
-The code reads and writes one name, `users.name` (2026-09-25). The migration
-`20260925_one_user_name` copied every display name into `name` and emptied the
-column. The ORM maps it as `User._retired_display_name`, which nothing reads, so a
-fresh install still matches the models. The column stayed one release because
-the deploy (`.github/workflows/deploy.yml`) migrates while the previous API image
-still serves, and that image selected `users.display_name` on every authenticated
-request.
+3.12.0 took both columns out of the code. `display_name` was empty since
+`20260925_one_user_name`; "Can build plugins" was stored and shown, and nothing ever
+read it. The columns stay in that release because the deploy migrates while the
+previous image serves, and that image selects every column it maps.
+`20261216_retired_user_columns` gives `can_build_plugins` a server default, so rows can
+be written without it.
 
-**Overdue.** This was due "in the next release" when it was recorded on 2026-09-25.
-3.11.2 shipped on 2026-10-27 without it, and the column and the mapping are still
-there.
-
-**To close:** a migration that drops the column, and the
-`_retired_display_name` mapping with it. It is
-safe on the normal deploy path once no running image maps it. Today's image
-still maps the column, so it is selected on every `User` load until the
-containers are recreated. Take the usual
-backup: the down leg cannot restore the values.
+**To close:** a migration that drops both, deployed once no running image maps them,
+and the `_WAITING_FOR_THEIR_DROP` entry in
+`tests/contracts/test_migrations_from_scratch.py` with it.
 
 ---
 

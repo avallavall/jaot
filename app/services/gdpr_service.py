@@ -287,8 +287,13 @@ def delete_user_account(db: Session, user: User) -> None:
     Uses caller-commits pattern -- the caller must call ``db.commit()``.
 
     If the user is the sole member of their organization, the org and its
-    data are also deleted.
+    data are also deleted. An owner with other active members is refused: they
+    transfer the organization first.
     """
+    from app.services.ownership_service import refuse_to_orphan_organization  # noqa: PLC0415
+
+    refuse_to_orphan_organization(db, user)
+
     user_id = user.id
     org_id = user.organization_id
 

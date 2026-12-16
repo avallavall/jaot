@@ -29,7 +29,7 @@ import { toast } from "sonner";
 import type { AdminListResponse } from "@/lib/types";
 
 interface AdminOrganizationSummary { id: string; name: string; }
-interface AdminUser { id: string; name: string; email: string; organization_id: string; role: string; is_admin?: boolean; can_build_plugins?: boolean; is_active: boolean; has_password?: boolean; created_at: string; last_login_at: string | null; updated_at: string; }
+interface AdminUser { id: string; name: string; email: string; organization_id: string; role: string; is_admin?: boolean; is_active: boolean; has_password?: boolean; created_at: string; last_login_at: string | null; updated_at: string; }
 
 export default function UsersPage() {
   const t = useTranslations("admin.users");
@@ -94,7 +94,6 @@ export default function UsersPage() {
         name: formData.get("name") as string,
         email,
         is_admin: formData.get("is_admin") === "on",
-        can_build_plugins: formData.get("can_build_plugins") === "on",
       })) as unknown as { invitation_sent?: boolean | null };
       setIsCreateOpen(false);
       // The new account has no password. The invitation is how its owner gets
@@ -122,7 +121,6 @@ export default function UsersPage() {
           name: formData.get("name") as string,
           email: formData.get("email") as string || null,
           is_admin: formData.get("is_admin") === "on",
-          can_build_plugins: formData.get("can_build_plugins") === "on",
           is_active: formData.get("is_active") === "on",
         }),
       });
@@ -226,10 +224,6 @@ export default function UsersPage() {
                   <input type="checkbox" id="is_admin" name="is_admin" />
                   <Label htmlFor="is_admin">{t("isAdmin")}</Label>
                 </div>
-                <div className="flex items-center gap-2">
-                  <input type="checkbox" id="can_build_plugins" name="can_build_plugins" />
-                  <Label htmlFor="can_build_plugins">{t("canBuildPlugins")}</Label>
-                </div>
               </div>
               <Button type="submit" className="w-full bg-primary text-primary-foreground">
                 {t("create")}
@@ -271,7 +265,6 @@ export default function UsersPage() {
                 <TableHead>{t("tableHeaders.email")}</TableHead>
                 <TableHead>{t("tableHeaders.organization")}</TableHead>
                 <TableHead>{t("tableHeaders.role")}</TableHead>
-                <TableHead>{t("tableHeaders.builder")}</TableHead>
                 <TableHead>{t("tableHeaders.status")}</TableHead>
                 <TableHead>{t("tableHeaders.actions")}</TableHead>
               </TableRow>
@@ -310,13 +303,6 @@ export default function UsersPage() {
                       <Badge variant={user.is_admin ? "default" : "outline"}>
                         {user.is_admin ? t("admin") : t("member")}
                       </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {user.can_build_plugins ? (
-                        <Badge variant="secondary">{t("canBuild")}</Badge>
-                      ) : (
-                        <span className="text-muted-foreground">{t("cannotBuild")}</span>
-                      )}
                     </TableCell>
                     <TableCell>
                       <Badge variant={user.is_active ? "default" : "secondary"}>
@@ -407,15 +393,6 @@ export default function UsersPage() {
                     defaultChecked={editingUser.is_admin}
                   />
                   <Label htmlFor="edit-is_admin">{t("isAdmin")}</Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="edit-can_build_plugins"
-                    name="can_build_plugins"
-                    defaultChecked={editingUser.can_build_plugins}
-                  />
-                  <Label htmlFor="edit-can_build_plugins">{t("canBuildShort")}</Label>
                 </div>
                 <div className="flex items-center gap-2">
                   <input

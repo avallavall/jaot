@@ -18,10 +18,12 @@ A workspace is a group inside one organization. A model project or a trigger can
 | GET | `/api/v2/workspaces/{workspace_id}/members/` | `viewer` and above |
 | PATCH | `/api/v2/workspaces/{workspace_id}/members/{user_id}` | `admin` |
 | DELETE | `/api/v2/workspaces/{workspace_id}/members/{user_id}` | `admin` |
+| POST | `/api/v2/workspaces/{workspace_id}/members/leave` | Any member but the organization owner |
 | GET | `/api/v2/workspaces/{workspace_id}/invites/` | `admin` |
 | POST | `/api/v2/workspaces/{workspace_id}/invites/email` | `admin` |
 | POST | `/api/v2/workspaces/{workspace_id}/invites/link` | `admin` |
 | DELETE | `/api/v2/workspaces/{workspace_id}/invites/{invite_id}` | `admin` |
+| POST | `/api/v2/workspaces/invites/preview` | Anybody signed in, with an invite token |
 | POST | `/api/v2/workspaces/invites/accept` | Anybody signed in, with an invite token |
 | GET | `/api/v2/workspaces/{workspace_id}/audit/` | `admin` |
 | GET | `/api/v2/workspaces/audit/org` | The organization owner |
@@ -150,7 +152,7 @@ DELETE /api/v2/workspaces/{workspace_id}
 
 `GET` returns the workspace. `PATCH` takes `name`, `description` or both, and returns the updated workspace.
 
-`DELETE` is for the organization owner. It answers **204** and switches the workspace off: it leaves the list, `GET` and `PATCH` on it answer 404, no new invite can be created, and the pending invites stop working.
+`DELETE` is for the organization owner. It answers **204** and switches the workspace off: it leaves the list, `GET` and `PATCH` on it answer 404, no new invite can be created, and the pending invites stop working. The other members get a notification. Its models, runs and triggers are kept, open to the people who could open them before.
 
 ```bash
 curl -X PATCH https://jaot.io/api/v2/workspaces/wks_5c1d2e3f4a6b7c80 \
@@ -200,7 +202,9 @@ DELETE /api/v2/workspaces/{workspace_id}/members/{user_id}
 
 `DELETE` removes a member and answers **204**. A person who was removed cannot come back with an invite created before the removal; they need a new one.
 
-Two members cannot be changed or removed this way: yourself, and the organization owner.
+Two members cannot be changed or removed this way: yourself, and the organization owner. A member whose role changes, or who is removed, gets a notification.
+
+`POST /api/v2/workspaces/{workspace_id}/members/leave` gives up your own membership and answers **204**. You can come back with any invite that still works. The organization owner gets a 400 with `"code": "workspace.owner_cannot_leave"`: the owner can open every workspace of the organization without being a member.
 
 ```bash
 curl -X PATCH https://jaot.io/api/v2/workspaces/wks_5c1d2e3f4a6b7c80/members/usr_8d7e6f5a4b3c2d10 \
@@ -276,6 +280,26 @@ DELETE /api/v2/workspaces/{workspace_id}/invites/{invite_id}
 
 `GET` returns the invites that can still be used, as an array of the objects shown under "Invite by email". A link invite has `"method": "link"` and a null `invitee_email`. `DELETE` revokes an invite and answers **204**.
 
+### See what an invite leads to
+
+```text
+POST /api/v2/workspaces/invites/preview
+```
+
+Names the workspace, the organization and the role, and changes nothing. The body is `{"token": "..."}`. It refuses a token for the same reasons as accepting it, with the same codes.
+
+```json
+{
+  "workspace_id": "wks_5c1d2e3f4a6b7c80",
+  "workspace_name": "Planning",
+  "organization_name": "Acme",
+  "role": "viewer",
+  "already_member": false
+}
+```
+
+When `already_member` is `true`, `role` is the one the account already holds.
+
 ### Accept an invite
 
 ```text
@@ -295,11 +319,12 @@ curl -X POST https://jaot.io/api/v2/workspaces/invites/accept \
 {
   "message": "Successfully joined workspace",
   "workspace_id": "wks_5c1d2e3f4a6b7c80",
-  "role": "viewer"
+  "role": "viewer",
+  "already_member": false
 }
 ```
 
-Accepting twice is not an error: an account that is already a member gets the message `You are already a member of this workspace` and the role it holds.
+Accepting twice is not an error: an account that is already a member gets `"already_member": true` and the role it holds. Whoever created the invite gets a notification when somebody joins with it.
 
 An account belongs to one organization, so an invite can only be accepted by an account of the organization that owns the workspace. A person with no account yet signs up from the invite link instead: `POST /api/v2/auth/signup/email` with an `invite_token` creates the account inside the inviting organization and joins the workspace in the same request (see [Authentication](/docs/getting-started/authentication#sign-up)).
 
@@ -328,7 +353,7 @@ The first returns what happened in one workspace, newest first, for its admins. 
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `action` | string | Only this action, for example `member_invite`, `member_join`, `member_remove`, `role_change`, `invite_revoke`, `workspace_create`, `workspace_update`, `model_edit`, `model_delete`, `trigger_create` or `solve` |
+| `action` | string | Only this action, for example `member_invite`, `member_join`, `member_remove`, `role_change`, `member_leave`, `invite_revoke`, `workspace_create`, `workspace_update`, `workspace_delete`, `model_edit`, `model_delete`, `trigger_create` or `solve` |
 | `actor_id` | string | Only what this user did |
 | `target_type`, `target_id` | string | Only the entries about this kind of object, or this object |
 | `date_from`, `date_to` | string | ISO 8601 bounds on `created_at` |

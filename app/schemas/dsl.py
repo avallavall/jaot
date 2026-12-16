@@ -4,7 +4,7 @@ The DSL lowers a declarative source into the flat :class:`OptimizationProblem`;
 these models are the request/response wire shapes for ``/api/v2/dsl``.
 """
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -114,6 +114,13 @@ class DSLInspectResponse(BaseModel):
     ok: bool
     sets: list[DSLSetDecl] | None = None
     params: list[DSLParamDecl] | None = None
+    inline_data: dict[str, dict[str, Any]] | None = Field(
+        default=None,
+        description=(
+            "The values the source defines inline, as a dataset's data_json, so a new "
+            "dataset can start from them. Null when there are too many to edit by hand."
+        ),
+    )
     error: DSLCompileError | None = None
 
 

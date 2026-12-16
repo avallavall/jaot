@@ -44,7 +44,6 @@ vi.mock("@/lib/api", () => ({
       organization_name: "QA Team Org",
       is_admin: false,
       is_org_owner: true,
-      can_build_plugins: false,
     }),
     logoutSession: vi.fn().mockResolvedValue(undefined),
     getApiKey: vi.fn().mockReturnValue(null),

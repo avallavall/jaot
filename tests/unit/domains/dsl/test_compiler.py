@@ -770,6 +770,44 @@ subject to chain{(i, j) in ARCS : j != c}: use[i, j] <= 1;
 """
 
 
+def test_inspect_returns_the_values_the_source_carries_as_a_dataset():
+    """A new dataset starts from these, so they must load back as one."""
+    from app.domains.dsl import inspect_declarations
+    from app.domains.dsl.compiler import JModelData
+
+    src = """
+    set I := {a, b};
+    set D;
+    param cap := 10;
+    param w{I} := a 2, b 3.5;
+    param need{D};
+    var x{I} >= 0;
+    minimize cost: sum{i in I} w[i] * x[i];
+    subject to fill: sum{i in I} x[i] >= cap;
+    """
+    data = inspect_declarations(src).inline_data
+
+    assert data == {
+        "sets": {"I": ["a", "b"]},
+        "params": {"cap": 10, "w": {"a": 2, "b": 3.5}},
+    }
+    loaded = JModelData.from_json(data)
+    assert loaded.sets["I"] == [("a",), ("b",)]
+    assert loaded.params["w"] == {("a",): 2, ("b",): 3.5}
+
+
+def test_inspect_leaves_out_values_nobody_edits_by_hand(monkeypatch):
+    from app.domains.dsl import compiler, inspect_declarations
+
+    monkeypatch.setattr(compiler, "MAX_INSPECTED_VALUES", 3)
+    model = "set I := {a, b, c};\nvar x >= 0;\nminimize z: x;\nsubject to c: x >= 1;"
+    assert inspect_declarations(model).inline_data is not None
+
+    over = inspect_declarations("param cap := 1;\n" + model)
+    assert over.inline_data is None
+    assert [s.name for s in over.sets] == ["I"]
+
+
 def test_tuple_set_inline_lowering_is_sparse():
     prob = compile_jmodel(SPARSE_PATH)
 

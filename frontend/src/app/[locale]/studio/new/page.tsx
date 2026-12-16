@@ -21,6 +21,7 @@ import { useBuilderStore } from "@/hooks/useBuilderStore";
 import { getErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { importFileToProject } from "@/components/studio/import-launch";
+import { PLACEHOLDER_PROJECT_NAME } from "@/components/studio/adopt-name";
 
 type TileKey =
   | "ai"
@@ -43,8 +44,9 @@ interface LauncherTile {
 }
 
 /**
- * "New model" launcher. Every starting point creates a model project and drops into the
- * workspace: Blank, Visual canvas, Describe with AI, Editor (text), Import a file, From
+ * "New model" launcher. Every starting point opens a model project in the studio. The
+ * project row exists from the click, because the studio works on an id, but it stays out
+ * of the models list until something is saved in it, and the next visit uses it again: Blank, Visual canvas, Describe with AI, Editor (text), Import a file, From
  * template, and From marketplace. The JModel tile appears only when the JAOT_DSL feature
  * is enabled. A tile can still render as a disabled "Soon" card via `available:false`.
  */
@@ -63,7 +65,11 @@ export default function StudioNewPage() {
     try {
       reset();
       const project = await api.createProject(
-        { name: "Untitled Model", workspace_id: activeWorkspaceId ?? undefined },
+        {
+          name: PLACEHOLDER_PROJECT_NAME,
+          workspace_id: activeWorkspaceId ?? undefined,
+          reuse_blank: true,
+        },
         activeWorkspaceId ?? undefined
       );
       const suffix = initialLens ? `?lens=${initialLens}` : "";

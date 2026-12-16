@@ -133,7 +133,6 @@ def test_me_response_schema_has_is_org_owner() -> None:
         organization_name="Acme",
         plan="free",
         is_admin=False,
-        can_build_plugins=False,
         is_org_owner=True,
         plan_limits=limits,
     )
@@ -148,7 +147,6 @@ def test_me_response_schema_has_is_org_owner() -> None:
         organization_name="Acme",
         plan="free",
         is_admin=True,
-        can_build_plugins=False,
         is_org_owner=False,
         plan_limits=limits,
     )
@@ -163,7 +161,6 @@ def test_me_response_schema_has_is_org_owner() -> None:
         organization_name="Acme",
         plan="free",
         is_admin=False,
-        can_build_plugins=False,
         plan_limits=limits,
     )
     assert resp_default.is_org_owner is False

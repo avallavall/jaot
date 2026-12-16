@@ -7,12 +7,14 @@ as ``version_service.py``). Every query filters ``organization_id`` for tenancy.
 import hashlib
 import json
 import logging
+from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import desc, false, or_
+from sqlalchemy import ColumnElement, and_, desc, exists, false, not_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, defer
 
+from app.models.llm_conversation import LLMConversation, LLMMessage
 from app.models.model_project import (
     ModelProject,
     ModelProjectDataset,
@@ -118,6 +120,62 @@ def create_blank(
     return project
 
 
+#: The names a project is born with: the web app's and the API's.
+BLANK_NAMES = ("Untitled Model", "Untitled Project")
+
+#: A blank this old was opened and left. A younger one may be open in another tab.
+BLANK_REUSE_AFTER = timedelta(hours=1)
+
+
+def _never_saved() -> ColumnElement[bool]:
+    """Matches a project somebody opened and wrote nothing in.
+
+    "New model" needs a project id to open the studio, so the row exists before
+    the first edit, and every visit left an "Untitled" model in the list. It
+    counts as a model once it holds anything: a draft, a version, a dataset, a
+    message to the assistant, or a name somebody gave it.
+    """
+    return and_(
+        ModelProject.source_type == "blank",
+        ModelProject.status == "active",
+        ModelProject.name.in_(BLANK_NAMES),
+        ModelProject.description.is_(None),
+        ModelProject.draft_updated_at.is_(None),
+        ModelProject.committed_count == 0,
+        ~exists().where(ModelProjectDataset.model_project_id == ModelProject.id),
+        ~exists().where(
+            LLMConversation.model_project_id == ModelProject.id,
+            LLMMessage.conversation_id == LLMConversation.id,
+        ),
+    )
+
+
+def reusable_blank(
+    db: Session, *, org_id: str, user_id: str, workspace_id: str | None
+) -> ModelProject | None:
+    """The caller's own abandoned blank in the same workspace, made new again."""
+    project = (
+        db.query(ModelProject)
+        .filter(
+            ModelProject.organization_id == org_id,
+            ModelProject.created_by == user_id,
+            ModelProject.workspace_id == workspace_id
+            if workspace_id
+            else ModelProject.workspace_id.is_(None),
+            ModelProject.created_at < utcnow() - BLANK_REUSE_AFTER,
+            _never_saved(),
+        )
+        .order_by(desc(ModelProject.created_at))
+        .with_for_update(skip_locked=True)
+        .first()
+    )
+    if project is not None:
+        # Moves it out of reach of the next "New model" for another hour.
+        project.created_at = project.updated_at = utcnow()
+        db.flush()
+    return project
+
+
 def create_seeded(
     db: Session,
     *,
@@ -183,6 +241,7 @@ def list_projects(
     q: str | None = None,
     created_by: str | None = None,
     open_workspace_ids: set[str] | None = None,
+    include_blank: bool = True,
     skip: int = 0,
     limit: int = 50,
 ) -> list[ModelProject]:
@@ -195,6 +254,8 @@ def list_projects(
     caller: models filed in any other workspace are left out. ``None`` means the
     caller may read every workspace. Without it the list named every walled
     model, and each of their pages answered 403.
+
+    ``include_blank=False`` leaves out projects nothing was ever saved in.
 
     The three draft payloads are not loaded: the list shows none of them, and a
     large model's draft runs to megabytes.
@@ -223,6 +284,8 @@ def list_projects(
         query = query.filter(ModelProject.workspace_id == workspace_id)
     if created_by:
         query = query.filter(ModelProject.created_by == created_by)
+    if not include_blank:
+        query = query.filter(not_(_never_saved()))
     if q:
         like = f"%{q}%"
         query = query.filter(

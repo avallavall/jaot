@@ -48,6 +48,12 @@ const NEW_DATASET_TEMPLATE = `{
   }
 }`;
 
+/** What a new dataset shows until the model's own symbols arrive. */
+const BLANK_DATASET = `{
+  "sets": {},
+  "params": {}
+}`;
+
 interface EditorState {
   /** null = creating; otherwise the dataset being edited. */
   id: string | null;
@@ -124,7 +130,16 @@ export function DatasetsCard() {
     api
       .inspectDsl(draftDslSource)
       .then((r) => {
-        if (!cancelled) setDecls(r);
+        if (cancelled) return;
+        setDecls(r);
+        // A new dataset starts from the model's own symbols and values. It used to
+        // open on an example for some other model, with an error per symbol.
+        // Anything typed while the request was in flight stays.
+        const start = buildDatasetSkeleton(r);
+        if (start === null) return;
+        setEditor((prev) =>
+          prev && prev.id === null && prev.text === BLANK_DATASET ? { ...prev, text: start } : prev,
+        );
       })
       .catch(() => {
         /* guidance only — the save path still validates server-side */
@@ -150,7 +165,9 @@ export function DatasetsCard() {
   const openCreate = () => {
     setView("json");
     setEditorSession((n) => n + 1);
-    setEditor({ id: null, name: "", description: "", text: NEW_DATASET_TEMPLATE });
+    // With no JModel source there are no symbols to start from: show the format.
+    const text = draftDslSource.trim() ? BLANK_DATASET : NEW_DATASET_TEMPLATE;
+    setEditor({ id: null, name: "", description: "", text });
   };
 
   const openEdit = async (row: ProjectDatasetSummary) => {

@@ -11,6 +11,8 @@ export interface DatasetCheckMessage {
     | "datasetCheckOk"
     | "datasetCheckMissingSet"
     | "datasetCheckMissingParam"
+    | "datasetCheckEmptySet"
+    | "datasetCheckEmptyParam"
     | "datasetCheckUnknownSet"
     | "datasetCheckUnknownParam"
     | "datasetCheckArity"
@@ -53,6 +55,10 @@ export function checkDatasetAgainstDeclarations(
   for (const [name, s] of declaredSets) {
     if (!s.has_inline_values && !(name in dataSets)) {
       messages.push({ level: "warn", key: "datasetCheckMissingSet", values: { name } });
+    } else if (Array.isArray(dataSets[name]) && dataSets[name].length === 0) {
+      // The skeleton lists every symbol, so "present" stopped meaning "filled":
+      // an untouched one read as a dataset that matches the model.
+      messages.push({ level: "warn", key: "datasetCheckEmptySet", values: { name } });
     }
   }
   for (const [name, p] of declaredParams) {
@@ -83,6 +89,10 @@ export function checkDatasetAgainstDeclarations(
     }
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       messages.push({ level: "warn", key: "datasetCheckIndexed", values: { name } });
+      continue;
+    }
+    if (Object.keys(value).length === 0) {
+      messages.push({ level: "warn", key: "datasetCheckEmptyParam", values: { name } });
       continue;
     }
     for (const key of Object.keys(value)) {

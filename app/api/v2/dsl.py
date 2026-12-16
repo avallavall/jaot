@@ -56,7 +56,7 @@ from app.services.llm.cost_tracking import (
     is_llm_budget_exceeded,
     record_standalone_llm_spend,
 )
-from app.services.llm.errors import handle_anthropic_failure
+from app.services.llm.errors import handle_anthropic_failure, provider_error_detail
 from app.services.llm.formulation_service import select_model
 from app.services.llm.moderation import moderate_message
 from app.services.platform_settings_service import PlatformSettingsService as PSS
@@ -169,6 +169,7 @@ def dsl_inspect(body: DSLInspectRequest, db: DBSession, _user: CurrentUser) -> D
             )
             for p in decls.params
         ],
+        inline_data=decls.inline_data,
     )
 
 
@@ -339,6 +340,7 @@ async def dsl_generate(
                 "error": "feature_not_available",
                 "message": "The AI assistant is not configured on this instance.",
                 "reason": "llm_not_configured",
+                "code": "llm.assistant_unavailable",
             },
         ) from None
 
@@ -371,11 +373,7 @@ async def dsl_generate(
         )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail={
-                "error": "ai_error",
-                "message": "The AI service could not complete the request. Please try again.",
-                "reason": error_event["code"].value,
-            },
+            detail=provider_error_detail(error_event["code"]),
         ) from None
 
     # Book the spend against the monthly platform budget — only for platform-key runs

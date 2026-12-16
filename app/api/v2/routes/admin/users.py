@@ -165,7 +165,6 @@ def create_user(data: UserCreate, db: DBSession, actor: AdminUser) -> UserRespon
         name=data.name,
         email=data.email,
         role=role,
-        can_build_plugins=data.can_build_plugins,
     )
     db.add(user)
     db.commit()

@@ -17,6 +17,9 @@ import { finishedWithoutOptimum, notificationText } from "@/lib/notification-tex
 import type { Notification } from "@/lib/types";
 import { useDateFormat } from "@/hooks/useDateFormat";
 
+/** News nobody is glad of: told plainly, not in a green toast. */
+const LOST_ACCESS = new Set<string>(["workspace_removed", "workspace_deleted"]);
+
 export function NotificationBell() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -153,7 +156,9 @@ export function NotificationBell() {
             ? toast.error
             : finishedWithoutOptimum(latest)
               ? toast.warning
-              : toast.success;
+              : LOST_ACCESS.has(latest.type)
+                ? toast.info
+                : toast.success;
         show(title, {
           description: message,
           action: { label: t("view"), onClick: () => setIsOpen(true) },
