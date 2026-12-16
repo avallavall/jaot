@@ -171,3 +171,34 @@ tests:
             exp_annotations:
               summary: "RabbitMQ is unreachable"
               description: "RabbitMQ node is not responding"
+
+  # One try every 4 seconds: 15 a minute, forty times less than the old limit.
+  - name: somebody who tries passwords slowly fires
+    interval: 1m
+    input_series:
+      - { series: 'http_requests_total{handler="/api/v2/auth/login/email", status="401"}', values: "0+15x30" }
+      - { series: 'http_requests_total{handler="/api/v2/models/catalog", status="429"}', values: "0+40x30" }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HighAuthFailureRate
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Many failed sign-ins or keys"
+              description: "150 answers with a 401 in 10 minutes -- possible credential stuffing"
+      - eval_time: 20m
+        alertname: HighRateLimitHitRate
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Many requests over the rate limit"
+              description: "400 requests refused by a rate limit in 10 minutes -- possible brute force or scraper"
+
+  - name: people who mistype their password do not
+    interval: 1m
+    input_series:
+      - { series: 'http_requests_total{handler="/api/v2/auth/login/email", status="401"}', values: "0+5x30" }
+      - { series: 'http_requests_total{handler="/api/v2/models/catalog", status="429"}', values: "0+20x30" }
+    alert_rule_test:
+      - { eval_time: 20m, alertname: HighAuthFailureRate, exp_alerts: [] }
+      - { eval_time: 20m, alertname: HighRateLimitHitRate, exp_alerts: [] }

@@ -412,23 +412,26 @@ groups:
 
   - name: jaot-security
     rules:
+      # An ordinary day has 4 answers with a 401 and none with a 429 (2026-12-16). The
+      # limits were 10 and 20 per second, which only a flood reaches: somebody trying
+      # passwords slowly, or from many addresses, never did.
       - alert: HighAuthFailureRate
-        expr: sum(rate(http_requests_total{status="401"}[5m])) > 10
-        for: 2m
+        expr: sum(increase(http_requests_total{status="401"}[10m])) > 100
+        for: 1m
         labels:
           severity: warning
         annotations:
-          summary: "High rate of 401 authentication failures"
-          description: "{{ $value | humanize }} auth failures/sec -- possible credential stuffing"
+          summary: "Many failed sign-ins or keys"
+          description: "{{ $value | humanize }} answers with a 401 in 10 minutes -- possible credential stuffing"
 
       - alert: HighRateLimitHitRate
-        expr: sum(rate(http_requests_total{status="429"}[5m])) > 20
-        for: 2m
+        expr: sum(increase(http_requests_total{status="429"}[10m])) > 300
+        for: 1m
         labels:
           severity: warning
         annotations:
-          summary: "High rate of 429 rate limit responses"
-          description: "{{ $value | humanize }} rate-limited requests/sec -- possible brute force or scraper"
+          summary: "Many requests over the rate limit"
+          description: "{{ $value | humanize }} requests refused by a rate limit in 10 minutes -- possible brute force or scraper"
 
       - alert: HttpEndpointDown
         expr: probe_success{job="blackbox-http"} == 0
