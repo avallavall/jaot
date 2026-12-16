@@ -33,19 +33,12 @@ scrape_configs:
           - "celery_worker_compare:8002"
         labels:
           service: "jaot-workers"
-    # Hexaly runs on an opt-in profile. Looked up by name, it is a target only where
-    # it runs; in the list above it would be a target that is always down.
-    dns_sd_configs:
-      - names: ["celery_worker_hexaly"]
-        type: A
-        port: 8002
-    relabel_configs:
-      - source_labels: [__meta_dns_name]
-        regex: (.+)
-        target_label: instance
-        replacement: "$1:8002"
-      - target_label: service
-        replacement: "jaot-workers"
+      # Hexaly runs on an opt-in profile, so this target is down wherever it is not
+      # installed. WorkerMetricsDown skips it by the label `profile`.
+      - targets: ["celery_worker_hexaly:8002"]
+        labels:
+          service: "jaot-workers"
+          profile: "hexaly"
 
   - job_name: "node-exporter"
     scrape_interval: 30s

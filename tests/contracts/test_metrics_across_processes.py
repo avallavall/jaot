@@ -187,6 +187,8 @@ def test_a_worker_serves_what_its_children_counted(tmp_path: Path) -> None:
     assert done.returncode == 0, done.stderr
     assert _value(done.stdout, 'jaot_contact_message_send_attempts_total{result="failed"}') == 2
     assert _value(done.stdout, 'jaot_solve_total{generator="async",status="optimal"}') == 2
+    # The version is the API's to tell. A worker served it empty.
+    assert "jaot_app_info" not in done.stdout
 
 
 def test_the_worker_health_check_leaves_no_files(tmp_path: Path) -> None:

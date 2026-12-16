@@ -202,7 +202,7 @@ row) at each Prometheus scrape and reports the days left.
    threshold (3 days out is convenient for testing), then restart the worker so
    `HexalyAdapter.__init__` loads it.
 
-2. Check that Prometheus reads the worker (it looks its name up every 30s):
+2. Check that Prometheus reads the worker:
 
    ```bash
    curl -s http://localhost:9090/api/v1/query \

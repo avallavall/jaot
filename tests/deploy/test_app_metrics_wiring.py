@@ -33,14 +33,14 @@ def _workers(*, opt_in: bool) -> set[str]:
 
 
 def test_every_worker_is_scraped():
-    job = _job("jaot-workers")
-    fixed = {target for group in job["static_configs"] for target in group["targets"]}
-    looked_up = {name for group in job["dns_sd_configs"] for name in group["names"]}
+    groups = _job("jaot-workers")["static_configs"]
+    always = {t for g in groups if "profile" not in g["labels"] for t in g["targets"]}
+    opt_in = {t for g in groups if "profile" in g["labels"] for t in g["targets"]}
 
-    assert len(fixed) >= 7
-    assert fixed == {f"{name}:{WORKER_METRICS_PORT}" for name in _workers(opt_in=False)}
-    assert looked_up == _workers(opt_in=True)
-    assert {group["port"] for group in job["dns_sd_configs"]} == {WORKER_METRICS_PORT}
+    assert len(always) >= 7
+    assert always == {f"{name}:{WORKER_METRICS_PORT}" for name in _workers(opt_in=False)}
+    # WorkerMetricsDown skips these: where they are not installed they never answer.
+    assert opt_in == {f"{name}:{WORKER_METRICS_PORT}" for name in _workers(opt_in=True)}
 
 
 def test_every_process_that_counts_shares_its_numbers():

@@ -20,6 +20,7 @@ tests:
       - { series: 'jaot_contact_message_send_attempts_total{result="sent"}', values: "0x10 1x50" }
       - { series: 'jaot_contact_spam_blocked_total{reason="honeypot"}', values: "0x20 2x40" }
       - { series: 'up{job="jaot-workers", instance="celery_worker_default:8002"}', values: "1x60" }
+      - { series: 'up{job="jaot-workers", instance="celery_worker_hexaly:8002", profile="hexaly"}', values: "0x60" }
     alert_rule_test:
       - { eval_time: 35m, alertname: HighApiErrorRate, exp_alerts: [] }
       - { eval_time: 60m, alertname: AnthropicAuthFailed, exp_alerts: [] }

@@ -33,7 +33,7 @@ _SELECTOR = re.compile(r"(?<![\w:\"])((?:jaot|http)_(?!backup_)[a-z0-9_]+)\s*(?:
 _MATCHER = re.compile(r'([a-z_]+)\s*(=~|!~|!=|=)\s*"((?:[^"\\]|\\.)*)"')
 
 #: Labels Prometheus adds to what it scrapes.
-_ADDED_BY_PROMETHEUS = {"job", "instance", "service"}
+_ADDED_BY_PROMETHEUS = {"job", "instance", "service", "profile"}
 
 #: Labels whose values are fixed, so a rule on another value can never match.
 _VOCABULARY = {"kind", "account", "provider", "result", "reason"}

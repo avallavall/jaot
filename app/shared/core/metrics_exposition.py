@@ -51,7 +51,7 @@ LATENCY_BUCKETS = (0.1, 0.5, 1, 2.5, 5, 10, 30, 60)
 
 #: Collectors that answer the same in any process, so whichever takes the scrape
 #: speaks for all.
-_SAME_IN_EVERY_PROCESS: list[Collector] = [APP_INFO]
+_SAME_IN_EVERY_PROCESS: list[Collector] = []
 
 
 def is_shared() -> bool:
@@ -62,7 +62,8 @@ def is_shared() -> bool:
 
 def add_to_shared_scrapes(collector: Collector) -> None:
     """Also serve a collector that answers the same in any process."""
-    _SAME_IN_EVERY_PROCESS.append(collector)
+    if collector not in _SAME_IN_EVERY_PROCESS:
+        _SAME_IN_EVERY_PROCESS.append(collector)
 
 
 class _AllProcesses(MultiProcessCollector):
@@ -94,6 +95,8 @@ def scrape_registry() -> CollectorRegistry:
 def instrument_http(app: FastAPI) -> None:
     """Count the requests of the application and serve /metrics."""
     _forget_previous_application()
+    # prometheus_client leaves Info metrics out of the shared files.
+    add_to_shared_scrapes(APP_INFO)
     Instrumentator(
         should_group_status_codes=False,
         should_ignore_untemplated=True,

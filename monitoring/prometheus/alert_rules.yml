@@ -89,10 +89,10 @@ groups:
 
       # What the workers count reaches Prometheus only through these targets. A
       # stopped worker is CeleryWorkerDown's business; this is one that runs and
-      # does not answer.
+      # does not answer. Not the ones on an opt-in profile, which may not be installed.
       - alert: WorkerMetricsDown
         expr: |
-          up{job="jaot-workers"} == 0
+          up{job="jaot-workers", profile=""} == 0
           unless on () ALERTS{alertname="CeleryWorkerDown", alertstate="firing"}
         for: 15m
         labels:
