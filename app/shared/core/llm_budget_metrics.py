@@ -26,8 +26,12 @@ from collections.abc import Iterator
 from prometheus_client.core import GaugeMetricFamily
 
 from app.shared.core.prometheus_metrics import register_collector_once
+from app.shared.utils.bounded_probe import BoundedProbe
 
 logger = logging.getLogger(__name__)
+
+#: A scrape that waits longer than this for the database serves the last values.
+_ANSWERS_WITHIN_SECONDS = 1.0
 
 
 class LLMBudgetCollector:
@@ -37,6 +41,7 @@ class LLMBudgetCollector:
         # Stale-if-error fallback so a transient DB blip during a scrape
         # does not blank the series (which would defuse the budget alerts).
         self._last: tuple[float, float] | None = None
+        self._read: BoundedProbe[tuple[float, float]] = BoundedProbe("llm-budget-metrics")
 
     def collect(self) -> Iterator[GaugeMetricFamily]:
         status = self._read_status()
@@ -68,13 +73,16 @@ class LLMBudgetCollector:
             from app.services.llm.cost_tracking import get_budget_status
             from app.shared.db.session import SessionLocal
 
-            db = SessionLocal()
-            try:
-                status = get_budget_status(db)
-            finally:
-                db.close()
+            def read() -> tuple[float, float]:
+                db = SessionLocal()
+                try:
+                    return get_budget_status(db)
+                finally:
+                    db.close()
+
+            status = self._read.ask(read, within=_ANSWERS_WITHIN_SECONDS)
         except Exception as exc:
-            logger.warning("LLM budget collector read failed: %s", exc)
+            logger.warning("LLM budget collector read failed: %s", exc or type(exc).__name__)
             return self._last
         self._last = status
         return status

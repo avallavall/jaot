@@ -14,6 +14,8 @@ import json
 import logging
 from typing import Any
 
+from starlette.concurrency import run_in_threadpool
+
 from app.services.rag.config import (
     COLLECTION_NAME,
     EMBEDDING_CACHE_PREFIX,
@@ -280,7 +282,8 @@ async def get_rag_context(
     )
 
     # Batch-read all RAG settings in one DB query
-    rag_settings = PSS.get_many(
+    rag_settings = await run_in_threadpool(
+        PSS.get_many,
         db,
         [
             "RAG_ENABLED",

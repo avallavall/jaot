@@ -109,3 +109,88 @@ def test_streaming_handlers_are_recognised_as_legitimate():
 
     assert not _awaits_something(node)
     assert _returns_a_stream(node, source)
+
+
+# --- Rule 2: an `async def` that must stay one does not touch the database itself.
+
+#: Start-up, before the process serves anything.
+_MAY_WAIT = {("app/main.py", "lifespan")}
+_HOPS = {"run_in_threadpool", "to_thread", "run_sync", "run_in_executor"}
+
+
+def _async_functions(tree: ast.AST) -> list[ast.AsyncFunctionDef]:
+    return [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)]
+
+
+def _queries_on_the_loop(function: ast.AsyncFunctionDef, coroutines: set[str]) -> list[str]:
+    """Calls of this function, not inside a thread hop, that use a session.
+
+    A session is called ``db`` (or ``*_db``) everywhere in this code base. Passing it
+    to another ``async def`` is fine: that one is checked on its own.
+    """
+    found: list[str] = []
+
+    def visit(node: ast.AST) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                continue  # runs wherever it is called
+            if isinstance(child, ast.Call):
+                name = ast.unparse(child.func)
+                short = name.rsplit(".", 1)[-1]
+                if short in _HOPS:
+                    continue
+                given = [*child.args, *(k.value for k in child.keywords)]
+                takes_session = any(isinstance(a, ast.Name) and _is_session(a.id) for a in given)
+                on_session = "." in name and _is_session(name.split(".", 1)[0])
+                if (on_session or takes_session) and short not in coroutines:
+                    found.append(f"{child.lineno} {name}")
+            visit(child)
+
+    visit(function)
+    return found
+
+
+def _is_session(name: str) -> bool:
+    return name == "db" or name.endswith("_db")
+
+
+def _loop_queries(root: str = "app") -> list[str]:
+    trees = {p: ast.parse(p.read_text(encoding="utf-8")) for p in pathlib.Path(root).rglob("*.py")}
+    coroutines = {f.name for tree in trees.values() for f in _async_functions(tree)}
+    return [
+        f"{path.as_posix()}:{query} in {function.name}"
+        for path, tree in sorted(trees.items())
+        for function in _async_functions(tree)
+        if (path.as_posix(), function.name) not in _MAY_WAIT
+        for query in _queries_on_the_loop(function, coroutines)
+    ]
+
+
+# CONTRACT-TEST: ADR-009 rule 2 — a query in an `async def` runs on a thread.
+def test_no_query_runs_on_the_event_loop():
+    """One query the database does not answer stops the whole process."""
+    found = _loop_queries()
+    assert not found, (
+        "these calls use a database session on the event loop — move them to a `def` and "
+        "await it with run_in_threadpool:\n  " + "\n  ".join(found)
+    )
+
+
+def test_the_loop_check_can_actually_fail():
+    source = (
+        "async def handler(db, project_db):\n"
+        "    db.commit()\n"
+        "    read_settings(db)\n"
+        "    project_db.query(Thing)\n"
+        "    await run_in_threadpool(db.commit)\n"
+        "    await other(db)\n"
+        "    def store():\n"
+        "        db.commit()\n"
+    )
+    (function,) = _async_functions(ast.parse(source))
+
+    assert _queries_on_the_loop(function, {"other"}) == [
+        "2 db.commit",
+        "3 read_settings",
+        "4 project_db.query",
+    ]

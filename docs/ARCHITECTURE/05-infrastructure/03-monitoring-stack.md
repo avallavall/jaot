@@ -86,7 +86,7 @@ graph TB
 | jaot-hexaly-platform-license | 1 | license expires in < 30 d |
 | jaot-qdrant | 1 | down 1 m |
 | jaot-llm | 6 | quota exhausted, auth failed, upstream error rate, unexpected errors, monthly budget nearly used / exceeded |
-| jaot-security | 3 | 401 > 10/s, 429 > 20/s, HTTP endpoint down |
+| jaot-security | 3 | more than 100 answers with a 401 or 300 with a 429 in 10 minutes, HTTP endpoint down |
 | jaot-containers | 6 | TLS cert < 7 d, CeleryWorkerDown, container memory, one restart, restart loop, no container metrics |
 | contact_form | 2 | delivery failing, spam surge > 5 % and at least 10 blocked |
 | jaot-queue-routing | 1 | `jaot_default` > 50 for 30 m (no consumer) |

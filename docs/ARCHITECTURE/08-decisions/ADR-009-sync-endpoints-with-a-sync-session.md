@@ -119,3 +119,25 @@ The threadpool-vs-DB-pool question in "Consequences" stands: `DB_POOL_SIZE` defa
 binding constraint, not the threadpool. That was already true for every `def` endpoint,
 including the solve facade; this change widens how many endpoints reach it. Worth measuring
 under load before assuming it is fine.
+
+## Implementation note (2026-12-16)
+
+Rule 2 is **done** too, and it is checked. Pausing PostgreSQL froze every API process: the
+maintenance check and the session lookup ran on the event loop, on every request, so one query
+without an answer stopped the health check and `/metrics` with the rest.
+
+- The two middlewares, the AI routes and their generators, the retrieval settings and the
+  websocket's close run their queries with `run_in_threadpool`. The four `explain_*` routes are
+  plain `def` now: they await nothing, and the stream they return is iterated on the loop after.
+- A route that waits for the model in the middle is three pieces: a `def` that reads, the wait, a
+  `def` that stores. The thread and the wait are never held together.
+- An `await` in the `finally` of a stream is shielded (`anyio.CancelScope(shield=True)`). Closing
+  the tab cancels the stream, and an unshielded one would skip booking what the reply cost.
+- The health check gives the database 0.8 s and then reports it as down. The question that is still
+  waiting keeps one thread, not one per check (`app/shared/utils/bounded_probe.py`).
+
+`tests/contracts/test_adr009_no_blocking_endpoints.py` fails on any `async def` in `app/` that uses
+a session outside a thread, and `tests/contracts/test_a_frozen_database_does_not_stop_the_process.py`
+freezes the real test database. Measured on a local copy of production, 80 clients and the database
+paused: `/metrics` went from no answer to 11 ms. With 300 clients and a healthy database, throughput
+did not go down (5,857 to 6,384 answers in 12 s, against 5,025 to 6,069 before).

@@ -22,7 +22,7 @@ from app.services.llm.formulation_service import (
     generate_text_response,
     select_model,
 )
-from app.services.llm.moderation import moderate_message, report_flagged_message
+from app.services.llm.moderation import moderate_message
 from app.services.llm.validation import validate_formulation
 
 __all__ = [
@@ -40,5 +40,4 @@ __all__ = [
     "select_model",
     "validate_formulation",
     "moderate_message",
-    "report_flagged_message",
 ]

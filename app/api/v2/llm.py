@@ -10,18 +10,19 @@ Provides:
 - DELETE /conversations/{conversation_id}/attachments/{attachment_id} — Delete attachment
 """
 
-import asyncio
 import json
 import logging
 import os
 from collections.abc import AsyncGenerator
-from typing import Any
+from typing import Any, NamedTuple
 
+import anyio
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 from sse_starlette.sse import EventSourceResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentOrg, CurrentUser, DBSession, RequestLocale
 from app.api.v2._access import execution_or_404
@@ -422,6 +423,62 @@ async def _stream_llm_response(
     # True once the tokens above are on a persisted assistant message.
     spend_booked = False
 
+    # Both run on a thread. On the event loop, a database that does not answer would
+    # stop every other request of this process, not only this reply.
+    def store_reply() -> None:
+        nonlocal spend_booked
+        try:
+            # W17: price the real token usage via the
+            # per-model pricing map (platform setting).
+            # NULL columns mean "usage was never captured"
+            # (pre-migration rows / providers without usage),
+            # not "zero tokens".
+            has_usage = bool(total_input_tokens or total_output_tokens)
+            # BYOK (bill_platform=False): the spend is on the org's own
+            # account, so cost_eur stays NULL and never counts toward the
+            # platform's monthly AI budget (is_llm_budget_exceeded).
+            message_cost = (
+                compute_message_cost_eur(db, model, total_input_tokens, total_output_tokens)
+                if (has_usage and bill_platform)
+                else None
+            )
+            assistant_msg = LLMMessage(
+                id=generate_id("msg_"),
+                conversation_id=conv.id,
+                role="assistant",
+                content=accumulated_text,
+                formulation_json=formulation_data,
+                input_tokens=total_input_tokens if has_usage else None,
+                output_tokens=total_output_tokens if has_usage else None,
+                cost_eur=message_cost,
+                created_at=utcnow(),
+            )
+            db.add(assistant_msg)
+
+            # Update conversation's current formulation (only for real
+            # formulation responses, not explanations). A refusal/empty
+            # formulation must never overwrite a good existing model.
+            if not is_explanation and _is_real_formulation(formulation_data):
+                conv.current_formulation = formulation_data
+
+            db.commit()
+            spend_booked = True
+            reset_budget_cache()
+        except Exception as e:
+            logger.error("Failed to persist assistant message: %s", e)
+            db.rollback()
+
+    def book_lost_spend() -> None:
+        record_standalone_llm_spend(
+            db,
+            org_id=org_id,
+            user_id=conv.user_id,
+            model=model,
+            input_tokens=total_input_tokens,
+            output_tokens=total_output_tokens,
+            summary="Spend of an assistant reply that was not completed",
+        )
+
     try:
         async for event in stream_gen:
             if await request.is_disconnected():
@@ -503,48 +560,7 @@ async def _stream_llm_response(
                 LLM_REQUESTS_TOTAL.labels(outcome="error" if stream_failed else "success").inc()
                 if not stream_failed:
                     # Persist assistant message after stream completes
-                    try:
-                        # W17: price the real token usage via the
-                        # per-model pricing map (platform setting).
-                        # NULL columns mean "usage was never captured"
-                        # (pre-migration rows / providers without usage),
-                        # not "zero tokens".
-                        has_usage = bool(total_input_tokens or total_output_tokens)
-                        # BYOK (bill_platform=False): the spend is on the org's own
-                        # account, so cost_eur stays NULL and never counts toward the
-                        # platform's monthly AI budget (is_llm_budget_exceeded).
-                        message_cost = (
-                            compute_message_cost_eur(
-                                db, model, total_input_tokens, total_output_tokens
-                            )
-                            if (has_usage and bill_platform)
-                            else None
-                        )
-                        assistant_msg = LLMMessage(
-                            id=generate_id("msg_"),
-                            conversation_id=conv.id,
-                            role="assistant",
-                            content=accumulated_text,
-                            formulation_json=formulation_data,
-                            input_tokens=total_input_tokens if has_usage else None,
-                            output_tokens=total_output_tokens if has_usage else None,
-                            cost_eur=message_cost,
-                            created_at=utcnow(),
-                        )
-                        db.add(assistant_msg)
-
-                        # Update conversation's current formulation (only for real
-                        # formulation responses, not explanations). A refusal/empty
-                        # formulation must never overwrite a good existing model.
-                        if not is_explanation and _is_real_formulation(formulation_data):
-                            conv.current_formulation = formulation_data
-
-                        db.commit()
-                        spend_booked = True
-                        reset_budget_cache()
-                    except Exception as e:
-                        logger.error("Failed to persist assistant message: %s", e)
-                        db.rollback()
+                    await run_in_threadpool(store_reply)
 
                 yield {
                     "event": "done",
@@ -574,40 +590,37 @@ async def _stream_llm_response(
         # retry, a reply that did not validate, a client that pressed Stop or
         # closed the tab. They were dropped, so the budget saw none of it.
         if not spend_booked and bill_platform and (total_input_tokens or total_output_tokens):
-            record_standalone_llm_spend(
-                db,
-                org_id=org_id,
-                user_id=conv.user_id,
-                model=model,
-                input_tokens=total_input_tokens,
-                output_tokens=total_output_tokens,
-                summary="Spend of an assistant reply that was not completed",
-            )
+            # Shielded: closing the tab cancels this generator, and a cancelled await
+            # would skip the one line that matters here.
+            with anyio.CancelScope(shield=True):
+                await run_in_threadpool(book_lost_spend)
 
 
-@router.post(
-    "/conversations/{conversation_id}/messages",
-    # Streams SSE, so there is no response body to model — declaring the
-    # media type is the only honest thing OpenAPI can say about it.
-    response_class=EventSourceResponse,
-)
-async def send_message(
+class _Turn(NamedTuple):
+    """What the database knows about a chat message before the model is called."""
+
+    conversation: LLMConversation
+    current_formulation: dict[str, Any] | None
+    history: list[dict[str, Any]]
+    document_context: dict[str, Any] | None
+    byok_client: Any | None
+    is_byok: bool
+    model: str
+    use_thinking: bool
+
+
+def _open_turn(
+    db: Session,
     conversation_id: str,
     body: ChatMessageRequest,
     request: Request,
-    db: DBSession,
-    user: CurrentUser,
-    org: CurrentOrg,
-    locale: RequestLocale,
-) -> Any:
-    """Send a message and stream the LLM response as SSE events.
+    user: User,
+    org: Organization,
+) -> _Turn:
+    """Check the conversation and the limits, store the user's message, read the history.
 
-    The endpoint:
-    1. Validates conversation ownership and expiry
-    2. Runs content moderation pre-check
-    3. Persists the user message
-    4. Streams the LLM response as SSE events (delta, formulation, validation_errors, done)
-    5. Persists the assistant message after streaming completes
+    Everything a chat message needs from the database, so the route can run it on a
+    thread: the route itself waits for the retrieval and cannot be a plain ``def``.
     """
     # Verify conversation exists and is not expired
     conv = _get_conversation_or_404(db, conversation_id, org.id, user.id)
@@ -705,11 +718,49 @@ async def send_message(
         for msg in sorted(conv.messages, key=lambda m: m.created_at)
         if msg.id != user_msg.id
     ]
-    api_messages = build_messages(
-        history,
-        body.message,
-        latest_formulation=conv.current_formulation,
+    model, use_thinking = select_model(body.use_advanced_model, db=db)
+    return _Turn(
+        conversation=conv,
+        current_formulation=conv.current_formulation,
+        history=history,
         document_context=document_context,
+        byok_client=byok_client,
+        is_byok=is_byok,
+        model=model,
+        use_thinking=use_thinking,
+    )
+
+
+@router.post(
+    "/conversations/{conversation_id}/messages",
+    # Streams SSE, so there is no response body to model — declaring the
+    # media type is the only honest thing OpenAPI can say about it.
+    response_class=EventSourceResponse,
+)
+async def send_message(
+    conversation_id: str,
+    body: ChatMessageRequest,
+    request: Request,
+    db: DBSession,
+    user: CurrentUser,
+    org: CurrentOrg,
+    locale: RequestLocale,
+) -> Any:
+    """Send a message and stream the LLM response as SSE events.
+
+    The endpoint:
+    1. Validates conversation ownership and expiry
+    2. Runs content moderation pre-check
+    3. Persists the user message
+    4. Streams the LLM response as SSE events (delta, formulation, validation_errors, done)
+    5. Persists the assistant message after streaming completes
+    """
+    turn = await run_in_threadpool(_open_turn, db, conversation_id, body, request, user, org)
+    api_messages = build_messages(
+        turn.history,
+        body.message,
+        latest_formulation=turn.current_formulation,
+        document_context=turn.document_context,
     )
 
     # Retrieve RAG context (best-effort, never blocks formulation)
@@ -720,16 +771,15 @@ async def send_message(
         rag_context = await get_rag_context(
             body.message,
             db,
-            current_formulation=conv.current_formulation,
+            current_formulation=turn.current_formulation,
         )
     except Exception:
         logger.debug("RAG context retrieval skipped", exc_info=True)
 
     # Build system prompt (with RAG context and document attachment)
-    system_prompt = build_system_prompt(document_context, rag_context=rag_context, locale=locale)
-
-    # Select model
-    model, use_thinking = select_model(body.use_advanced_model, db=db)
+    system_prompt = build_system_prompt(
+        turn.document_context, rag_context=rag_context, locale=locale
+    )
 
     # Choose generator based on response_type
     is_explanation = body.response_type == "explanation"
@@ -744,20 +794,20 @@ async def send_message(
     if is_explanation:
         stream_gen = generate_text_response(
             api_messages,
-            model,
-            use_thinking,
+            turn.model,
+            turn.use_thinking,
             system_prompt=system_prompt,
-            client=byok_client,
+            client=turn.byok_client,
             db=db,
         )
     else:
         stream_gen = generate_formulation_resilient(
             api_messages,
-            model,
-            use_thinking,
+            turn.model,
+            turn.use_thinking,
             user_message=body.message,
             system_prompt=system_prompt,
-            client=byok_client,
+            client=turn.byok_client,
             db=db,
         )
 
@@ -766,12 +816,12 @@ async def send_message(
             stream_gen=stream_gen,
             request=request,
             db=db,
-            conv=conv,
+            conv=turn.conversation,
             org_id=org.id,
-            model=model,
+            model=turn.model,
             request_id=request_id,
             is_explanation=is_explanation,
-            bill_platform=not is_byok,
+            bill_platform=not turn.is_byok,
         )
     )
 
@@ -858,7 +908,7 @@ def _compute_exact_analysis_for_explanation(
     # media type is the only honest thing OpenAPI can say about it.
     response_class=EventSourceResponse,
 )
-async def explain_solution_endpoint(
+def explain_solution_endpoint(
     conversation_id: str,
     body: ExplainSolutionRequest,
     request: Request,
@@ -936,9 +986,7 @@ async def explain_solution_endpoint(
     model, use_thinking = select_model(body.use_advanced_model, db=db)
     request_id = getattr(request.state, "request_id", None) or ""
 
-    exact_analysis = await asyncio.to_thread(
-        _compute_exact_analysis_for_explanation, payload_source
-    )
+    exact_analysis = _compute_exact_analysis_for_explanation(payload_source)
 
     stream_gen = explain_solution(
         [],
@@ -997,7 +1045,7 @@ def _resolve_infeasibility_context(
     # media type is the only honest thing OpenAPI can say about it.
     response_class=EventSourceResponse,
 )
-async def explain_infeasibility_endpoint(
+def explain_infeasibility_endpoint(
     conversation_id: str,
     body: ExplainInfeasibilityRequest,
     request: Request,
@@ -1146,7 +1194,7 @@ def _resolve_model_explanation_context(
     # media type is the only honest thing OpenAPI can say about it.
     response_class=EventSourceResponse,
 )
-async def explain_model_endpoint(
+def explain_model_endpoint(
     conversation_id: str,
     body: ExplainModelRequest,
     request: Request,
@@ -1281,7 +1329,7 @@ def _resolve_diff_explanation_context(
     # media type is the only honest thing OpenAPI can say about it.
     response_class=EventSourceResponse,
 )
-async def explain_diff_endpoint(
+def explain_diff_endpoint(
     conversation_id: str,
     body: ExplainVersionDiffRequest,
     request: Request,
@@ -1489,35 +1537,27 @@ def delete_attachment(
     return
 
 
-@router.post(
-    "/executions/{execution_id}/explain-scenarios",
-    operation_id="explain_execution_scenarios",
-)
-async def explain_execution_scenarios(
+class _ScenarioReading(NamedTuple):
+    """What the model needs to read a what-if analysis back."""
+
+    job: dict[str, Any]
+    analysis: dict[str, Any]
+    formulation: dict[str, Any] | None
+    client: Any
+    is_byok: bool
+    model: str
+    max_tokens: int
+
+
+def _open_scenario_reading(
+    db: Session,
     execution_id: str,
-    request: Request,
-    db: DBSession,
-    user: CurrentUser,
-    org: CurrentOrg,
-    locale: RequestLocale,
-    body: ExplainScenariosRequest | None = None,
-) -> ScenarioExplanationResponse:
-    """Read a finished what-if analysis (Sensitivity L2) back in plain language.
-
-    Narrates scenarios that were MEASURED by re-solving — the system prompt
-    forbids inventing a scenario that was not run or extrapolating past the delta
-    actually tested, and the batch's own ``status`` per row (exact / bound /
-    infeasible / never ran) is part of the grounding.
-
-    Not streamed and cached on the execution: the answer is a few sentences, and
-    a reload must never re-bill a call. Same guardrails as the rest of the
-    assistant — BYOK-first, monthly-budget pause, org rate limit. No moderation
-    pre-check: the prompt is assembled from computed figures, not user text.
-
-    ``use_advanced_model`` re-reads the same scenarios with the advanced model.
-    The cache is keyed by the model that wrote the text, so asking for the other
-    tier regenerates (and bills) while asking again for the same one does not.
-    """
+    user: User,
+    org: Organization,
+    locale: str,
+    use_advanced: bool,
+) -> _ScenarioReading | str:
+    """The stored text when there is one for this model and language, else the inputs."""
     execution = execution_or_404(db, execution_id, org, user)
 
     job = execution.scenario_analysis or {}
@@ -1528,7 +1568,6 @@ async def explain_execution_scenarios(
             detail="Run the what-if analysis first — there is nothing to explain yet.",
         )
 
-    use_advanced = bool(body.use_advanced_model) if body else False
     # Sonnet-tier by default: narrating computed figures needs no reasoning tier.
     model, _ = select_model(use_advanced=use_advanced, db=db)
 
@@ -1540,7 +1579,7 @@ async def explain_execution_scenarios(
     same_tier = job.get("explained_with") == model
     same_language = job.get("explained_locale") == locale
     if job.get("explanation") and same_tier and same_language:
-        return ScenarioExplanationResponse(explanation=job["explanation"], cached=True)
+        return job["explanation"]
 
     byok_client, is_byok = resolve_anthropic_client(org)
 
@@ -1580,14 +1619,110 @@ async def explain_execution_scenarios(
             },
         ) from None
 
+    return _ScenarioReading(
+        job=job,
+        analysis=analysis,
+        formulation=execution.problem_data or None,
+        client=client,
+        is_byok=is_byok,
+        model=model,
+        max_tokens=PSS.get_int(db, "LLM_MAX_TOKENS"),
+    )
+
+
+def _close_scenario_reading(
+    db: Session,
+    execution_id: str,
+    reading: _ScenarioReading,
+    *,
+    org_id: str,
+    user_id: str,
+    locale: str,
+    text: str,
+    input_tokens: int,
+    output_tokens: int,
+) -> None:
+    """Store the text on the execution and book what it cost."""
+    # Cache on the execution so a reload is free. Re-read under a lock: the batch
+    # may have been re-run while the model was writing, and the envelope we hold
+    # would otherwise overwrite the newer one.
+    locked = (
+        db.query(ModelExecution)
+        .filter(ModelExecution.id == execution_id, ModelExecution.organization_id == org_id)
+        .with_for_update(of=ModelExecution)
+        .first()
+    )
+    if locked is not None:
+        locked.scenario_analysis = {
+            **(locked.scenario_analysis or reading.job),
+            "explanation": text,
+            "explained_at": utcnow().isoformat(),
+            "explained_with": reading.model,
+            "explained_locale": locale,
+        }
+    db.commit()
+
+    if not reading.is_byok:
+        record_standalone_llm_spend(
+            db,
+            org_id=org_id,
+            user_id=user_id,
+            model=reading.model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            summary="What-if analysis explanation",
+        )
+
+
+@router.post(
+    "/executions/{execution_id}/explain-scenarios",
+    operation_id="explain_execution_scenarios",
+)
+async def explain_execution_scenarios(
+    execution_id: str,
+    request: Request,
+    db: DBSession,
+    user: CurrentUser,
+    org: CurrentOrg,
+    locale: RequestLocale,
+    body: ExplainScenariosRequest | None = None,
+) -> ScenarioExplanationResponse:
+    """Read a finished what-if analysis (Sensitivity L2) back in plain language.
+
+    Narrates scenarios that were MEASURED by re-solving — the system prompt
+    forbids inventing a scenario that was not run or extrapolating past the delta
+    actually tested, and the batch's own ``status`` per row (exact / bound /
+    infeasible / never ran) is part of the grounding.
+
+    Not streamed and cached on the execution: the answer is a few sentences, and
+    a reload must never re-bill a call. Same guardrails as the rest of the
+    assistant — BYOK-first, monthly-budget pause, org rate limit. No moderation
+    pre-check: the prompt is assembled from computed figures, not user text.
+
+    ``use_advanced_model`` re-reads the same scenarios with the advanced model.
+    The cache is keyed by the model that wrote the text, so asking for the other
+    tier regenerates (and bills) while asking again for the same one does not.
+    """
+    reading = await run_in_threadpool(
+        _open_scenario_reading,
+        db,
+        execution_id,
+        user,
+        org,
+        locale,
+        use_advanced=bool(body.use_advanced_model) if body else False,
+    )
+    if isinstance(reading, str):
+        return ScenarioExplanationResponse(explanation=reading, cached=True)
+
     request_id = getattr(request.state, "request_id", None) or ""
     try:
         outcome = await explain_scenarios(
-            client=client,
-            model=model,
-            max_tokens=PSS.get_int(db, "LLM_MAX_TOKENS"),
-            analysis=analysis,
-            formulation=execution.problem_data or None,
+            client=reading.client,
+            model=reading.model,
+            max_tokens=reading.max_tokens,
+            analysis=reading.analysis,
+            formulation=reading.formulation,
             locale=locale,
         )
     except Exception as exc:
@@ -1596,7 +1731,7 @@ async def explain_execution_scenarios(
             logger=logger,
             context="scenario explanation",
             request_id=request_id,
-            own_key=is_byok,
+            own_key=reading.is_byok,
         )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -1613,34 +1748,17 @@ async def explain_execution_scenarios(
             },
         )
 
-    # Cache on the execution so a reload is free. Re-read under a lock: the batch
-    # may have been re-run while the model was writing, and the envelope we hold
-    # would otherwise overwrite the newer one.
-    locked = (
-        db.query(ModelExecution)
-        .filter(ModelExecution.id == execution_id, ModelExecution.organization_id == org.id)
-        .with_for_update(of=ModelExecution)
-        .first()
+    await run_in_threadpool(
+        _close_scenario_reading,
+        db,
+        execution_id,
+        reading,
+        org_id=org.id,
+        user_id=user.id,
+        locale=locale,
+        text=outcome.text,
+        input_tokens=outcome.input_tokens,
+        output_tokens=outcome.output_tokens,
     )
-    if locked is not None:
-        locked.scenario_analysis = {
-            **(locked.scenario_analysis or job),
-            "explanation": outcome.text,
-            "explained_at": utcnow().isoformat(),
-            "explained_with": model,
-            "explained_locale": locale,
-        }
-    db.commit()
-
-    if not is_byok:
-        record_standalone_llm_spend(
-            db,
-            org_id=org.id,
-            user_id=user.id,
-            model=model,
-            input_tokens=outcome.input_tokens,
-            output_tokens=outcome.output_tokens,
-            summary="What-if analysis explanation",
-        )
 
     return ScenarioExplanationResponse(explanation=outcome.text, cached=False)

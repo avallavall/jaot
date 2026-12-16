@@ -16,9 +16,11 @@ calls this endpoint on every debounced keystroke).
 """
 
 import logging
+from typing import Any, NamedTuple
 
 from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentOrg, CurrentUser, DBSession, RequestLocale
 from app.domains.dsl import (
@@ -29,6 +31,7 @@ from app.domains.dsl import (
     latexify,
     line_and_column,
 )
+from app.models import Organization
 from app.schemas.dsl import (
     DSL_GENERATE_MEDIA_TYPES,
     DSLCompileError,
@@ -250,49 +253,21 @@ def dsl_deground(
     return DSLDegroundResponse(source=source, dataset=dataset, reason=reason)
 
 
-@router.post(
-    "/generate",
-    operation_id="dsl_generate",
-)
-async def dsl_generate(
-    body: DSLGenerateRequest,
-    request: Request,
-    db: DBSession,
-    user: CurrentUser,
-    org: CurrentOrg,
-    locale: RequestLocale,
-) -> DSLGenerateResponse:
-    """Generate a JModel source from a description and/or screenshots/PDFs (B3).
+class _Generation(NamedTuple):
+    """What a generation needs before the model is called."""
 
-    Turns JModel's determinism into a self-correcting loop: Claude proposes a source,
-    the compiler validates it, and any structured error is fed back for a retry. The
-    response's ``ok`` is true ONLY when the returned source verifiably compiles; when
-    every retry fails it still returns the best-effort draft plus the last compile
-    error, so the editor lands on an editable start rather than nothing.
+    client: Any
+    is_byok: bool
+    model: str
+    max_tokens: int
+    max_grounded_elements: int
 
-    Same guardrails as the chat assistant: BYOK-first (an org key runs on the org's own
-    account and skips the platform budget), monthly-budget pause, LLM rate limit, and a
-    content-moderation pre-check on the description.
+
+def _open_generation(db: Session, body: DSLGenerateRequest, org: Organization) -> _Generation:
+    """Check the budget, the limits and the text, and pick the client and the model.
+
+    The database half of the route, which runs it on a thread.
     """
-    # At least one of description / attachments must carry the problem.
-    if not body.description.strip() and not body.attachments:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Provide a description or attach a screenshot/PDF of the problem.",
-        )
-
-    # Validate attachment media types (the schema bounds count + size; the enum lives here
-    # next to the vision block builder so both stay in sync).
-    for att in body.attachments:
-        if att.media_type not in DSL_GENERATE_MEDIA_TYPES:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=(
-                    f"Unsupported attachment type '{att.media_type}'. "
-                    "Allowed: PNG, JPEG, GIF, WebP images or PDF."
-                ),
-            )
-
     # BYOK: when the org has its own Anthropic key, the call runs on their account —
     # so the platform budget guardrail below is skipped and the spend is never booked
     # against the platform budget.
@@ -351,25 +326,81 @@ async def dsl_generate(
     # returns is the thinking flag, which generate_jmodel does not take — the toggle
     # switches the model here, not the thinking budget.)
     model, _ = select_model(use_advanced=body.use_advanced_model, db=db)
-    max_tokens = PSS.get_int(db, "LLM_MAX_TOKENS")
+    return _Generation(
+        client=client,
+        is_byok=is_byok,
+        model=model,
+        max_tokens=PSS.get_int(db, "LLM_MAX_TOKENS"),
+        max_grounded_elements=_grounding_budget(db),
+    )
+
+
+@router.post(
+    "/generate",
+    operation_id="dsl_generate",
+)
+async def dsl_generate(
+    body: DSLGenerateRequest,
+    request: Request,
+    db: DBSession,
+    user: CurrentUser,
+    org: CurrentOrg,
+    locale: RequestLocale,
+) -> DSLGenerateResponse:
+    """Generate a JModel source from a description and/or screenshots/PDFs (B3).
+
+    Turns JModel's determinism into a self-correcting loop: Claude proposes a source,
+    the compiler validates it, and any structured error is fed back for a retry. The
+    response's ``ok`` is true ONLY when the returned source verifiably compiles; when
+    every retry fails it still returns the best-effort draft plus the last compile
+    error, so the editor lands on an editable start rather than nothing.
+
+    Same guardrails as the chat assistant: BYOK-first (an org key runs on the org's own
+    account and skips the platform budget), monthly-budget pause, LLM rate limit, and a
+    content-moderation pre-check on the description.
+    """
+    # At least one of description / attachments must carry the problem.
+    if not body.description.strip() and not body.attachments:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Provide a description or attach a screenshot/PDF of the problem.",
+        )
+
+    # Validate attachment media types (the schema bounds count + size; the enum lives here
+    # next to the vision block builder so both stay in sync).
+    for att in body.attachments:
+        if att.media_type not in DSL_GENERATE_MEDIA_TYPES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=(
+                    f"Unsupported attachment type '{att.media_type}'. "
+                    "Allowed: PNG, JPEG, GIF, WebP images or PDF."
+                ),
+            )
+
+    generation = await run_in_threadpool(_open_generation, db, body, org)
 
     request_id = getattr(request.state, "request_id", None) or ""
     try:
         outcome = await generate_jmodel(
-            client=client,
-            model=model,
-            max_tokens=max_tokens,
+            client=generation.client,
+            model=generation.model,
+            max_tokens=generation.max_tokens,
             description=body.description,
             attachments=body.attachments,
             current_source=body.current_source,
             locale=locale,
-            max_grounded_elements=_grounding_budget(db),
+            max_grounded_elements=generation.max_grounded_elements,
         )
     except Exception as exc:
         # Anthropic transport / API failure. handle_anthropic_failure logs + classifies;
         # never leak the raw exception detail to the client.
         error_event = handle_anthropic_failure(
-            exc, logger=logger, context="dsl generate", request_id=request_id, own_key=is_byok
+            exc,
+            logger=logger,
+            context="dsl generate",
+            request_id=request_id,
+            own_key=generation.is_byok,
         )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -378,12 +409,13 @@ async def dsl_generate(
 
     # Book the spend against the monthly platform budget — only for platform-key runs
     # (BYOK spend is on the org's own account). Best-effort; never fails the response.
-    if not is_byok:
-        record_standalone_llm_spend(
+    if not generation.is_byok:
+        await run_in_threadpool(
+            record_standalone_llm_spend,
             db,
             org_id=org.id,
             user_id=user.id,
-            model=model,
+            model=generation.model,
             input_tokens=outcome.input_tokens,
             output_tokens=outcome.output_tokens,
             summary=(

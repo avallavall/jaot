@@ -12,6 +12,8 @@ import logging
 from collections.abc import AsyncGenerator
 from typing import Any
 
+from starlette.concurrency import run_in_threadpool
+
 from app.schemas.llm import FORMULATION_JSON_SCHEMA, Formulation
 from app.services.llm.anthropic_client import get_anthropic_client
 from app.services.llm.errors import (
@@ -115,9 +117,9 @@ async def generate_formulation(
     # BYOK: when the caller resolved an org-specific client, use it; otherwise
     # create the shared platform client via the (test-patchable) factory.
     own_key = client is not None
-    client = client or get_anthropic_client(db=db)
+    client = client or await run_in_threadpool(get_anthropic_client, db=db)
 
-    default_max = _pss_int(db, "LLM_MAX_TOKENS")
+    default_max = await run_in_threadpool(_pss_int, db, "LLM_MAX_TOKENS")
     effective_max_tokens = max_tokens or default_max
 
     kwargs: dict[str, Any] = {
@@ -134,7 +136,7 @@ async def generate_formulation(
     }
 
     # Adaptive thinking for the advanced model; explicitly off otherwise.
-    apply_thinking(kwargs, thinking=thinking, db=db)
+    await run_in_threadpool(apply_thinking, kwargs, thinking=thinking, db=db)
 
     accumulated_text = ""
     stop_reason = None
@@ -284,11 +286,11 @@ async def generate_formulation_resilient(
     Yields:
         Event dicts for SSE streaming.
     """
-    llm_max_tokens = _pss_int(db, "LLM_MAX_TOKENS")
-    llm_max_retries = _pss_int(db, "LLM_MAX_RETRIES")
-    llm_output_limit = _pss_int(db, "LLM_MAX_OUTPUT_TOKENS_LIMIT")
+    llm_max_tokens = await run_in_threadpool(_pss_int, db, "LLM_MAX_TOKENS")
+    llm_max_retries = await run_in_threadpool(_pss_int, db, "LLM_MAX_RETRIES")
+    llm_output_limit = await run_in_threadpool(_pss_int, db, "LLM_MAX_OUTPUT_TOKENS_LIMIT")
 
-    estimated = estimate_output_tokens(user_message, db=db)
+    estimated = await run_in_threadpool(estimate_output_tokens, user_message, db=db)
     max_tokens = max(llm_max_tokens, estimated)
     max_attempts = 1 + llm_max_retries  # original + retries
 
@@ -399,9 +401,9 @@ async def generate_text_response(
     """
     # BYOK: use the org-resolved client when provided, else the platform client.
     own_key = client is not None
-    client = client or get_anthropic_client(db=db)
+    client = client or await run_in_threadpool(get_anthropic_client, db=db)
 
-    llm_max_tokens = _pss_int(db, "LLM_MAX_TOKENS")
+    llm_max_tokens = await run_in_threadpool(_pss_int, db, "LLM_MAX_TOKENS")
 
     kwargs: dict[str, Any] = {
         "model": model,
@@ -410,7 +412,7 @@ async def generate_text_response(
         "messages": messages,
     }
 
-    apply_thinking(kwargs, thinking=thinking, db=db)
+    await run_in_threadpool(apply_thinking, kwargs, thinking=thinking, db=db)
 
     usage_input_tokens = 0
     usage_output_tokens = 0

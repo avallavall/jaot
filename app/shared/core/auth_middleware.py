@@ -10,8 +10,10 @@ Public endpoints are matched via explicit allowlist only (no substring matching)
 import logging
 from typing import Any
 
+import anyio
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -75,6 +77,10 @@ PUBLIC_PATHS: list[tuple[str, str | None]] = [
     ("/api/v2/home/announcement", "GET"),
 ]
 
+# Public paths that never look at who is asking. A browser sends its session cookie
+# to them too, and they have to answer when the database does not.
+_IGNORES_THE_CALLER: tuple[str, ...] = ("/api/v2/health", "/metrics")
+
 # Dynamic public paths: routes with path parameters.
 # Each entry is (prefix, method, allowed_suffixes_or_None).
 # When allowed_suffixes is a set, the path after the prefix must end with one of them.
@@ -127,11 +133,37 @@ def _is_public(path: str, method: str) -> bool:
     return False
 
 
+def _detach_and_close(db: Session, principal: tuple[User | None, Organization | None, Any]) -> None:
+    """End the session and leave its instances readable.
+
+    Refresh only what a commit left expired (normally nothing), then detach so the
+    rollback cannot expire them again.
+    """
+    try:
+        for instance in principal:
+            state = sa_inspect(instance, raiseerr=False) if instance is not None else None
+            if state is None:
+                continue
+            if state.expired:
+                db.refresh(instance)
+            db.expunge(instance)
+    finally:
+        # Explicitly rollback any open transaction before closing.
+        # Without this, the underlying connection may go back to the pool
+        # in "idle in transaction" state, holding AccessShareLock on tables
+        # and blocking TRUNCATE cleanup in tests.
+        try:
+            db.rollback()
+        except Exception:
+            logger.debug("Auth middleware rollback failed", exc_info=True)
+        db.close()
+
+
 class ASGIAuthMiddleware:
     """Pure ASGI middleware for authentication.
 
     Does not inherit from BaseHTTPMiddleware -- compatible with
-    streaming responses (SSE) and does not spawn threads per request.
+    streaming responses (SSE).
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -171,7 +203,8 @@ class ASGIAuthMiddleware:
             # an X-Forwarded-For and remain rate-limited.
             if path.startswith("/api/v2/") and not is_trusted_internal_request(scope):
                 client_ip = get_client_ip_from_scope(scope)
-                allowed, rate_info = check_rate_limit(
+                allowed, rate_info = await run_in_threadpool(
+                    check_rate_limit,
                     f"public_ip:{client_ip}",
                     limit_per_minute=60,
                     limit_per_day=5000,
@@ -189,7 +222,7 @@ class ASGIAuthMiddleware:
             # so a forged JWT / expired token / deleted user fails silently the same
             # way it would on a protected route (Pitfall T-09-07).
             request = Request(scope, receive)
-            has_credential = bool(
+            has_credential = not path.startswith(_IGNORES_THE_CALLER) and bool(
                 request.cookies.get("jaot_access_token") or request.headers.get("Authorization")
             )
             if has_credential:
@@ -282,30 +315,20 @@ class ASGIAuthMiddleware:
         The handler therefore gets detached instances it can read. Anything still
         expired would raise on first attribute access, and public-path handlers
         guard that read with a broad except, so the row they meant to tag was
-        dropped in silence. Refresh only what a commit left expired (normally
-        nothing), then detach so the rollback cannot expire them again.
+        dropped in silence. See ``_detach_and_close``.
+
+        Every query runs on a thread. On the event loop, one that the database does
+        not answer stops the whole process, health check included.
         """
         db = _session_factory()
+        principal: tuple[User | None, Organization | None, Any] = (None, None, None)
         try:
             principal = await self._authenticate(request, db)
-            for instance in principal:
-                state = sa_inspect(instance, raiseerr=False) if instance is not None else None
-                if state is None:
-                    continue
-                if state.expired:
-                    db.refresh(instance)
-                db.expunge(instance)
             return principal
         finally:
-            # Explicitly rollback any open transaction before closing.
-            # Without this, the underlying connection may go back to the pool
-            # in "idle in transaction" state, holding AccessShareLock on tables
-            # and blocking TRUNCATE cleanup in tests.
-            try:
-                db.rollback()
-            except Exception:
-                logger.debug("Auth middleware rollback failed", exc_info=True)
-            db.close()
+            # Shielded: a request that is cancelled here still gives its connection back.
+            with anyio.CancelScope(shield=True):
+                await run_in_threadpool(_detach_and_close, db, principal)
 
     async def _authenticate(
         self, request: Request, db: Any
@@ -315,7 +338,8 @@ class ASGIAuthMiddleware:
         Delegates to the shared :func:`resolve_principal` so the HTTP path and the
         WebSocket path accept exactly the same set of credentials.
         """
-        return resolve_principal(
+        return await run_in_threadpool(
+            resolve_principal,
             db,
             jwt_cookie=request.cookies.get("jaot_access_token"),
             authorization=request.headers.get("Authorization"),

@@ -7,8 +7,6 @@ before they reach the LLM. The system prompt handles nuanced cases.
 import logging
 import re
 
-from sqlalchemy.orm import Session
-
 logger = logging.getLogger(__name__)
 
 # Rejection message for off-topic content
@@ -126,49 +124,3 @@ def moderate_message(message: str) -> tuple[bool, str | None]:
 
     # Message is allowed
     return True, None
-
-
-async def report_flagged_message(
-    db: Session,
-    user_id: str,
-    organization_id: str,
-    message: str,
-    reason: str,
-) -> None:
-    """Report a flagged message for admin review.
-
-    Creates a notification entry for admin review using the existing
-    notification pattern.
-
-    Args:
-        db: Database session.
-        user_id: ID of the user who sent the message.
-        organization_id: Organization ID.
-        message: The flagged message content (truncated for storage).
-        reason: Why it was flagged.
-    """
-    from app.models.notification import Notification, NotificationType
-    from app.shared.utils.datetime_helpers import utcnow
-    from app.shared.utils.id_generator import generate_id
-
-    try:
-        notification = Notification(
-            id=generate_id("ntf_"),
-            organization_id=organization_id,
-            user_id=user_id,
-            type=NotificationType.SYSTEM,
-            title="Flagged LLM message",
-            message=f"Reason: {reason}. Content: {message[:200]}",
-            created_at=utcnow(),
-        )
-        db.add(notification)
-        db.flush()
-        logger.info(
-            "Flagged message reported: user=%s org=%s reason=%s",
-            user_id,
-            organization_id,
-            reason,
-        )
-    except Exception as e:
-        logger.error("Failed to report flagged message: %s", e)
-        raise

@@ -12,6 +12,8 @@ import logging
 from collections.abc import AsyncGenerator
 from typing import Any
 
+from starlette.concurrency import run_in_threadpool
+
 from app.schemas.llm import (
     CONSTRAINTS_CHUNK_SCHEMA,
     VARIABLES_CHUNK_SCHEMA,
@@ -77,7 +79,7 @@ async def _generate_chunk(
     tokens that were billed for the attempt.
     """
     # BYOK: prefer the org-resolved client; else the platform client (db-aware).
-    client = client or get_anthropic_client(db=db)
+    client = client or await run_in_threadpool(get_anthropic_client, db=db)
 
     kwargs: dict[str, Any] = {
         "model": model,
@@ -87,7 +89,7 @@ async def _generate_chunk(
         "output_config": {"format": {"type": "json_schema", "schema": schema}},
     }
 
-    apply_thinking(kwargs, thinking=thinking, db=db)
+    await run_in_threadpool(apply_thinking, kwargs, thinking=thinking, db=db)
 
     usage: dict[str, int] | None = None
     try:

@@ -8,6 +8,7 @@ import json
 import logging
 
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.shared.db.session import SessionLocal
@@ -79,7 +80,9 @@ class MaintenanceMiddleware:
             return
 
         try:
-            blocked = self._is_blocked(scope)
+            # On a thread: the query waits for as long as the database does, and on
+            # the event loop the whole process would wait with it.
+            blocked = await run_in_threadpool(self._is_blocked, scope)
         except Exception as exc:
             # If DB is unreachable, let the request through so other
             # middleware can handle it (e.g. health check, error page).

@@ -357,7 +357,7 @@ async def websocket_execution_progress(
         await websocket.close(code=refused.code, reason=refused.reason)
         return
     finally:
-        db.close()
+        await run_in_threadpool(db.close)
 
     # --- Connection accepted ---
     await manager.connect(websocket, execution_id)

@@ -15,6 +15,7 @@ from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 
 from app.schemas.health import RecentRequestEntry, RecentRequestsResponse
 from app.shared.core.metrics import metrics_collector
+from app.shared.utils.bounded_probe import BoundedProbe
 from app.shared.utils.ttl_probe import TTLProbe
 from app.version import APP_VERSION
 
@@ -35,6 +36,13 @@ router = APIRouter(prefix="/health", tags=["health"])
 # Two workers: one for the probe in flight, one so a slow probe cannot block the
 # next one. Nothing else is allowed to use this executor.
 _HEALTH_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="jaot-health")
+
+# How long a health answer waits for the database. A frozen one never answers, and two
+# questions without an answer took both threads above: no more health checks until
+# somebody restarted the container. Past this the database is reported as down.
+_DATABASE_ANSWERS_WITHIN_SECONDS = 0.8
+_database_probe: BoundedProbe[float] = BoundedProbe("jaot-health-database")
+_maintenance_read: BoundedProbe[bool] = BoundedProbe("jaot-health-maintenance")
 
 # Re-export the Hexaly worker probe from the domain-friendly module so the
 # /health/status handler keeps a stable reference target. Extraction breaks
@@ -86,12 +94,15 @@ def _read_maintenance_mode() -> bool:
     from app.services.platform_settings_service import PlatformSettingsService  # noqa: PLC0415
     from app.shared.db.session import SessionLocal  # noqa: PLC0415
 
-    try:
+    def read() -> bool:
         db = SessionLocal()
         try:
             return PlatformSettingsService.get_bool(db, "MAINTENANCE_MODE", default=False)
         finally:
             db.close()
+
+    try:
+        return _maintenance_read.ask(read, within=_DATABASE_ANSWERS_WITHIN_SECONDS)
     except Exception:  # noqa: BLE001 — infra probe must degrade, never raise
         last = _maintenance_probe.last_known
         return last if last is not None else False
@@ -275,6 +286,19 @@ async def detailed_status() -> DetailedStatusResponse:
     return await asyncio.get_running_loop().run_in_executor(_HEALTH_EXECUTOR, _collect_status)
 
 
+def _time_a_query() -> float:
+    """Milliseconds the database takes to answer, connection included."""
+    from app.shared.db.session import SessionLocal  # noqa: PLC0415
+
+    t0 = time.monotonic()
+    db = SessionLocal()
+    try:
+        db.execute(text("SELECT 1"))
+    finally:
+        db.close()
+    return round((time.monotonic() - t0) * 1000, 2)
+
+
 def _collect_status() -> DetailedStatusResponse:
     """The blocking half of /health/status. Runs on the health executor.
 
@@ -292,20 +316,23 @@ def _collect_status() -> DetailedStatusResponse:
 
     # 1. Database check — owns its session, so exhaustion is reported, not queued on.
     try:
-        from app.shared.db.session import SessionLocal
-
-        t0 = time.monotonic()
-        db = SessionLocal()
-        try:
-            db.execute(text("SELECT 1"))
-        finally:
-            db.close()
-        db_latency = round((time.monotonic() - t0) * 1000, 2)
+        db_latency = _database_probe.ask(_time_a_query, within=_DATABASE_ANSWERS_WITHIN_SECONDS)
         components.append(
             ComponentStatus(
                 name="database",
                 status="healthy",
                 latency_ms=db_latency,
+            )
+        )
+    except TimeoutError:
+        logger.error(
+            "Health check: no answer from the database in %.1f s", _DATABASE_ANSWERS_WITHIN_SECONDS
+        )
+        components.append(
+            ComponentStatus(
+                name="database",
+                status="down",
+                message=f"no answer in {_DATABASE_ANSWERS_WITHIN_SECONDS:g} s",
             )
         )
     except SQLAlchemyTimeoutError as e:
