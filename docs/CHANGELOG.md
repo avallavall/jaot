@@ -32,7 +32,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-12-16
+
 ### Added
+- **Leave or delete a workspace from its settings.** A member can leave, and the organization owner can delete it. Models, runs and triggers are kept for the people who could open them.
+- **Transfer an organization to another member**, on My Profile. The new owner can create and delete workspaces; the old one stays as a member.
+- **Notifications about your team.** The bell tells you when you are invited to a workspace, when somebody uses your invite, when your role changes, when you are removed, when a workspace is deleted and when an organization becomes yours.
+- **A new dataset starts from the model's own values**, instead of an example for some other model. The editor warns about a set or a param that is empty.
 - **Refusal fallback for the AI assistant.** When Sonnet 5.5 or Opus 5.5 declines a request, Anthropic answers it with another model inside the same call, so a harmless request that is declined by mistake still gets an answer.
 - **Filter, search and sort the run lists.** The executions list and a trigger's run history can be filtered by solver, searched by run id or model name, and sorted by date, duration or objective; runs with no duration or objective sort last. A trigger's history also shows the solver and objective of each run.
 - **Solve analytics per solver.** A "By solver" tab shows each solver's runs, failures, success rate and average and median time, under its brand name. The status chart and the comparison table say verdicts in words ("Out of time") instead of raw codes.
@@ -41,6 +47,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 - **Accounts an administrator creates get an invitation.** The person receives a link to choose a password (valid 7 days), and the users page can send it again. Before, such an account had no way to sign in.
 
 ### Changed
+- **An invite link asks before you join.** It names the workspace, the organization and your role. Opening it used to join at once, and the page never said what you had joined.
+- **An invite works while registration is closed.** A valid link creates the account inside the team that sent it. Sign-up for everybody else stays closed.
+- **An owner transfers the organization before deleting their account** when other people use it. Before, the organization was left with no owner, and nobody in it could manage it.
+- **"New model" adds a model to the list on the first save.** Every visit used to leave an "Untitled Model" behind.
+- **The AI assistant says when trying again will not help.** With no credit, no key or a refused key it said "temporarily unavailable, try again in a moment". An administrator also reads what to check.
 - **The cookie banner is a notice.** JAOT sets essential cookies only, so the banner says so and has one OK button. The accept-or-reject choice and the "Cookie Settings" link are gone, and the privacy policy no longer describes a cookie choice.
 - **The AI assistant runs on Claude Sonnet 5.5 / Opus 5.5.** Sonnet 5.5 costs the same per token as Sonnet 5 and Opus 5.5 costs 20% less than Opus 5. A data-only migration moves existing installs and leaves a model you pinned on purpose alone.
 - **The cost of Sonnet 5 is counted at its real price.** JAOT counted it at $3/$15 per million tokens; Anthropic kept the $2/$10 launch price. The monthly budget fills more slowly for installs that stay on Sonnet 5.
@@ -48,10 +59,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 - **Creating a user in the admin panel needs an email address.** It is where the invitation goes; a user created without one, or edited to have none, used to fail with a server error.
 
 ### Removed
+- **"Can build plugins".** The admin panel stored and showed this permission and nothing used it. `can_build_plugins` leaves the API with it.
 - **Plausible analytics.** The three Plausible containers, the tracking script on the public pages and the `PLAUSIBLE_*` settings are gone, and the privacy policy no longer names it. A production host now runs 24 containers instead of 27. An existing server keeps the old containers and volumes until you remove them by hand.
 - **The onboarding emails.** New accounts no longer get the four welcome emails over their first two weeks; the first email an account gets is the one that verifies its address. Password resets, workspace invites and the notification emails you turn on yourself are unchanged. A migration drops the column that tracked the sequence, so take a backup before upgrading by hand (the deploy workflow takes one itself).
 
 ### Fixed
+- **A few dozen visits at once could freeze the API, and take the site down with it.** A request held up to three database connections, and waited for a free one in a way that stopped the whole process. It now holds one, and a request with no connection free waits its turn before it starts. With 300 clients at once, every request is answered. A failing request was also run twice.
+- **A crawler could crash the web server.** Each public page asked the API the same two questions, with no limit on the wait, so a slow API filled the server's memory with pages waiting. One answer now serves them all, and at most 100 pages are built at a time; the rest queue.
+- **Counts of one read right.** "1 days ago", "1 filters active", "(1 attempts)" and 20 more messages now agree with their number, in the five languages.
+- **Signing up from an invite opens the workspace you joined.** It ended in the studio.
 - **The studio remembers the dataset you chose.** A dataset picked with "Use" used to last until the page reloaded, and the model then opened on "No dataset". The choice is now kept per model in your browser and put back when you open the model again, as long as the dataset still exists.
 - **Solves made through MCP are recorded as MCP.** Every one was stored as an API solve, so the history's MCP filter found nothing. A project solve made with an API key is now recorded as an API solve instead of a visual-builder one.
 - **A comparison explains a solver's refusal in your language.** Its rows printed the English message in every language; they now use the same translated text as the execution page.

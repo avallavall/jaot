@@ -8,12 +8,14 @@ as we learn. The best way to influence it is to
 ## Now
 
 Since JAOS shipped as the fifth solver (3.11), the work has been on what surrounds a
-solve rather than on new solving features. What is finished and waiting for the next
-release is listed under *Unreleased* in the [Changelog](CHANGELOG.md):
+solve rather than on new solving features. 3.12 brought:
 
 - **Accounts look after themselves.** People change their own password and email
   address and can ask for the verification email again, and an account an administrator
   creates gets an invitation to choose a password.
+- **Teams look after themselves.** An invite asks before it joins and works while
+  registration is closed, members can leave, owners can delete a workspace or hand over
+  the organization, and the bell reports all of it.
 - **Run history you can search.** The executions list and a trigger's run history can be
   filtered by solver, searched and sorted, and solve analytics has a per-solver view.
 - **Less to run and less to explain.** Plausible analytics and the onboarding email
