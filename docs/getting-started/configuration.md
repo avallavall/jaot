@@ -67,7 +67,7 @@ Optional, enable only if you need them:
 | `DATABASE_URL` | PostgreSQL connection string |
 | `REDIS_URL` | Redis (rate limiting, Celery result backend) |
 | `CELERY_BROKER_URL` | RabbitMQ broker for async tasks |
-| `JWT_SECRET` | Secret for signing JWTs (required when `DEBUG=False`) |
+| `JWT_SECRET` | Signs the sessions and encrypts the secrets saved in the admin panel (required when `DEBUG=False`). Keep a copy: without it those secrets have to be typed again |
 | `FRONTEND_URL` | Public URL of the frontend |
 
 Copy `.env.example` to `.env` and fill these in before the first boot.

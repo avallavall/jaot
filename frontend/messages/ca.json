@@ -2434,7 +2434,9 @@
         "saving": "Desant...",
         "updated": "Secret actualitzat correctament",
         "updateFailed": "Error en actualitzar el secret",
-        "signsEveryoneOut": "Desar un valor nou tanca la sessió de tots els usuaris a l'instant, inclosa la teva."
+        "signsEveryoneOut": "Desar un valor nou tanca la sessió de tots els usuaris a l'instant, inclosa la teva.",
+        "unreadable": "No es pot llegir",
+        "unreadableHelp": "El JWT_SECRET del servidor ha canviat des que es va desar, així que compta com a no configurat. Torna a introduir el valor."
       },
       "audit": {
         "title": "Canvis de configuració",

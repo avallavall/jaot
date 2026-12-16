@@ -54,12 +54,16 @@ export function SecretsTab({ entries, values }: SecretsTabProps) {
     grouped[entry.category].push(entry);
   }
 
-  const getStatus = (key: string): { configured: boolean; source: string } => {
+  const getStatus = (
+    key: string,
+  ): { configured: boolean; unreadable: boolean; source: string } => {
     const val = localValues[key];
-    if (!val) return { configured: false, source: "none" };
-    const source = val.source ?? "none";
-    const configured = val.value === "****" || source === "db" || source === "env";
-    return { configured, source };
+    const source = val?.source ?? "none";
+    return {
+      configured: val?.value === "****" || source === "db" || source === "env",
+      unreadable: source === "unreadable",
+      source,
+    };
   };
 
   const handleEdit = (key: string) => {
@@ -109,7 +113,7 @@ export function SecretsTab({ entries, values }: SecretsTabProps) {
           </CardHeader>
           <CardContent className="space-y-3">
             {secrets.map((entry) => {
-              const { configured, source } = getStatus(entry.key);
+              const { configured, unreadable, source } = getStatus(entry.key);
               return (
                 <div
                   key={entry.key}
@@ -118,21 +122,28 @@ export function SecretsTab({ entries, values }: SecretsTabProps) {
                   <div>
                     <p className="font-medium text-sm">{entry.label}</p>
                     <p className="text-xs text-muted-foreground">{entry.description}</p>
+                    {unreadable && (
+                      <p className="text-xs text-destructive">{t("secrets.unreadableHelp")}</p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge
-                      variant={configured ? "default" : "secondary"}
+                      variant={
+                        unreadable ? "destructive" : configured ? "default" : "secondary"
+                      }
                       className={
                         configured
                           ? "bg-[var(--health-valid)] hover:bg-[var(--health-valid)]/90 text-white"
                           : ""
                       }
                     >
-                      {configured
-                        ? source === "env"
-                          ? t("configuredEnv")
-                          : t("configured")
-                        : t("notConfigured")}
+                      {unreadable
+                        ? t("secrets.unreadable")
+                        : configured
+                          ? source === "env"
+                            ? t("configuredEnv")
+                            : t("configured")
+                          : t("notConfigured")}
                     </Badge>
                     <Button
                       variant="ghost"

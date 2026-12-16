@@ -28,6 +28,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.models.platform_setting import PlatformSetting  # noqa: E402
+from app.services.platform_settings_service import PlatformSettingsService  # noqa: E402
 from app.services.settings_registry import (  # noqa: E402
     REGISTRY_BY_KEY,
     SETTINGS_REGISTRY,
@@ -42,6 +43,7 @@ def main() -> int:
     db = SessionLocal()
     try:
         rows = {s.key: s.value for s in db.query(PlatformSetting).all()}
+        unreadable = PlatformSettingsService.unreadable_secrets(db)
     finally:
         db.close()
 
@@ -52,13 +54,25 @@ def main() -> int:
         return definition.default_value if definition else None
 
     def is_set(key: str) -> bool:
-        if (value(key) or "").strip() != "":
+        # An encrypted secret is not empty in its row, and that is all this asks.
+        if key not in unreadable and (value(key) or "").strip() != "":
             return True
         # Some secrets are supplied via the environment (.env) rather than the DB.
         return (os.environ.get(key) or "").strip() != ""
 
     findings: list[tuple[str, str, str]] = []  # (level, area, message)
     ok: list[str] = []
+
+    # --- Secrets encrypted with a JWT_SECRET that is no longer the one in .env ---
+    for key in unreadable:
+        findings.append(
+            (
+                CRITICAL,
+                "Secret",
+                f"{key} was saved with another JWT_SECRET and cannot be read. Enter it again "
+                "in the admin panel, or put that JWT_SECRET back in .env.",
+            )
+        )
 
     # --- Email (signup verification + password reset depend on it) ---
     backend = (value("EMAIL_BACKEND") or "").strip().lower()

@@ -119,6 +119,21 @@ if some code path reads it *through PSS*. `JWT_SECRET` takes precedence over the
 environment, so rotating it from the panel signs every user out immediately; the editor
 warns before saving.
 
+**Encrypted in the table**, so a database backup does not hold them.
+`PlatformSettingsService` encrypts on write and decrypts on read, with a key derived from
+the `JWT_SECRET` of the **environment** (`app/shared/utils/secret_encryption.py`, the same
+one as the organizations' Anthropic keys). Never from the one typed in the panel, which is
+a row of this very table.
+
+- A stored secret starts with `enc:v1:`. One that does not is plain text, from an old
+  backup or written with SQL: it is read as it is, and the API encrypts it when it starts
+  (`_protect_stored_secrets` in `app/main.py`).
+- One encrypted with another `JWT_SECRET` counts as empty. The panel shows it as "Can't be
+  read" (`source: "unreadable"`) and the API names it in its log at every start. What to do
+  is in [DISASTER-RECOVERY §8](../../../deploy/DISASTER-RECOVERY.md#8-the-jwt_secret-and-what-it-encrypts).
+- Without a `JWT_SECRET` (development only) each process makes one up, so secrets are kept
+  as typed until there is one.
+
 ### Audit trail
 
 - `PlatformSettingAudit`: one immutable row per change, with old value, new value, actor.
@@ -133,7 +148,7 @@ non-admins get 403.
 ## Relevant Files
 
 - `app/api/v2/routes/admin/settings.py` — registry / values / reset / audit endpoints
-- `app/services/platform_settings_service.py` — typed accessors, validation, audit
+- `app/services/platform_settings_service.py` — typed accessors, validation, audit, encryption of secrets
 - `app/services/settings_registry.py` — the settings that exist and their constraints
 - `app/models/platform_setting.py`, `app/models/platform_setting_audit.py`
 - `frontend/src/app/[locale]/admin/settings/page.tsx` — tab grouping

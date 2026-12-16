@@ -2434,7 +2434,9 @@
         "saving": "Saving...",
         "updated": "Secret updated successfully",
         "updateFailed": "Failed to update secret",
-        "signsEveryoneOut": "Saving a new value signs out every user immediately, including you."
+        "signsEveryoneOut": "Saving a new value signs out every user immediately, including you.",
+        "unreadable": "Can't be read",
+        "unreadableHelp": "The server's JWT_SECRET has changed since this was saved, so it counts as not set. Enter the value again."
       },
       "audit": {
         "title": "Setting Changes",

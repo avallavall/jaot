@@ -195,6 +195,82 @@ def test_the_billing_drop_can_be_undone_and_redone(fresh_install, db_engine):
         command.upgrade(cfg, "head")
 
 
+@contextmanager
+def _platform_secrets(dsn: str, **rows: str):
+    """Put rows in ``platform_settings``, and yield a way to read them back."""
+    engine = create_engine(dsn, isolation_level="AUTOCOMMIT")
+
+    def read() -> dict[str, str]:
+        with engine.connect() as conn:
+            found = conn.execute(
+                text("SELECT key, value FROM platform_settings WHERE key = ANY(:keys)"),
+                {"keys": list(rows)},
+            )
+            return {key: value for key, value in found}
+
+    try:
+        with engine.connect() as conn:
+            for key, value in rows.items():
+                conn.execute(
+                    text(
+                        "INSERT INTO platform_settings (key, value, updated_at)"
+                        " VALUES (:key, :value, now())"
+                        " ON CONFLICT (key) DO UPDATE SET value = :value"
+                    ),
+                    {"key": key, "value": value},
+                )
+        yield read
+        with engine.connect() as conn:
+            conn.execute(
+                text("UPDATE platform_settings SET value = '' WHERE key = ANY(:keys)"),
+                {"keys": list(rows)},
+            )
+    finally:
+        engine.dispose()
+
+
+# CONTRACT-TEST: an older version can read the secrets after the downgrade (D-39).
+def test_going_back_decrypts_the_platform_secrets(fresh_install, db_engine):
+    from app.shared.utils.secret_encryption import seal
+
+    dsn = db_engine.url.set(database=_SCRATCH_DB).render_as_string(hide_password=False)
+    with (
+        _database_url(dsn),
+        _platform_secrets(
+            dsn,
+            SMTP_PASSWORD=seal("the mail password"),
+            ANTHROPIC_API_KEY="still in plain text",
+            STORAGE_ACCESS_KEY="",
+        ) as read,
+    ):
+        cfg = AlembicConfig("infra/alembic.ini")
+        command.downgrade(cfg, "20261217_drop_user_columns")
+        assert read() == {
+            "SMTP_PASSWORD": "the mail password",
+            "ANTHROPIC_API_KEY": "still in plain text",
+            "STORAGE_ACCESS_KEY": "",
+        }
+        command.upgrade(cfg, "head")
+
+
+def test_going_back_stops_at_a_secret_it_cannot_decrypt(fresh_install, db_engine, monkeypatch):
+    """The older version would send the encrypted text as the password."""
+    from app.config import settings
+    from app.shared.utils.secret_encryption import seal
+
+    dsn = db_engine.url.set(database=_SCRATCH_DB).render_as_string(hide_password=False)
+    with monkeypatch.context() as other:
+        other.setitem(settings.__dict__, "jwt_secret_key", "the secret of another server")
+        lost = seal("saved on another server")
+    rows = {"SMTP_PASSWORD": seal("the mail password"), "STORAGE_SECRET_KEY": lost}
+
+    with _database_url(dsn), _platform_secrets(dsn, **rows) as read:
+        cfg = AlembicConfig("infra/alembic.ini")
+        with pytest.raises(RuntimeError, match="Cannot decrypt STORAGE_SECRET_KEY with"):
+            command.downgrade(cfg, "20261217_drop_user_columns")
+        assert read() == rows, "nothing is changed when one of them fails"
+
+
 def test_access_count_is_an_integer_on_a_fresh_install(fresh_install):
     """D-26 turned a number-stored-as-text into a real integer."""
     column = next(

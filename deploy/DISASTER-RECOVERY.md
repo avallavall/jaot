@@ -24,6 +24,7 @@ Always pass both files and the env file. `up -d` with the base file alone would 
 5. [Monitoring and Alerts](#5-monitoring-and-alerts)
 6. [Solver License Management (Hexaly BYOL)](#6-solver-license-management-hexaly-byol)
 7. [Backup Verification](#7-backup-verification)
+8. [The JWT_SECRET and What It Encrypts](#8-the-jwt_secret-and-what-it-encrypts)
 
 ---
 
@@ -52,6 +53,18 @@ The restore process:
 5. Starts the stopped services again
 
 **Note:** `pg_restore` may return a non-zero exit code for non-fatal warnings (e.g., "relation does not exist" during `--clean`). The script treats these as warnings, not failures.
+
+**After a backup older than the last migration**, bring the schema up to date. The script does not do it, and the code that starts expects the current one:
+
+```bash
+$COMPOSE --profile migrate run --rm migrate
+$COMPOSE restart api
+```
+
+**The secrets of the admin panel** (Anthropic key, mail password...) come back with the backup:
+
+- A backup from before they were encrypted (3.12.0 and older) holds them in plain text. They work at once, and the API encrypts them when it starts.
+- A later one holds them encrypted, and needs the `JWT_SECRET` the server had when it was taken. With another one, see [§8](#8-the-jwt_secret-and-what-it-encrypts).
 
 ### 1.3 Restore from Offsite
 
@@ -272,6 +285,21 @@ Every deploy takes a dump right before it migrates. The one the bad deploy took 
 ### 3.4 Database Rollback Warning
 
 **Rollback does NOT revert database migrations.** A rollback restores the container images, not the schema. A migration may DROP or RENAME when that is the right change (owner, 2026-08-02). Such a migration needs a backup taken before the deploy and a note in the deploy plan, because restoring that backup is the only way back.
+
+### 3.5 Going Back Past the Encrypted Secrets
+
+3.12.0 and older cannot read the secrets that a later version encrypted: they would send the encrypted text as the mail password and as the Anthropic key. Decrypt them before starting the older code, with the application stopped. An API that restarts in between encrypts them again.
+
+```bash
+cd /opt/jaot
+$COMPOSE stop api celery_worker_default celery_beat
+$COMPOSE --profile migrate run --rm migrate \
+  alembic -c infra/alembic.ini downgrade 20261217_drop_user_columns
+git checkout <older-commit>
+$COMPOSE up -d --build
+```
+
+Reverting on `main` alone ([§3.1](#31-rollback-a-deploy)) does not work here: the revert removes the migration file, and the deploy stops at the migration step because it does not know the revision the database is at. Run the block above first, then push the revert.
 
 ---
 
@@ -799,6 +827,61 @@ Each successful run also writes `jaot_backup_last_success_timestamp_seconds` to 
 # running, the second invocation will exit with:
 # "ERROR: Another backup is already running"
 ```
+
+---
+
+## 8. The JWT_SECRET and What It Encrypts
+
+The `JWT_SECRET` in `/opt/jaot/.env.production` signs the sessions, and it is also what the database's secrets are encrypted with:
+
+- the six of Admin > Settings > Secrets (`platform_settings`), and
+- the Anthropic key each organization brings (`organizations.anthropic_api_key_encrypted`).
+
+A database backup does not contain it. That is the point, and it has a consequence: **a backup alone does not bring those secrets back.** Keep a copy of `.env.production` somewhere that is not this server.
+
+The `JWT_SECRET` an admin can type in the panel only signs sessions. It encrypts nothing.
+
+### 8.1 If It Changes or Is Lost
+
+Everything else in the database is intact. What changes:
+
+| What | Effect | What to do |
+|------|--------|------------|
+| Sessions | Everybody is signed out | Nothing |
+| The panel's secrets | Count as not set. Mail stops, and so does the AI assistant | Type them again in Admin > Settings > Secrets |
+| A `JWT_SECRET` typed in the panel | Counts as not set. The one in `.env.production` signs | Type it again if you want a separate one |
+| An organization's own Anthropic key | Counts as not set. Its calls go to the platform's key | Its owner types it again in the organization's settings |
+
+A secret that is also in `.env.production` (`ANTHROPIC_API_KEY`, `SMTP_PASSWORD`...) is taken from there meanwhile.
+
+The panel marks each one as "Can't be read". The API names them in its log every time it starts:
+
+```bash
+docker logs jaot_prod_api 2>&1 | grep "another JWT_SECRET"
+docker exec jaot_prod_api python scripts/doctor.py
+```
+
+Nothing is erased. If the old `JWT_SECRET` turns up, put it back in `.env.production`, recreate the containers (`$COMPOSE up -d`), and they can be read again.
+
+### 8.2 Changing It on Purpose
+
+1. Have the mail password and the Anthropic key at hand. They cannot be read back from the panel.
+2. Change `JWT_SECRET` in `.env.production` (`openssl rand -hex 32`).
+3. `$COMPOSE up -d`. A `restart` does not read the file again.
+4. Sign in, and type again each secret marked "Can't be read".
+
+### 8.3 Check That the Database Holds No Secret in Plain Text
+
+Every secret that is set has to say `t`. The values are not printed:
+
+```bash
+docker exec jaot_prod_postgres psql -U jaot -d jaot -c \
+  "SELECT key, starts_with(value, 'enc:v1:') AS encrypted FROM platform_settings
+   WHERE value <> '' AND key IN ('JWT_SECRET', 'ANTHROPIC_API_KEY', 'SMTP_PASSWORD',
+     'DISCOURSE_SSO_SECRET', 'STORAGE_ACCESS_KEY', 'STORAGE_SECRET_KEY');"
+```
+
+Backups taken before the encryption still hold them until retention deletes them: 90 days for the monthly ones.
 
 ---
 

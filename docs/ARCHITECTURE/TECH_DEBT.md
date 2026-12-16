@@ -9,14 +9,7 @@ turned this file into 500 lines of post-mortem nobody could act on.
 
 ## Open
 
-### D-39 · Platform secrets are stored in plain text
-
-`platform_settings` keeps the Anthropic key, the SMTP password and the other secrets
-as they were typed, so each database backup holds them too. The key an organization
-brings (BYOK) is already encrypted with `app/services/llm/byok.py`.
-
-**To close:** encrypt the settings the registry marks `is_secret` with the same
-Fernet key, with a data migration that encrypts what is there.
+None.
 
 ---
 
@@ -62,6 +55,7 @@ Full reasoning in the commit that closed each one, and in the CHANGELOG.
 | D-28 | The `fastapi<0.137.0` ceiling measured `len(app.routes)`, which 0.137 stopped being a route count. Nothing was broken: unpinned, and the two tests that read that list now issue a request instead | ✅ 2026-08-25 |
 | D-37 | `users.display_name` and `users.can_build_plugins` dropped, one deploy after 3.12.0 took them out of the code | ✅ `20261217_drop_user_columns` |
 | D-38 | The application's alerts could not fire: one process out of four was read, the workers were not read at all, and several rules named labels that do not exist | ✅ 2026-12-16 |
+| D-39 | Platform secrets were stored in plain text, and so was every backup of them. Encrypted with the key the organizations' Anthropic keys already used | ✅ 2026-12-16 |
 | D-29 | The TTL-cache-plus-single-flight pattern extracted into `app/shared/utils/ttl_probe.py`. Four copies disagreed on what a caller does while a refresh runs; that is now an argument every caller names | ✅ 2026-08-26 |
 
 **The 2026-07-26 backend audit** that produced D-10…D-20 is in

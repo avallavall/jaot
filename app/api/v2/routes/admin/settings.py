@@ -171,8 +171,11 @@ def reset_setting(
     if audit is None:
         return SettingResetResponse(key=key, reset=False, reason="Key not found or is readonly")
 
-    new_value = PlatformSettingsService.get(db, key)
-    return SettingResetResponse(key=key, reset=True, default_value=new_value)
+    # The registry's default, which is what the row holds now. Reading the setting back
+    # returned a secret in plain text when the environment had one.
+    return SettingResetResponse(
+        key=key, reset=True, default_value=REGISTRY_BY_KEY[key].default_value or ""
+    )
 
 
 @router.get("/audit", response_model=AuditLogResponse)

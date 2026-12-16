@@ -162,7 +162,7 @@ Loaded at container startup, before the database is available. Contains only inf
 | `POSTGRES_PASSWORD` | Yes | PostgreSQL password |
 | `REDIS_PASSWORD` | Yes | Redis password |
 | `RABBITMQ_PASS` | Yes | RabbitMQ password |
-| `JWT_SECRET` | Yes | Min 32 chars: `openssl rand -hex 32` |
+| `JWT_SECRET` | Yes | Min 32 chars: `openssl rand -hex 32`. It also encrypts the secrets saved in the admin panel: [what happens if it changes](../../deploy/DISASTER-RECOVERY.md#8-the-jwt_secret-and-what-it-encrypts) |
 | `QDRANT_API_KEY` | Yes | API key Qdrant enforces; the same value goes in `secrets/qdrant_metrics_key` |
 | `GRAFANA_ADMIN_PASSWORD` | Yes | Grafana admin password |
 | `ALERT_EMAIL_RECIPIENT` | Yes | Alert destination (e.g. ops@jaot.io) |
@@ -416,7 +416,7 @@ All production containers run with:
 - [ ] All `[REQUIRED]` variables and `TUNNEL_TOKEN` set in `.env.production`
 - [ ] `secrets/resend_api_key` and `secrets/qdrant_metrics_key` created
 - [ ] Default passwords changed (PostgreSQL, RabbitMQ, Redis, Grafana)
-- [ ] `JWT_SECRET` generated with `openssl rand -hex 32`
+- [ ] `JWT_SECRET` generated with `openssl rand -hex 32`, and a copy of `.env.production` kept off the server
 - [ ] The Cloudflare tunnel's public hostname routes to `http://caddy:80`
 - [ ] Migrations applied before starting the stack
 - [ ] Backup cron installed (`bash deploy/backup.sh --install-cron`)

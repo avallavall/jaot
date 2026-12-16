@@ -44,6 +44,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 ### Removed
 - **Two unused columns of the users table**, `display_name` and `can_build_plugins`. Install 3.12.0 first and let it start: an older version still reads them. Take a backup before upgrading by hand (the deploy workflow takes one itself).
 
+### Security
+- **The secrets of the admin panel are encrypted in the database,** so a backup no longer holds the Anthropic key or the mail password in plain text. The first start encrypts the ones already saved. The key comes from the `JWT_SECRET` in your `.env`: keep a copy, because after it changes they have to be typed again, and the panel says which ones. 3.12.0 and older cannot read them, so follow section 3.5 of the disaster recovery guide before going back. Backups you already have are not changed.
+- **Resetting a secret in the admin panel no longer returns the one in your `.env`.** The answer to an administrator's request carried it in plain text.
+
 ## [3.12.0] - 2026-12-16
 
 ### Added

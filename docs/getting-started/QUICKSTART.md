@@ -334,7 +334,7 @@ Only **infrastructure** variables live in `.env`. Business configuration (LLM, S
 | `CELERY_MAX_RETRIES` | no | `3` | Max retries per failed Celery task |
 | `CELERY_DEFAULT_RETRY_DELAY` | no | `300` | Retry backoff base in seconds |
 | `RABBITMQ_USER` / `RABBITMQ_PASS` | no | `jaot` / `jaot` | Used by `docker-compose` |
-| `JWT_SECRET` | **yes (prod)** | *(empty)* | 256-bit secret for JWT signing. Required when `DEBUG=False`. Generate via `openssl rand -hex 32` |
+| `JWT_SECRET` | **yes (prod)** | *(empty)* | 256-bit secret that signs the sessions and encrypts the secrets saved in the admin panel. Required when `DEBUG=False`. Generate via `openssl rand -hex 32` and keep a copy |
 | `DEBUG` | no | `True` | Dev-mode flag: auto-reload, verbose errors, auto-JWT |
 | `HOST` | no | `0.0.0.0` | Bind address for uvicorn |
 | `PORT` | no | `8001` | Listen port for the API |

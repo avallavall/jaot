@@ -4,6 +4,10 @@ Provides typed accessors for platform-wide settings stored in the
 platform_settings table.
 
 Fallback chain: DB row -> registry default_value -> MissingSettingError.
+
+A secret is encrypted when it is written and decrypted when it is read, both here,
+so nothing else in JAOT handles the encrypted text. Read ``PlatformSetting.value``
+directly and a secret comes back as ``enc:v1:...``.
 """
 
 from __future__ import annotations
@@ -13,6 +17,7 @@ import logging
 import os
 from typing import Any
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models.platform_setting import PlatformSetting
@@ -21,6 +26,7 @@ from app.services.settings_registry import (
     REGISTRY_BY_KEY,
     SettingType,
 )
+from app.shared.utils.secret_encryption import has_lasting_key, is_sealed, seal, unseal
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +56,35 @@ class MissingSettingError(RuntimeError):
         self.key = key
 
 
+def _is_secret(key: str) -> bool:
+    definition = REGISTRY_BY_KEY.get(key)
+    return definition is not None and definition.is_secret
+
+
+def _for_storage(key: str, value: str) -> str:
+    """What the database row keeps of *value*: encrypted when it is a secret.
+
+    An empty secret stays empty, which is how "not set" is told apart.
+    """
+    if value and _is_secret(key) and has_lasting_key():
+        return seal(value)
+    return value
+
+
+def _is_unreadable(key: str, stored: str) -> bool:
+    """True for a secret encrypted with a ``JWT_SECRET`` this instance does not have."""
+    return _is_secret(key) and unseal(stored) is None
+
+
+def _from_storage(key: str, stored: str) -> str:
+    """The value a database row stands for. A secret that cannot be read is empty.
+
+    A secret in plain text is read as it is: one that a restored backup brought
+    back, before the next start encrypts it.
+    """
+    return (unseal(stored) or "") if _is_secret(key) else stored
+
+
 def _secret_from_env(key: str) -> str:
     """The environment's value for a secret setting whose database row is empty.
 
@@ -59,10 +94,7 @@ def _secret_from_env(key: str) -> str:
     set in ``.env`` were reported configured and never used. A value in the
     database still wins.
     """
-    definition = REGISTRY_BY_KEY.get(key)
-    if definition is None or not definition.is_secret:
-        return ""
-    return os.environ.get(key, "")
+    return os.environ.get(key, "") if _is_secret(key) else ""
 
 
 class PlatformSettingsService:
@@ -89,7 +121,7 @@ class PlatformSettingsService:
         """
         setting = db.query(PlatformSetting).filter(PlatformSetting.key == key).first()
         if setting:
-            return setting.value or _secret_from_env(key) or setting.value
+            return _from_storage(key, setting.value) or _secret_from_env(key)
 
         # Safety net: fall back to registry default_value
         definition = REGISTRY_BY_KEY.get(key)
@@ -111,7 +143,9 @@ class PlatformSettingsService:
         for keys not found in the DB, same as get().
         """
         rows = db.query(PlatformSetting).filter(PlatformSetting.key.in_(keys)).all()
-        result = {row.key: row.value or _secret_from_env(row.key) or row.value for row in rows}
+        result = {
+            row.key: _from_storage(row.key, row.value) or _secret_from_env(row.key) for row in rows
+        }
 
         # Fill missing keys from registry defaults
         for key in keys:
@@ -135,17 +169,71 @@ class PlatformSettingsService:
             updated_by: User ID who made the change.
 
         Returns:
-            The created or updated PlatformSetting.
+            The created or updated PlatformSetting. Its ``value`` is what the row
+            keeps, so a secret is encrypted there.
         """
         setting = db.query(PlatformSetting).filter(PlatformSetting.key == key).first()
+        stored = _for_storage(key, value)
         if setting:
-            setting.value = value
+            setting.value = stored
             setting.updated_by = updated_by
         else:
-            setting = PlatformSetting(key=key, value=value, updated_by=updated_by)
+            setting = PlatformSetting(key=key, value=stored, updated_by=updated_by)
             db.add(setting)
         db.flush()
         return setting
+
+    @classmethod
+    def encrypt_plain_secrets(cls, db: Session) -> list[str]:
+        """Encrypt the secrets whose row is still in plain text. Returns their keys.
+
+        Runs at every start. It finds something on the first start of the version
+        that encrypts, after a backup from before that version is restored, and
+        after somebody writes a secret with SQL. The caller commits.
+
+        Every API process runs it at once, and an admin can be saving a new value
+        meanwhile, so a row is only rewritten while it still holds what was read.
+        """
+        if not has_lasting_key():
+            return []
+        encrypted = []
+        for key, stored in cls._stored_secrets(db):
+            if is_sealed(stored):
+                continue
+            rewritten = db.execute(
+                update(PlatformSetting)
+                .where(PlatformSetting.key == key, PlatformSetting.value == stored)
+                # Not a change of the setting: the panel keeps saying when an admin
+                # last touched it.
+                .values(value=seal(stored), updated_at=PlatformSetting.updated_at)
+                .returning(PlatformSetting.key)
+                .execution_options(synchronize_session=False)
+            ).all()
+            if rewritten:
+                encrypted.append(key)
+        return encrypted
+
+    @classmethod
+    def unreadable_secrets(cls, db: Session) -> list[str]:
+        """Keys of the secrets that were encrypted with another ``JWT_SECRET``.
+
+        They count as empty until somebody types them again.
+        """
+        return [key for key, stored in cls._stored_secrets(db) if _is_unreadable(key, stored)]
+
+    @staticmethod
+    def _stored_secrets(db: Session) -> list[tuple[str, str]]:
+        """``(key, row value)`` of every secret that is set, always in the same order.
+
+        The order keeps two processes that rewrite them from locking each other.
+        """
+        secret_keys = [key for key in REGISTRY_BY_KEY if _is_secret(key)]
+        rows = (
+            db.query(PlatformSetting.key, PlatformSetting.value)
+            .filter(PlatformSetting.key.in_(secret_keys), PlatformSetting.value != "")
+            .order_by(PlatformSetting.key)
+        )
+        return [(key, value) for key, value in rows]
 
     @classmethod
     def get_int(
@@ -379,6 +467,7 @@ class PlatformSettingsService:
             List of audit records created.
         """
         audits: list[PlatformSettingAudit] = []
+        unreadable = set(cls.unreadable_secrets(db))
 
         for key, new_value in updates.items():
             definition = REGISTRY_BY_KEY.get(key)
@@ -386,7 +475,9 @@ class PlatformSettingsService:
                 continue
 
             old_value = cls.get(db, key)
-            if str(old_value) == str(new_value):
+            # One that cannot be read looks empty (or like the environment's value).
+            # Skipping it would leave the broken row there after an admin fixed it.
+            if str(old_value) == str(new_value) and key not in unreadable:
                 continue  # No change
 
             cls.set(db, key, new_value, updated_by=changed_by)
@@ -449,11 +540,14 @@ class PlatformSettingsService:
     def get_all_values(cls, db: Session) -> dict[str, dict]:
         """Return all setting values with metadata.
 
-        For secret keys, the value is masked as ``"****"`` if non-empty.
+        For secret keys, the value is masked as ``"****"`` if non-empty, and
+        ``source`` says where it comes from: ``db``, ``env``, ``none``, or
+        ``unreadable`` when the stored one was encrypted with another
+        ``JWT_SECRET`` and has to be typed again.
 
         Returns:
             Dict of key -> {value, default_value, is_modified,
-            last_changed_by, last_changed_at}.
+            last_changed_by, last_changed_at, source}.
         """
         result: dict[str, dict] = {}
 
@@ -480,11 +574,13 @@ class PlatformSettingsService:
 
             # Mask secrets and detect env var source
             if definition.is_secret:
-                env_val = os.environ.get(key, "")
-                has_db_value = bool(raw_value)
-                has_env_value = bool(env_val)
-                display_value = "****" if (has_db_value or has_env_value) else ""
-                source = "db" if has_db_value else ("env" if has_env_value else "none")
+                if _is_unreadable(key, raw_value):
+                    source = "unreadable"
+                elif raw_value:
+                    source = "db"
+                else:
+                    source = "env" if os.environ.get(key) else "none"
+                display_value = "****" if source in ("db", "env") else ""
             else:
                 display_value = raw_value
                 source = "db" if db_row else "default"

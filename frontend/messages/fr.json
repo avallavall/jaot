@@ -2434,7 +2434,9 @@
         "saving": "Enregistrement...",
         "updated": "Secret mis à jour avec succès",
         "updateFailed": "Échec de la mise à jour du secret",
-        "signsEveryoneOut": "Enregistrer une nouvelle valeur déconnecte immédiatement tous les utilisateurs, vous compris."
+        "signsEveryoneOut": "Enregistrer une nouvelle valeur déconnecte immédiatement tous les utilisateurs, vous compris.",
+        "unreadable": "Illisible",
+        "unreadableHelp": "Le JWT_SECRET du serveur a changé depuis l'enregistrement : la valeur compte comme non configurée. Saisissez-la à nouveau."
       },
       "audit": {
         "title": "Modifications des Paramètres",

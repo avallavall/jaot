@@ -320,8 +320,8 @@ class TestSecretEditing:
         assert resp.status_code == 200
         assert "ANTHROPIC_API_KEY" in resp.json()["updated"]
 
-    def test_secret_masked_on_read_but_real_in_db(self, admin_client, db_session):
-        """PUT a secret, GET shows ****, but direct DB query shows real value."""
+    def test_secret_masked_on_read_and_encrypted_in_db(self, admin_client, db_session):
+        """PUT a secret: GET shows ****, the row is encrypted, the app reads the value."""
         admin_client.put(
             "/api/v2/admin/settings/values",
             json={"updates": {"SMTP_PASSWORD": "super-secret-pw-42"}},
@@ -332,12 +332,13 @@ class TestSecretEditing:
         assert resp.status_code == 200
         assert resp.json()["settings"]["SMTP_PASSWORD"]["value"] == "****"
 
-        # Direct DB query — should be real value
+        # Direct DB query — not what was typed (D-39)
         row = (
             db_session.query(PlatformSetting).filter(PlatformSetting.key == "SMTP_PASSWORD").first()
         )
         assert row is not None
-        assert row.value == "super-secret-pw-42"
+        assert "super-secret-pw-42" not in row.value
+        assert PSS.get_str(db_session, "SMTP_PASSWORD") == "super-secret-pw-42"
 
     def test_non_admin_cannot_edit_secret(self, authenticated_client, db_session):
         """A non-admin user gets 403 when trying to edit settings."""

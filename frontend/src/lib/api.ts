@@ -221,7 +221,8 @@ export interface SettingValue {
   is_modified: boolean;
   last_changed_by: string | null;
   last_changed_at: string | null;
-  source?: "db" | "env" | "none" | "default" | null;
+  /** `unreadable`: a secret encrypted with another JWT_SECRET. It counts as not set. */
+  source?: "db" | "env" | "none" | "default" | "unreadable" | null;
 }
 
 export interface SettingsRegistryResponse {

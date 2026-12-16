@@ -2434,7 +2434,9 @@
         "saving": "Speichern...",
         "updated": "Secret erfolgreich aktualisiert",
         "updateFailed": "Fehler beim Aktualisieren des Secrets",
-        "signsEveryoneOut": "Ein neuer Wert meldet sofort alle Benutzer ab, auch dich."
+        "signsEveryoneOut": "Ein neuer Wert meldet sofort alle Benutzer ab, auch dich.",
+        "unreadable": "Nicht lesbar",
+        "unreadableHelp": "Das JWT_SECRET des Servers hat sich seit dem Speichern geändert, der Wert gilt daher als nicht konfiguriert. Geben Sie ihn erneut ein."
       },
       "audit": {
         "title": "EinstellungsÄnderungen",

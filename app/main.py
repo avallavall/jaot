@@ -112,6 +112,40 @@ def _ensure_settings_seeded() -> None:
         db.close()
 
 
+def _protect_stored_secrets() -> None:
+    """Encrypt the secrets still in plain text, and say which cannot be read.
+
+    Encrypting happens here and not in a migration: the deploy migrates while the
+    previous containers still serve, and those would have sent the encrypted text
+    as the mail password.
+
+    Never crashes the app -- logs and continues on failure.
+    """
+    from app.services.platform_settings_service import PlatformSettingsService
+    from app.shared.db.session import SessionLocal
+
+    db = SessionLocal()
+    try:
+        encrypted = PlatformSettingsService.encrypt_plain_secrets(db)
+        db.commit()
+        if encrypted:
+            logger.warning("Encrypted secrets that were in plain text: %s", ", ".join(encrypted))
+        unreadable = PlatformSettingsService.unreadable_secrets(db)
+        if unreadable:
+            logger.error(
+                "These secrets were encrypted with another JWT_SECRET and count as not set: %s. "
+                "Enter them again in Admin > Settings > Secrets, or put that JWT_SECRET back.",
+                ", ".join(unreadable),
+            )
+    except Exception as e:
+        # The type and nothing else: SQLAlchemy writes the parameters of the statement
+        # into its message, and here one of them is the secret in plain text.
+        logger.error("Could not check the stored secrets: %s", type(e).__name__)
+        db.rollback()
+    finally:
+        db.close()
+
+
 #: Connections held outside the request-scoped budget, so admission must stay
 #: below pool capacity by at least this much: the maintenance probe and the
 #: status collector (api/v2/health.py), the websocket progress reader
@@ -197,6 +231,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # Self-heal: ensure all registry settings exist in DB (do first)
     _ensure_settings_seeded()
+    _protect_stored_secrets()
 
     # Prime psutil's per-process CPU counter. /api/v2/health reads it with
     # interval=None (non-blocking — see health_check), which returns the delta
