@@ -205,7 +205,7 @@ Access business config at runtime through `PlatformSettingsService` (PSS), not `
 ### Architecture
 
 ```
-Prometheus (10 scrape jobs) ──→ Alert Rules (45 rules, 14 groups)
+Prometheus (10 scrape jobs) ──→ Alert Rules (47 rules, 14 groups)
     │                              │
     ├── jaot-api (/metrics)        ├──→ Alertmanager ──→ Email (Resend SMTP)
     ├── node-exporter              │
@@ -242,7 +242,7 @@ Two dashboards are auto-provisioned from `monitoring/grafana/dashboards/`: `jaot
 
 ### Alert Rules
 
-45 rules organized into 14 groups. The core operational groups:
+47 rules organized into 14 groups. The core operational groups:
 
 | Group | Rules | Key alerts |
 |-------|-------|------------|
@@ -252,7 +252,7 @@ Two dashboards are auto-provisioned from `monitoring/grafana/dashboards/`: `jaot
 | `jaot-rabbitmq` | 4 | RabbitmqDown, CeleryQueueBacklog (>100 msgs), RabbitmqHighMemoryUsage (>85%), RabbitmqUnackedMessages (>50) |
 | `jaot-redis` | 2 | RedisDown, RedisHighMemoryUsage (>85%) |
 | `jaot-celery` | 6 | CeleryExporterDown, CeleryTaskFailureRateHigh (>10%), CeleryQueueDepthHigh (>50), SolverQueueBacklogWarn (>50), SolverQueueBacklogCritical (>200), DefaultQueueOOMRisk |
-| `jaot-containers` | 4 | TlsCertExpiringSoon (<7d), CeleryWorkerDown, ContainerHighMemoryUsage (>85%), ContainerRestarting (>2 in 15m) |
+| `jaot-containers` | 6 | TlsCertExpiringSoon (<7d), CeleryWorkerDown, ContainerHighMemoryUsage (>85%), ContainerRestarted (1-2 in 10m), ContainerRestarting (>2 in 15m), ContainerMetricsMissing |
 | `jaot-backups` | 2 | BackupTooOld (no successful backup in 28 h), BackupMetricAbsent |
 
 Plus `jaot-hexaly-platform-license`, `jaot-qdrant`, `jaot-llm`, `jaot-security`, `contact_form`, and `jaot-queue-routing`. Full rule definitions live in `monitoring/prometheus/alert_rules.yml`.

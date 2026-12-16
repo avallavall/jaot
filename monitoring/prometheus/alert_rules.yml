@@ -1,5 +1,5 @@
 # Prometheus Alert Rules for JAOT Production
-# 45 rules across 14 groups: api, infrastructure, postgres, rabbitmq, redis, celery,
+# 47 rules across 14 groups: api, infrastructure, postgres, rabbitmq, redis, celery,
 # hexaly-platform-license, qdrant, llm, security, containers, contact_form,
 # queue-routing, backups
 # Referenced by prometheus.yml via rule_files directive
@@ -411,21 +411,44 @@ groups:
           summary: "TLS certificate expires within 7 days"
           description: "Certificate for {{ $labels.instance }} expires in {{ $value | humanizeDuration }}"
 
+      # Every alert on a container name needs cAdvisor to name the containers. From
+      # the Docker 29 upgrade until 2026-12-16 it did not, and the alerts below
+      # were silent with no sign of it. This one watches the source itself.
+      # Prometheus is the container that is always there when this is evaluated.
+      - alert: ContainerMetricsMissing
+        expr: absent(container_last_seen{name="jaot_prod_prometheus"})
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "cAdvisor exports no container names"
+          description: "Worker, memory and restart alerts cannot fire. Check `docker logs jaot_prod_cadvisor` (usually a Docker upgrade it does not support)."
+
       - alert: CeleryWorkerDown
-        # WR-02 (Phase 6): after the multi-solver rotation the legacy
-        # jaot_prod_celery container is removed, so the previous expression
-        # `container_last_seen{name="jaot_prod_celery"}` produced no series
-        # and the alert silently stopped firing. Match the three per-solver
-        # workers introduced by plan 06-04: default, scip, highs.
+        # A stopped container leaves cAdvisor's output, so its age alone fires
+        # for three minutes and then "resolves" while the worker is still down.
+        # absent() takes over from there. Hexaly runs on an opt-in profile, so
+        # its absence is normal and only its age is checked.
+        # tests/deploy/test_container_alerts.py compares this list with the compose file.
         expr: |
-          time() - container_last_seen{
-            name=~"jaot_prod_celery_(default|scip|highs|hexaly)"
-          } > 120
+          (
+            time() - max by (name) (
+              container_last_seen{name=~"jaot_prod_celery_(default|scip|highs|cbc|glpk|jaos|compare|hexaly)"}
+            ) > 120
+            or absent(container_last_seen{name="jaot_prod_celery_default"})
+            or absent(container_last_seen{name="jaot_prod_celery_scip"})
+            or absent(container_last_seen{name="jaot_prod_celery_highs"})
+            or absent(container_last_seen{name="jaot_prod_celery_cbc"})
+            or absent(container_last_seen{name="jaot_prod_celery_glpk"})
+            or absent(container_last_seen{name="jaot_prod_celery_jaos"})
+            or absent(container_last_seen{name="jaot_prod_celery_compare"})
+          )
+          unless on () absent(container_last_seen{name="jaot_prod_prometheus"})
         for: 1m
         labels:
           severity: critical
         annotations:
-          summary: "Celery worker {{ $labels.name }} is unhealthy"
+          summary: "Celery worker {{ $labels.name }} is down"
           description: "Container {{ $labels.name }} not seen by cAdvisor for over 2 minutes"
 
       - alert: ContainerHighMemoryUsage
@@ -438,6 +461,19 @@ groups:
         annotations:
           summary: "Container {{ $labels.name }} memory above 85%"
           description: "Container {{ $labels.name }} is nearing its memory limit"
+
+      # One restart. `restart: unless-stopped` brings a crashed container back in
+      # a second, so nothing else notices: the frontend ran out of heap on
+      # 2026-12-15 and no alert fired. A deploy does not trip this, because it
+      # recreates the container and a new container is a new series.
+      - alert: ContainerRestarted
+        expr: changes(container_start_time_seconds{name=~"jaot_prod_.*"}[10m]) > 0 <= 2
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} restarted"
+          description: "{{ $labels.name }} stopped and came back. Read the end of its previous run: docker logs --since 1h {{ $labels.name }}"
 
       - alert: ContainerRestarting
         expr: changes(container_start_time_seconds{name=~"jaot_prod_.*"}[15m]) > 2

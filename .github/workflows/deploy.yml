@@ -96,6 +96,22 @@ jobs:
             --env-file .env.production exec -T caddy \
             caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 
+      # Same reason as Caddy, one step worse: the two Prometheus files are mounted
+      # one by one, `git reset` replaces a changed file instead of writing into it,
+      # and the container keeps the old one until it starts again. New alert rules
+      # therefore did nothing until the next reboot. Restart only when they differ.
+      - name: Load changed Prometheus rules
+        run: |
+          cd /opt/jaot
+          for f in prometheus.yml alert_rules.yml; do
+            if ! docker exec jaot_prod_prometheus cat "/etc/prometheus/$f" \
+              | cmp -s - "monitoring/prometheus/$f"; then
+              echo "$f changed, restarting Prometheus"
+              docker restart jaot_prod_prometheus
+              break
+            fi
+          done
+
       - name: Prune dangling images + build cache
         run: |
           docker image prune -f

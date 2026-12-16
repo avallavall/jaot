@@ -1,6 +1,6 @@
 # Monitoring Stack — Prometheus + Grafana + Alertmanager
 
-> Prometheus scrapes 9 targets and evaluates 45 alert rules in 14 groups. Alertmanager sends every alert by email (Resend SMTP). Grafana listens on port 3001, bound to `127.0.0.1` on the server.
+> Prometheus scrapes 9 targets and evaluates 47 alert rules in 14 groups. Alertmanager sends every alert by email (Resend SMTP). Grafana listens on port 3001, bound to `127.0.0.1` on the server.
 
 ## Diagram
 
@@ -85,7 +85,7 @@ graph TB
 | jaot-qdrant | 1 | down 1 m |
 | jaot-llm | 6 | quota exhausted, auth failed, upstream error rate, unexpected errors, monthly budget nearly used / exceeded |
 | jaot-security | 3 | 401 > 10/s, 429 > 20/s, HTTP endpoint down |
-| jaot-containers | 4 | TLS cert < 7 d, CeleryWorkerDown, container memory, restart loop |
+| jaot-containers | 6 | TLS cert < 7 d, CeleryWorkerDown, container memory, one restart, restart loop, no container metrics |
 | contact_form | 2 | delivery failing, spam surge > 5 % |
 | jaot-queue-routing | 1 | `jaot_default` > 50 for 30 m (no consumer) |
 | jaot-backups | 2 | last backup older than 28 h, backup metric absent |

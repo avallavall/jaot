@@ -41,6 +41,22 @@ jobs:
       - run: pip install "import-linter>=2.1"
       - run: lint-imports
 
+  # Four alerts were silent for weeks because no series matched them, and a rule
+  # that matches nothing is valid YAML. These tests feed the rules known series.
+  alert-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: promtool check + test (the image production runs)
+        run: |
+          image=$(grep -oE 'prom/prometheus:v3@sha256:[0-9a-f]+' deploy/docker-compose.prod.yml)
+          promtool() {
+            docker run --rm --entrypoint promtool \
+              -v "$PWD/monitoring/prometheus:/p:ro" "$image" "$@"
+          }
+          promtool check rules /p/alert_rules.yml
+          promtool test rules /p/tests/container_alerts_test.yml
+
   # Supply-chain + static security gates. These existed in the Woodpecker pipeline
   # and were lost in the migration to GitHub Actions — nobody deleted them on
   # purpose, they simply did not come across, and app/CLAUDE.md kept claiming CI

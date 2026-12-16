@@ -1,0 +1,106 @@
+# promtool unit tests for the alerts on container names. CI runs them; by hand:
+#   docker run --rm --entrypoint promtool -v "$PWD/monitoring/prometheus:/p:ro" \
+#     prom/prometheus:v3 test rules /p/tests/container_alerts_test.yml
+rule_files:
+  - ../alert_rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: a healthy stack is quiet, and Hexaly being absent is normal
+    interval: 1m
+    input_series:
+      - { series: 'container_last_seen{name="jaot_prod_prometheus"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_default"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_scip"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_highs"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_cbc"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_glpk"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_jaos"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_compare"}', values: "0+60x60" }
+      - { series: 'container_start_time_seconds{name="jaot_prod_frontend", id="a"}', values: "100x60" }
+    alert_rule_test:
+      - { eval_time: 30m, alertname: CeleryWorkerDown, exp_alerts: [] }
+      - { eval_time: 30m, alertname: ContainerMetricsMissing, exp_alerts: [] }
+      - { eval_time: 30m, alertname: ContainerRestarted, exp_alerts: [] }
+      - { eval_time: 30m, alertname: ContainerRestarting, exp_alerts: [] }
+
+  - name: a stopped worker fires and keeps firing after its series is gone
+    interval: 1m
+    input_series:
+      - { series: 'container_last_seen{name="jaot_prod_prometheus"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_default"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_scip"}', values: "0+60x10" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_highs"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_cbc"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_glpk"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_jaos"}', values: "0+60x60" }
+      - { series: 'container_last_seen{name="jaot_prod_celery_compare"}', values: "0+60x60" }
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: CeleryWorkerDown
+        exp_alerts: &scip_down
+          - exp_labels: { severity: critical, name: jaot_prod_celery_scip }
+            exp_annotations:
+              summary: "Celery worker jaot_prod_celery_scip is down"
+              description: "Container jaot_prod_celery_scip not seen by cAdvisor for over 2 minutes"
+      - { eval_time: 45m, alertname: CeleryWorkerDown, exp_alerts: *scip_down }
+
+  - name: cAdvisor without names is one alert, not eight
+    interval: 1m
+    input_series:
+      - { series: 'container_last_seen{id="/system.slice/docker.service"}', values: "0+60x60" }
+    alert_rule_test:
+      - { eval_time: 30m, alertname: CeleryWorkerDown, exp_alerts: [] }
+      - eval_time: 30m
+        alertname: ContainerMetricsMissing
+        exp_alerts:
+          - exp_labels: { severity: warning, name: jaot_prod_prometheus }
+            exp_annotations:
+              summary: "cAdvisor exports no container names"
+              description: "Worker, memory and restart alerts cannot fire. Check `docker logs jaot_prod_cadvisor` (usually a Docker upgrade it does not support)."
+
+  - name: one crash fires once, a loop fires as a loop, a deploy is quiet
+    interval: 1m
+    input_series:
+      - { series: 'container_start_time_seconds{name="jaot_prod_frontend", id="a"}', values: "100x10 700x50" }
+      - { series: 'container_start_time_seconds{name="jaot_prod_api", id="b"}', values: "100x5 400 460 520 580 640x50" }
+      - { series: 'container_start_time_seconds{name="jaot_prod_beat", id="old"}', values: "100x10 _x50" }
+      - { series: 'container_start_time_seconds{name="jaot_prod_beat", id="new"}', values: "_x11 700x49" }
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: ContainerRestarted
+        exp_alerts:
+          - exp_labels: { severity: warning, name: jaot_prod_frontend, id: a }
+            exp_annotations:
+              summary: "Container jaot_prod_frontend restarted"
+              description: "jaot_prod_frontend stopped and came back. Read the end of its previous run: docker logs --since 1h jaot_prod_frontend"
+      - eval_time: 12m
+        alertname: ContainerRestarting
+        exp_alerts:
+          - exp_labels: { severity: warning, name: jaot_prod_api, id: b }
+            exp_annotations:
+              summary: "Container jaot_prod_api restart loop"
+              description: "5 restarts in the last 15 minutes"
+      - { eval_time: 40m, alertname: ContainerRestarted, exp_alerts: [] }
+
+  - name: a container near its memory limit fires
+    interval: 1m
+    input_series:
+      - { series: 'container_memory_working_set_bytes{name="jaot_prod_celery_default"}', values: "95x20" }
+      - { series: 'container_spec_memory_limit_bytes{name="jaot_prod_celery_default"}', values: "100x20" }
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ContainerHighMemoryUsage
+        exp_alerts:
+          - exp_labels: { severity: warning, name: jaot_prod_celery_default }
+            exp_annotations:
+              summary: "Container jaot_prod_celery_default memory above 85%"
+              description: "Container jaot_prod_celery_default is nearing its memory limit"
+      - eval_time: 10m
+        alertname: DefaultQueueOOMRisk
+        exp_alerts:
+          - exp_labels: { severity: warning, name: jaot_prod_celery_default }
+            exp_annotations:
+              summary: "Default Celery worker memory above 90% -- OOM imminent"
+              description: "jaot_prod_celery_default at 95% of its 256M memory limit; financial batch jobs at 2-3am UTC are highest OOM risk (see D-14, D-28). Upgrade to 512M if sustained"

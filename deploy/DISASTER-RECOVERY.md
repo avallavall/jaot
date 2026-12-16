@@ -560,7 +560,7 @@ $AM silence expire <silence-id>
 
 ### 5.6 Active Alert Rules
 
-**45 alert rules across 14 groups** (see `monitoring/prometheus/alert_rules.yml`):
+**47 alert rules across 14 groups** (see `monitoring/prometheus/alert_rules.yml`):
 
 | Alert | Severity | Condition |
 |-------|----------|-----------|
@@ -594,7 +594,9 @@ $AM silence expire <silence-id>
 | TlsCertExpiringSoon | warning | Certificate expires within 7 days |
 | CeleryWorkerDown | critical | Container not seen for 2m |
 | ContainerHighMemoryUsage | warning | >85% of memory limit for 5m |
+| ContainerRestarted | warning | 1 or 2 restarts in 10m |
 | ContainerRestarting | warning | >2 restarts in 15m |
+| ContainerMetricsMissing | warning | cAdvisor exports no container names for 10m |
 | **Backups** | | |
 | BackupTooOld | critical | No successful backup in the last 28 hours |
 | BackupMetricAbsent | critical | Backup metric missing for 2h |

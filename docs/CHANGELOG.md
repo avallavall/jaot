@@ -56,6 +56,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 - **Solves made through MCP are recorded as MCP.** Every one was stored as an API solve, so the history's MCP filter found nothing. A project solve made with an API key is now recorded as an API solve instead of a visual-builder one.
 - **A comparison explains a solver's refusal in your language.** Its rows printed the English message in every language; they now use the same translated text as the execution page.
 - **An integer run's Sensitivity tab says why it is empty.** Shadow prices and reduced costs exist for linear models only; the tab now says so and points to the "What if things changed?" analysis, which works on integer models.
+- **Production alerts about containers work on Docker 29.** A stopped solver worker, a container close to its memory limit and a restart loop raised no alert, because cAdvisor could no longer name the containers. A single restart now raises an alert too, and so does losing these metrics again. An upgrade needs `/run/containerd/containerd.sock` on the host, which Docker 29 installs.
 - **A request the AI model declines is reported once.** The assistant now says the message was rejected. Before, a declined request looked like a cut-off answer and was sent again up to three more times, each one billed.
 
 ## [3.11.2] - 2026-10-27
