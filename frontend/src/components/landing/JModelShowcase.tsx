@@ -64,14 +64,22 @@ export function JModelShowcase() {
           className={cn(
             "jmodel-notation flex min-w-0 flex-1 flex-col justify-center gap-4",
             // Sized so the longest line — the capacity constraint with its two
-            // quantifiers — fits the column outright. .katex-display scrolls
-            // rather than clips, but a formula you have to drag reads as broken.
+            // quantifiers — fits the column outright. A line scrolls rather
+            // than clips, but a formula you have to drag reads as broken.
             "text-[0.82rem] text-foreground sm:text-[0.88rem]",
           )}
         >
           {objective ? <BlockMath math={objective.latex} /> : null}
+          {/* The line scrolls, so it takes the keyboard: the scroll used to sit
+              on KaTeX's own element, which nothing but a mouse could move. */}
           {constraints.map((line) => (
-            <div key={line.label ?? line.latex}>
+            <div
+              key={line.label ?? line.latex}
+              tabIndex={0}
+              role="group"
+              aria-label={line.label ?? undefined}
+              className="overflow-x-auto overflow-y-hidden"
+            >
               <BlockMath math={line.latex} />
             </div>
           ))}

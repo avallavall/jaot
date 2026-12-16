@@ -522,8 +522,6 @@ html {
   margin: 0;
   padding: 0.125rem 0;
   text-align: left;
-  overflow-x: auto;
-  overflow-y: hidden;
 }
 
 .jmodel-notation .katex-display > .katex,
