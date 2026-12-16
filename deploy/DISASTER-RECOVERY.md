@@ -342,9 +342,11 @@ docker exec jaot_prod_redis redis-cli -a "$REDIS_PASSWORD" --bigkeys
 Redis is configured with `allkeys-lru` eviction, so it will automatically evict least-recently-used keys when memory is full. The data stored (rate limit counters, the Celery result backend) is ephemeral.
 
 ```bash
-# If you need to flush immediately. Rate limits and cache rebuild, but solves that are
-# running or not yet fetched lose their stored result.
-docker exec jaot_prod_redis redis-cli -a "$REDIS_PASSWORD" FLUSHALL
+# If you need to empty it immediately. Rate limits and cache rebuild, but solves that are
+# running or not yet fetched lose their stored result. FLUSHALL does not exist here: it is
+# turned off in deploy/config/redis.conf.
+docker exec -e REDISCLI_AUTH="$REDIS_PASSWORD" jaot_prod_redis \
+  sh -c 'redis-cli --scan | xargs -r redis-cli DEL'
 
 # Restart Redis
 $COMPOSE restart redis
