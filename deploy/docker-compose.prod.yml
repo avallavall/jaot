@@ -1099,6 +1099,13 @@ services:
     container_name: jaot_prod_celery_exporter
     environment:
       CE_BROKER_URL: "amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672//"
+      # The image ships the standard library without .pyc files and runs as
+      # uid 1000, which cannot write them. Each healthcheck then recompiled it
+      # and tried to save every .pyc under a temporary name that changes on
+      # each run, leaving ~32 KB of kernel cache per run: ~3.5 MB/h until the
+      # container sat at its limit and ContainerHighMemoryUsage fired. Our own
+      # images set the same variable in their Dockerfiles.
+      PYTHONDONTWRITEBYTECODE: "1"
     depends_on:
       rabbitmq:
         condition: service_healthy
