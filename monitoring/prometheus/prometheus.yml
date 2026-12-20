@@ -93,22 +93,10 @@ scrape_configs:
         labels:
           service: "qdrant"
 
-  - job_name: "blackbox-tls"
-    scrape_interval: 5m
-    metrics_path: /probe
-    params:
-      module: [tls_connect]
-    static_configs:
-      - targets:
-          - jaot.io:443
-    relabel_configs:
-      - source_labels: [__address__]
-        target_label: __param_target
-      - source_labels: [__param_target]
-        target_label: instance
-      - target_label: __address__
-        replacement: blackbox-exporter:9115
-
+  # Also the TLS check: the probe connects over HTTPS and verifies the certificate,
+  # and TlsCertExpiringSoon reads its expiry. A separate tcp+tls probe of
+  # jaot.io:443 failed in all 14 days of data kept on 2026-12-20 (it dialled IPv6,
+  # which the host does not have) and nothing read it, so it was removed.
   - job_name: "blackbox-http"
     scrape_interval: 5m
     metrics_path: /probe

@@ -1,12 +1,7 @@
-# Blackbox exporter configuration for TLS certificate and HTTP availability monitoring
+# Blackbox exporter configuration: availability of the public site over HTTPS.
+# The same probe verifies the TLS certificate and reports its expiry.
 
 modules:
-  tls_connect:
-    prober: tcp
-    timeout: 5s
-    tcp:
-      tls: true
-
   http_2xx:
     prober: http
     timeout: 10s
