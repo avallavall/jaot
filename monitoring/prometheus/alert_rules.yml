@@ -433,14 +433,20 @@ groups:
           summary: "Many requests over the rate limit"
           description: "{{ $value | humanize }} requests refused by a rate limit in 10 minutes -- possible brute force or scraper"
 
+      # The probe runs every 5 minutes, so `for: 2m` let a single failure through:
+      # on 2026-12-20 a deploy recreating Caddy for a few seconds sent a critical
+      # mail. Here every probe of the last 11 minutes failed, which means the last
+      # two: two always fall in that window, a third only in the minute after a
+      # probe. A `for` longer than 5m would not do it: while a probe is in flight
+      # the sample before it is past the 5m lookback, the series is gone for that
+      # moment and a pending alert starts over, every time if the probes are slow.
       - alert: HttpEndpointDown
-        expr: probe_success{job="blackbox-http"} == 0
-        for: 2m
+        expr: max_over_time(probe_success{job="blackbox-http"}[11m]) == 0
         labels:
           severity: critical
         annotations:
           summary: "JAOT public endpoint is down"
-          description: "HTTP probe to {{ $labels.instance }} is failing"
+          description: "The last two probes of {{ $labels.instance }} failed (one every 5 minutes)"
 
   - name: jaot-containers
     rules:

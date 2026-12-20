@@ -202,3 +202,34 @@ tests:
     alert_rule_test:
       - { eval_time: 20m, alertname: HighAuthFailureRate, exp_alerts: [] }
       - { eval_time: 20m, alertname: HighRateLimitHitRate, exp_alerts: [] }
+
+  # 2026-12-20: the probe of 15:14:25 fell in the seconds Caddy was being
+  # recreated by a deploy, and a critical mail went out.
+  - name: a deploy that fails one probe is quiet
+    interval: 5m
+    input_series:
+      - { series: 'probe_success{job="blackbox-http", instance="https://jaot.io/api/v2/health/status"}', values: "1 1 0 1 1 1" }
+    alert_rule_test:
+      - { eval_time: 11m, alertname: HttpEndpointDown, exp_alerts: [] }
+      - { eval_time: 14m, alertname: HttpEndpointDown, exp_alerts: [] }
+      - { eval_time: 16m, alertname: HttpEndpointDown, exp_alerts: [] }
+      - { eval_time: 21m, alertname: HttpEndpointDown, exp_alerts: [] }
+
+  # Failures at 10 and 15 minutes. The probe of 20 is missing, as while one is in
+  # flight: the outage stays one alert, not a resolved mail and a new one.
+  - name: two failed probes in a row fire until one succeeds
+    interval: 5m
+    input_series:
+      - { series: 'probe_success{job="blackbox-http", instance="https://jaot.io/api/v2/health/status"}', values: "1 1 0 0 _ 0 1" }
+    alert_rule_test:
+      - { eval_time: 14m, alertname: HttpEndpointDown, exp_alerts: [] }
+      - eval_time: 17m
+        alertname: HttpEndpointDown
+        exp_alerts: &endpoint_down
+          - exp_labels: { severity: critical, job: blackbox-http, instance: "https://jaot.io/api/v2/health/status" }
+            exp_annotations:
+              summary: "JAOT public endpoint is down"
+              description: "The last two probes of https://jaot.io/api/v2/health/status failed (one every 5 minutes)"
+      - { eval_time: 22m, alertname: HttpEndpointDown, exp_alerts: *endpoint_down }
+      - { eval_time: 27m, alertname: HttpEndpointDown, exp_alerts: *endpoint_down }
+      - { eval_time: 31m, alertname: HttpEndpointDown, exp_alerts: [] }
