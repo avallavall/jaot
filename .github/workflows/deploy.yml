@@ -114,6 +114,22 @@ jobs:
             fi
           done
 
+      # Same again for Alertmanager, whose template and entrypoint are mounted
+      # one by one too, and whose config the entrypoint renders only at start.
+      # A changed template did nothing until the container was recreated.
+      - name: Load changed Alertmanager config
+        run: |
+          cd /opt/jaot
+          for f in alertmanager.yml.tmpl entrypoint.sh; do
+            if ! docker exec jaot_prod_alertmanager cat "/etc/alertmanager/$f" \
+              | cmp -s - "monitoring/alertmanager/$f"; then
+              echo "$f changed, recreating Alertmanager"
+              docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.home.yml \
+                --env-file .env.production up -d --no-deps --force-recreate alertmanager
+              break
+            fi
+          done
+
       - name: Prune dangling images + build cache
         run: |
           docker image prune -f

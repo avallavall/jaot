@@ -29,6 +29,13 @@ receivers:
     email_configs:
       - to: '${ALERT_EMAIL_RECIPIENT}'
         send_resolved: true
+        # The default subject lists every label the alerts share. For cAdvisor
+        # alerts those are the container's Docker labels: a config hash first,
+        # then `depends_on`, so an alert on the celery exporter read as
+        # RabbitMQ. The summary names the container. When alerts grouped
+        # together differ in it, the subject keeps the alert name alone.
+        headers:
+          Subject: '[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .GroupLabels.alertname }}{{ with .CommonAnnotations.summary }}: {{ . }}{{ end }}'
 
 inhibit_rules:
   - source_matchers:
