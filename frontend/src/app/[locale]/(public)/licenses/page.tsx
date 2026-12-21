@@ -382,7 +382,7 @@ export default async function LicensesPage() {
 
         {/* JAOS */}
         <section>
-          <h2 className="text-2xl font-semibold mt-8 mb-4 text-foreground">JAOS 0.5.0</h2>
+          <h2 className="text-2xl font-semibold mt-8 mb-4 text-foreground">JAOS 0.7.2</h2>
           <div className="text-sm space-y-1 mb-4">
             <p><span className="font-medium text-foreground">{t("licenses.fieldLicense")}</span> Apache License, Version 2.0</p>
             <p><span className="font-medium text-foreground">{t("licenses.fieldCopyright")}</span> Copyright (c) JAOS contributors</p>

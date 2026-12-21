@@ -64,7 +64,7 @@ highspy>=1.14.0                    # HiGHS LP/MIP solver Python bindings (Phase 
 # pip and uv check this one file without turning hash mode on for the other lines. pip-audit
 # cannot audit a URL dependency and lists it as skipped. To upgrade: new tag, new URL, new hash
 # (`gh release view vX.Y.Z -R avallavall/jaos` shows each asset's digest).
-jaos @ https://github.com/avallavall/jaos/releases/download/v0.5.0/jaos-0.5.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl#sha256=ffa402f14b20dff5559c37efb13fd958628354d9c8d548fe8b93b6802f8119d2 ; sys_platform == "linux" and platform_machine == "x86_64"
+jaos @ https://github.com/avallavall/jaos/releases/download/v0.7.2/jaos-0.7.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl#sha256=adcbbdb3b02e39245cfc4e5df70a01c97a0f4d7c7b5719eacf91df8f4035edbc ; sys_platform == "linux" and platform_machine == "x86_64"
 # Hexaly (proprietary, BYOL) is an optional extra — see requirements-hexaly.txt
 
 # YAML — direct import for template schema and RAG document types

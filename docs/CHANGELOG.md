@@ -32,6 +32,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+- **JAOS goes from 0.5.0 to 0.7.2.** The older version could give as optimal a point outside the bounds, or call a model with a solution infeasible.
+
 ### Fixed
 - **A database that stops answering no longer stops the whole API.** Requests that need it wait and get a 503 that says to retry. The health check answers within a second and reports the database as down.
 - **The alerts on failed sign-ins and rate limits fire on a slow attack,** from 20 refused sign-ins or 300 answers with a 429 in ten minutes. They needed 10 and 20 per second.
