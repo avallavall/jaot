@@ -23,6 +23,11 @@ route:
         severity: critical
       receiver: 'email-alerts'
       repeat_interval: 1h
+    # Worth knowing, nothing to do now: one mail, and none when it ends.
+    - match:
+        severity: info
+      receiver: 'email-low-priority'
+      repeat_interval: 24h
 
 receivers:
   - name: 'email-alerts'
@@ -36,6 +41,12 @@ receivers:
         # together differ in it, the subject keeps the alert name alone.
         headers:
           Subject: '[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .GroupLabels.alertname }}{{ with .CommonAnnotations.summary }}: {{ . }}{{ end }}'
+  - name: 'email-low-priority'
+    email_configs:
+      - to: '${ALERT_EMAIL_RECIPIENT}'
+        send_resolved: false
+        headers:
+          Subject: '[LOW PRIORITY] {{ .GroupLabels.alertname }}{{ with .CommonAnnotations.summary }}: {{ . }}{{ end }}'
 
 inhibit_rules:
   - source_matchers:

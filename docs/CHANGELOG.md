@@ -34,7 +34,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ### Fixed
 - **A database that stops answering no longer stops the whole API.** Requests that need it wait and get a 503 that says to retry. The health check answers within a second and reports the database as down.
-- **The alerts on failed sign-ins and rate limits fire on a slow attack,** from 100 answers with a 401 or 300 with a 429 in ten minutes. They needed 10 and 20 per second.
+- **The alerts on failed sign-ins and rate limits fire on a slow attack,** from 20 refused sign-ins or 300 answers with a 429 in ten minutes. They needed 10 and 20 per second.
+- **A scan of the API is no longer reported as failed sign-ins.** Refused sign-ins raise a critical alert. Other requests without a valid session or key raise a low-priority one, with one mail for each scan.
 - **A new instance starts without errors in its log.** Its API processes all filled the template catalogue at the same time, and all but one failed.
 - **The alerts on API errors, slow pages, the AI provider and the contact form can fire.** They read metrics that were incomplete or did not exist: one API process out of four was counted, the workers were not read at all, and the first failure after a restart did not count. An instance that runs the monitoring stack needs the new `docker-compose.prod.yml` and `prometheus.yml` together.
 - **The memory alerts do not count disk cache.** A container that reads a lot of disk raised them with most of its memory free.

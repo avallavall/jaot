@@ -180,12 +180,13 @@ tests:
       - { series: 'http_requests_total{handler="/api/v2/models/catalog", status="429"}', values: "0+40x30" }
     alert_rule_test:
       - eval_time: 20m
-        alertname: HighAuthFailureRate
+        alertname: HighLoginFailureRate
         exp_alerts:
-          - exp_labels: { severity: warning }
+          - exp_labels: { severity: critical }
             exp_annotations:
-              summary: "Many failed sign-ins or keys"
-              description: "150 answers with a 401 in 10 minutes -- possible credential stuffing"
+              summary: "Many failed sign-ins"
+              description: "150 sign-ins refused in 10 minutes -- somebody may be trying passwords or API keys"
+      - { eval_time: 20m, alertname: UnauthorizedRequestScan, exp_alerts: [] }
       - eval_time: 20m
         alertname: HighRateLimitHitRate
         exp_alerts:
@@ -197,11 +198,55 @@ tests:
   - name: people who mistype their password do not
     interval: 1m
     input_series:
-      - { series: 'http_requests_total{handler="/api/v2/auth/login/email", status="401"}', values: "0+5x30" }
+      - { series: 'http_requests_total{handler="/api/v2/auth/login/email", status="401"}', values: "0+1x30" }
       - { series: 'http_requests_total{handler="/api/v2/models/catalog", status="429"}', values: "0+20x30" }
     alert_rule_test:
-      - { eval_time: 20m, alertname: HighAuthFailureRate, exp_alerts: [] }
+      - { eval_time: 20m, alertname: HighLoginFailureRate, exp_alerts: [] }
       - { eval_time: 20m, alertname: HighRateLimitHitRate, exp_alerts: [] }
+
+  # The answers change as an attack goes on: wrong passwords, then a locked account,
+  # then the limit per address. None of the three reaches 20 on its own.
+  - name: locked accounts and refused addresses count as failed sign-ins
+    interval: 1m
+    input_series:
+      - { series: 'http_requests_total{handler="/api/v2/auth/login/email", status="401"}', values: "0+1x30" }
+      - { series: 'http_requests_total{handler="/api/v2/auth/login/email", status="423"}', values: "0+1x30" }
+      - { series: 'http_requests_total{handler="/api/v2/auth/login", status="429"}', values: "0+1x30" }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HighLoginFailureRate
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "Many failed sign-ins"
+              description: "30 sign-ins refused in 10 minutes -- somebody may be trying passwords or API keys"
+
+  # 2026-12-21: scanners walked the API in waves for 40 minutes and sent no sign-in.
+  # The mail said "Many failed sign-ins or keys", twice.
+  - name: a scan is one low-priority alert and not a failed sign-in
+    interval: 1m
+    input_series:
+      - { series: 'http_requests_total{handler="/api/v2/projects", status="401"}', values: "0+15x15 225x15 225+15x15 450x90" }
+      - { series: 'http_requests_total{handler="/api/v2/auth/login/email", status="405"}', values: "0+15x15 225x15 225+15x15 450x90" }
+    alert_rule_test:
+      - { eval_time: 15m, alertname: HighLoginFailureRate, exp_alerts: [] }
+      - eval_time: 15m
+        alertname: UnauthorizedRequestScan
+        exp_alerts:
+          - exp_labels: { severity: info }
+            exp_annotations:
+              summary: "Many requests without a valid session or key"
+              description: "150 requests refused with a 401 in 10 minutes, none of them a sign-in -- usually a scanner or an expired session"
+      # Between the two waves nothing is refused: the alert is held with its last
+      # value, so the second wave is not a new mail.
+      - eval_time: 30m
+        alertname: UnauthorizedRequestScan
+        exp_alerts:
+          - exp_labels: { severity: info }
+            exp_annotations:
+              summary: "Many requests without a valid session or key"
+              description: "116.7 requests refused with a 401 in 10 minutes, none of them a sign-in -- usually a scanner or an expired session"
+      - { eval_time: 130m, alertname: UnauthorizedRequestScan, exp_alerts: [] }
 
   # 2026-12-20: the probe of 15:14:25 fell in the seconds Caddy was being
   # recreated by a deploy, and a critical mail went out.

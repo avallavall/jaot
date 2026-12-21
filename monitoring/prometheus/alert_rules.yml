@@ -412,18 +412,35 @@ groups:
 
   - name: jaot-security
     rules:
-      # An ordinary day has 4 answers with a 401 and none with a 429 (2026-12-16). The
-      # limits were 10 and 20 per second, which only a flood reaches: somebody trying
-      # passwords slowly, or from many addresses, never did.
-      - alert: HighAuthFailureRate
-        expr: sum(increase(http_requests_total{status="401"}[10m])) > 100
+      # Somebody is trying passwords or API keys on the sign-in routes. 401 is a wrong
+      # one, 423 a locked account, 429 the limit per address. The scans of 2026-12-20
+      # and 21 sent no sign-in at all, and one alert for every 401 called them failed
+      # sign-ins.
+      - alert: HighLoginFailureRate
+        expr: sum(increase(http_requests_total{handler=~"/api/v2/auth/login(/email)?", status=~"401|423|429"}[10m])) > 20
         for: 1m
         labels:
-          severity: warning
+          severity: critical
         annotations:
-          summary: "Many failed sign-ins or keys"
-          description: "{{ $value | humanize }} answers with a 401 in 10 minutes -- possible credential stuffing"
+          summary: "Many failed sign-ins"
+          description: "{{ $value | humanize }} sign-ins refused in 10 minutes -- somebody may be trying passwords or API keys"
 
+      # Every other 401: a scanner walking the API, or a client whose session expired.
+      # A made-up API key sent straight to a route counts here too, because the metric
+      # cannot tell it from a request with no key. A scan comes in waves, so the alert
+      # holds for an hour: one mail for each scan, not one for each wave.
+      - alert: UnauthorizedRequestScan
+        expr: sum(increase(http_requests_total{handler!~"/api/v2/auth/login(/email)?", status="401"}[10m])) > 100
+        for: 1m
+        keep_firing_for: 1h
+        labels:
+          severity: info
+        annotations:
+          summary: "Many requests without a valid session or key"
+          description: "{{ $value | humanize }} requests refused with a 401 in 10 minutes, none of them a sign-in -- usually a scanner or an expired session"
+
+      # An ordinary day has no answer with a 429 (2026-12-16). The limit was 20 per
+      # second, which only a flood reaches.
       - alert: HighRateLimitHitRate
         expr: sum(increase(http_requests_total{status="429"}[10m])) > 300
         for: 1m

@@ -85,7 +85,7 @@ def exported() -> dict[str, list[dict[str, str]]]:
 def test_there_is_something_to_check() -> None:
     names = {name for name, _, _ in _selectors()}
 
-    assert {"HighApiErrorRate", "HighAuthFailureRate", "HighRateLimitHitRate"} <= names
+    assert {"HighApiErrorRate", "HighLoginFailureRate", "HighRateLimitHitRate"} <= names
     assert {"AnthropicAuthFailed", "ContactFormDeliveryFailing", "ApiDbPoolSaturated"} <= names
 
 
