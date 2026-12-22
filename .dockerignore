@@ -43,6 +43,7 @@ secrets/
 .planning/
 .agents/
 .claude/
+.scratch/
 
 # Node modules at project root (if present)
 node_modules/

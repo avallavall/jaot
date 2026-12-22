@@ -94,7 +94,7 @@ flowchart LR
 
 ## Extraction order
 
-The planned sequence; only the first step is done. [`ROADMAP.md`](ROADMAP.md) names no further extraction today, so this is an order, not a schedule.
+The planned sequence; only the first step is done. No further extraction is scheduled, so this is an order, not a schedule.
 
 1. ✅ **Solver** (Phase 3, done) — first and hardest. 46 importers migrated via `sys.modules` shims, since removed. Blueprint for the rest. The JModel compiler (`app/domains/dsl/`) was extracted after it.
 2. **Observability** — pure leaf. Lowest risk. Good next extraction.
