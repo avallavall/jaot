@@ -223,15 +223,6 @@ def create_seeded(
 # --------------------------------------------------------------------------- #
 # Read / list
 # --------------------------------------------------------------------------- #
-def get_project_or_404(db: Session, project_id: str, org_id: str) -> ModelProject | None:
-    """Fetch a project owned by the org (any status), or None."""
-    return (
-        db.query(ModelProject)
-        .filter(ModelProject.id == project_id, ModelProject.organization_id == org_id)
-        .first()
-    )
-
-
 def list_projects(
     db: Session,
     *,
@@ -604,34 +595,19 @@ def set_listing_published(
 
 
 def list_versions(
-    db: Session, project_id: str, org_id: str, *, skip: int = 0, limit: int = 50
+    db: Session, project: ModelProject, *, skip: int = 0, limit: int = 50
 ) -> list[ModelProjectVersion]:
-    """List a project's versions, newest first (org-scoped)."""
+    """List a project's versions, newest first."""
     return (
         db.query(ModelProjectVersion)
         .filter(
-            ModelProjectVersion.model_project_id == project_id,
-            ModelProjectVersion.organization_id == org_id,
+            ModelProjectVersion.model_project_id == project.id,
+            ModelProjectVersion.organization_id == project.organization_id,
         )
         .order_by(desc(ModelProjectVersion.sequence))
         .offset(skip)
         .limit(limit)
         .all()
-    )
-
-
-def get_version_or_404(
-    db: Session, project_id: str, version_id: str, org_id: str
-) -> ModelProjectVersion | None:
-    """Fetch a single version with project + org ownership validation."""
-    return (
-        db.query(ModelProjectVersion)
-        .filter(
-            ModelProjectVersion.id == version_id,
-            ModelProjectVersion.model_project_id == project_id,
-            ModelProjectVersion.organization_id == org_id,
-        )
-        .first()
     )
 
 
@@ -833,19 +809,6 @@ def list_datasets(db: Session, project: ModelProject) -> list[ModelProjectDatase
         .order_by(ModelProjectDataset.created_at, ModelProjectDataset.id)
         .all()
     )
-
-
-def get_dataset_or_404(
-    db: Session, dataset_id: str, org_id: str, project_id: str | None = None
-) -> ModelProjectDataset | None:
-    """Fetch an org-owned dataset (optionally pinned to a project), or None."""
-    query = db.query(ModelProjectDataset).filter(
-        ModelProjectDataset.id == dataset_id,
-        ModelProjectDataset.organization_id == org_id,
-    )
-    if project_id is not None:
-        query = query.filter(ModelProjectDataset.model_project_id == project_id)
-    return query.first()
 
 
 def _dataset_name_taken(

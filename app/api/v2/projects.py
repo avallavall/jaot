@@ -38,10 +38,15 @@ from app.api.deps import (
     OptionalRequireViewer,
     check_workspace_role,
     enforce_org_rate_limit,
-    enforce_workspace_of,
     workspace_ids_open_to,
 )
-from app.api.v2._access import ARCHIVED_DETAIL, ProjectUse, project_for
+from app.api.v2._access import (
+    ARCHIVED_DETAIL,
+    ProjectUse,
+    dataset_of,
+    project_for,
+    version_of,
+)
 from app.api.v2._channel import origin_or_channel
 from app.api.v2._render import render_or_422
 from app.api.v2.deps.solve_maintenance_gate import solve_maintenance_gate
@@ -126,49 +131,6 @@ class FromMarketplaceRequest(BaseModel):
 
     # MCP-facing body: a wrong argument name must be a 422, never a silent no-op.
     model_config = ConfigDict(extra="forbid")
-
-
-def _project_or_404(
-    db: DBSession,
-    project_id: str,
-    org: Organization,
-    user: User | None = None,
-    role: WorkspaceRole = WorkspaceRole.VIEWER,
-):
-    project = svc.get_project_or_404(db, project_id, org.id)
-    if project is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
-    enforce_workspace_of(db, project, user, org, role)
-    return project
-
-
-def _writable_project_or_404(
-    db: DBSession,
-    project_id: str,
-    org: Organization,
-    user: User | None = None,
-    role: WorkspaceRole = WorkspaceRole.EDITOR,
-):
-    """Load a project that may be changed, or refuse because it is archived.
-
-    Archiving is this platform's soft delete, and nothing used to enforce it.
-    ``get_project_or_404`` returns a project of any status by design, every
-    write loaded through it, and so an archived project could still be renamed,
-    edited, committed, solved and **published to the public marketplace**. The
-    only thing keeping anyone out was the model list rendering an archived row
-    without a link; the URL underneath still worked.
-
-    Restoring does not come through here. It is ``PATCH {"status": "active"}``,
-    which ``update_model_project`` lets past on its own — otherwise archiving
-    would be a door that locks from both sides.
-
-    Reads are untouched. An archived project must stay fully readable, or the
-    trash view could not show what is in it.
-    """
-    project = _project_or_404(db, project_id, org, user, role)
-    if project.status == "archived":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ARCHIVED_DETAIL)
-    return project
 
 
 # --------------------------------------------------------------------------- #
@@ -480,7 +442,7 @@ def publish_model_project(
     copying the model into a separate catalog row. Requires a committed version (the
     listing pins HEAD, never the dirty draft).
     """
-    project = _writable_project_or_404(db, project_id, org, user)
+    project = project_for(db, project_id, org, user, ProjectUse.EDIT)
     # Refused with a code, so the form can say which limit and in which language.
     long_tag = body.tag_too_long()
     if long_tag is not None:
@@ -578,7 +540,7 @@ def _set_publication(
     published: bool,
 ) -> ModelCatalogResponse:
     """Shared body of un/republish: both differ only in the target status."""
-    project = _writable_project_or_404(db, project_id, org, user)
+    project = project_for(db, project_id, org, user, ProjectUse.EDIT, load_draft=False)
     try:
         listing = svc.set_listing_published(db, project, published=published)
     except svc.ListingNotFoundError as exc:
@@ -663,7 +625,7 @@ def get_model_project(
     project_id: str, db: DBSession, user: CurrentUser, org: CurrentOrg, _ws: OptionalRequireViewer
 ) -> ProjectRead:
     """Get a single ModelProject (metadata + draft + committed HEAD)."""
-    project = _project_or_404(db, project_id, org, user)
+    project = project_for(db, project_id, org, user, ProjectUse.READ)
     read = ProjectRead.model_validate(project)
     read.draft_matches_head = svc.draft_matches_head(db, project)
     return read
@@ -674,7 +636,7 @@ def get_model_stats(
     project_id: str, db: DBSession, user: CurrentUser, org: CurrentOrg, _ws: OptionalRequireViewer
 ) -> ModelStats:
     """Live structural statistics + health score for the project's working draft."""
-    project = _project_or_404(db, project_id, org, user)
+    project = project_for(db, project_id, org, user, ProjectUse.READ)
     return compute_cached(project.draft_model_json)
 
 
@@ -712,7 +674,7 @@ def list_project_executions(
     endpoint, so they now follow one rule: the model's own runs. A column
     belongs to its comparison, which has its own page.
     """
-    _project_or_404(db, project_id, org, user)
+    project_for(db, project_id, org, user, ProjectUse.READ, load_draft=False)
     # `ProjectExecutionItem` is a compact row by design — no payloads. The query
     # loaded them anyway: 113 kB per row on average on the development database,
     # so the studio's reconcile-on-open pulled about 11 MB at the top limit of
@@ -753,12 +715,13 @@ def update_model_project(
 ) -> ModelProject:
     """Patch project metadata (name / description / status).
 
-    This route is both the rename and the restore, so it cannot use
-    ``_writable_project_or_404``: on an archived project only the restore may
-    pass. Everything else — a rename, a new description, a re-archive — is
-    refused with the same message as every other write.
+    This route is both the rename and the restore, so it decides about archived
+    projects itself: on one of them only the restore may pass, or archiving would
+    be a door that locks from both sides. Everything else — a rename, a new
+    description, a re-archive — is refused with the same message as every other
+    write.
     """
-    project = _project_or_404(db, project_id, org, user, WorkspaceRole.EDITOR)
+    project = project_for(db, project_id, org, user, ProjectUse.MANAGE)
     if project.status == "archived" and body.status != "active":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ARCHIVED_DETAIL)
     svc.update_meta(db, project, name=body.name, description=body.description, status=body.status)
@@ -785,7 +748,7 @@ def archive_model_project(
     (irreversible) — only allowed once the project is already archived, so a
     permanent delete is always a deliberate two-step action from the trash view.
     """
-    project = _project_or_404(db, project_id, org, user, WorkspaceRole.EDITOR)
+    project = project_for(db, project_id, org, user, ProjectUse.MANAGE, load_draft=False)
     if permanent:
         if project.status != "archived":
             raise HTTPException(
@@ -832,7 +795,7 @@ def update_model_project_draft(
     if_match: str | None = Header(default=None, alias="If-Match"),
 ) -> ModelProject:
     """Replace the mutable HEAD draft (optimistic concurrency via ``If-Match``)."""
-    project = _writable_project_or_404(db, project_id, org, user)
+    project = project_for(db, project_id, org, user, ProjectUse.EDIT)
     expected_lock: int | None = None
     if if_match is not None:
         try:
@@ -869,7 +832,7 @@ def list_project_datasets(
     project_id: str, db: DBSession, user: CurrentUser, org: CurrentOrg, _ws: OptionalRequireViewer
 ) -> list[ModelProjectDataset]:
     """List a project's datasets (values omitted — fetch one for its data_json)."""
-    project = _project_or_404(db, project_id, org, user)
+    project = project_for(db, project_id, org, user, ProjectUse.READ, load_draft=False)
     return svc.list_datasets(db, project)
 
 
@@ -888,7 +851,7 @@ def create_project_dataset(
     _ws: OptionalRequireEditor,
 ) -> ModelProjectDataset:
     """Create a named dataset ("scenario") for the project."""
-    project = _writable_project_or_404(db, project_id, org, user)
+    project = project_for(db, project_id, org, user, ProjectUse.EDIT, load_draft=False)
     try:
         dataset = svc.create_dataset(
             db,
@@ -987,15 +950,8 @@ def get_project_dataset(
     _ws: OptionalRequireViewer,
 ) -> ModelProjectDataset:
     """Fetch a dataset with its full values (workspace members only)."""
-    # The project is loaded only to enforce the workspace wall. This route used
-    # to check the organization alone, so somebody in the organization who is
-    # not in the workspace was refused the LIST of datasets and still got the
-    # full data_json of any one of them by its id.
-    _project_or_404(db, project_id, org, user)
-    dataset = svc.get_dataset_or_404(db, dataset_id, org.id, project_id=project_id)
-    if dataset is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
-    return dataset
+    project = project_for(db, project_id, org, user, ProjectUse.READ, load_draft=False)
+    return dataset_of(db, project, dataset_id)
 
 
 @router.put(
@@ -1013,10 +969,8 @@ def update_project_dataset(
     _ws: OptionalRequireEditor,
 ) -> ModelProjectDataset:
     """Update a dataset's name/description/values (only the provided fields)."""
-    _writable_project_or_404(db, project_id, org, user)
-    dataset = svc.get_dataset_or_404(db, dataset_id, org.id, project_id=project_id)
-    if dataset is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
+    project = project_for(db, project_id, org, user, ProjectUse.EDIT, load_draft=False)
+    dataset = dataset_of(db, project, dataset_id)
     try:
         dataset = svc.update_dataset(
             db,
@@ -1059,10 +1013,8 @@ def delete_project_dataset(
     _ws: OptionalRequireEditor,
 ) -> None:
     """Delete a dataset (working data — no archive tier)."""
-    _writable_project_or_404(db, project_id, org, user)
-    dataset = svc.get_dataset_or_404(db, dataset_id, org.id, project_id=project_id)
-    if dataset is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
+    project = project_for(db, project_id, org, user, ProjectUse.EDIT, load_draft=False)
+    dataset = dataset_of(db, project, dataset_id)
     log_action(
         db=db,
         organization_id=org.id,
@@ -1094,7 +1046,7 @@ def commit_model_version(
     _ws: OptionalRequireEditor,
 ) -> ModelProjectVersion:
     """Commit the current draft as an immutable, message-bearing version."""
-    project = _writable_project_or_404(db, project_id, org, user)
+    project = project_for(db, project_id, org, user, ProjectUse.EDIT)
     version = svc.commit_version(db, project, user_id=user.id, summary=body.summary, body=body.body)
     db.commit()
     db.refresh(version)
@@ -1116,8 +1068,8 @@ def list_project_versions(
     limit: int = Query(50, ge=1, le=500),
 ) -> list[ModelProjectVersion]:
     """List a project's committed versions (newest first)."""
-    _project_or_404(db, project_id, org, user)
-    return svc.list_versions(db, project_id, org.id, skip=skip, limit=limit)
+    project = project_for(db, project_id, org, user, ProjectUse.READ, load_draft=False)
+    return svc.list_versions(db, project, skip=skip, limit=limit)
 
 
 @router.get(
@@ -1134,15 +1086,8 @@ def get_project_version(
     _ws: OptionalRequireViewer,
 ) -> ModelProjectVersion:
     """Fetch a full committed version snapshot (workspace members only)."""
-    # The project is loaded only to enforce the workspace wall. Checking the
-    # organization alone let anybody in it read a committed snapshot of a model
-    # filed inside a workspace they are not in, while the LIST of versions on
-    # the same project refused them.
-    _project_or_404(db, project_id, org, user)
-    version = svc.get_version_or_404(db, project_id, version_id, org.id)
-    if version is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
-    return version
+    project = project_for(db, project_id, org, user, ProjectUse.READ, load_draft=False)
+    return version_of(db, project, version_id)
 
 
 @router.get(
@@ -1160,12 +1105,8 @@ def diff_project_versions(
     _ws: OptionalRequireViewer,
 ) -> VersionDiff:
     """Structural diff between two committed versions (workspace members only)."""
-    _project_or_404(db, project_id, org, user)
-    va = svc.get_version_or_404(db, project_id, a, org.id)
-    vb = svc.get_version_or_404(db, project_id, b, org.id)
-    if va is None or vb is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
-    return svc.diff_versions(va, vb)
+    project = project_for(db, project_id, org, user, ProjectUse.READ, load_draft=False)
+    return svc.diff_versions(version_of(db, project, a), version_of(db, project, b))
 
 
 @router.post(
@@ -1183,10 +1124,8 @@ def restore_project_version(
     discard_draft: bool = Query(False),
 ) -> ModelProject:
     """Check a committed version out into the draft (history untouched)."""
-    project = _writable_project_or_404(db, project_id, org, user)
-    version = svc.get_version_or_404(db, project_id, version_id, org.id)
-    if version is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
+    project = project_for(db, project_id, org, user, ProjectUse.EDIT)
+    version = version_of(db, project, version_id)
     try:
         svc.checkout_into_draft(db, project, version, discard_draft=discard_draft)
     except ProjectConflictError as exc:
@@ -1209,6 +1148,7 @@ def solve_model_project(  # def: blocks on the queued result in the threadpool (
     project_id: str,
     request: Request,
     db: DBSession,
+    user: CurrentUser,
     solver: SolverService = Depends(get_solver_service),
     workspace_member: OptionalRequireSolver = None,
     version_id: str | None = Query(default=None),
@@ -1245,15 +1185,12 @@ def solve_model_project(  # def: blocks on the queued result in the threadpool (
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required."
         )
-    user = getattr(request.state, "user", None)
 
-    project = _writable_project_or_404(db, project_id, org, user, WorkspaceRole.SOLVER)
+    project = project_for(db, project_id, org, user, ProjectUse.SOLVE)
 
     mpv_id: str | None = None
     if version_id:
-        version = svc.get_version_or_404(db, project_id, version_id, org.id)
-        if version is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
+        version = version_of(db, project, version_id)
         model_json = version.model_json
         mpv_id = version.id
     else:
@@ -1283,7 +1220,7 @@ def solve_model_project(  # def: blocks on the queued result in the threadpool (
     enqueued = enqueue_async_solve(
         db=db,
         org=org,
-        user=getattr(request.state, "user", None),
+        user=user,
         problem=problem,
         workspace_id=workspace_member.workspace_id if workspace_member else None,
         solver_name_param=solver_name,
@@ -1331,6 +1268,7 @@ def solve_project_dataset(  # def: the CPU-bound compile belongs in the threadpo
     dataset_id: str,
     request: Request,
     db: DBSession,
+    user: CurrentUser,
     solver: SolverService = Depends(get_solver_service),
     workspace_member: OptionalRequireSolver = None,
     solver_name: str | None = Query(default=None, max_length=32),
@@ -1351,9 +1289,8 @@ def solve_project_dataset(  # def: the CPU-bound compile belongs in the threadpo
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required."
         )
-    user = getattr(request.state, "user", None)
 
-    project = _writable_project_or_404(db, project_id, org, user, WorkspaceRole.SOLVER)
+    project = project_for(db, project_id, org, user, ProjectUse.SOLVE)
     source = project.draft_dsl_source
     if not source or not source.strip():
         raise HTTPException(
@@ -1364,9 +1301,7 @@ def solve_project_dataset(  # def: the CPU-bound compile belongs in the threadpo
             ),
         )
 
-    dataset = svc.get_dataset_or_404(db, dataset_id, org.id, project_id=project_id)
-    if dataset is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
+    dataset = dataset_of(db, project, dataset_id)
 
     enforce_org_rate_limit(db, org)
 
@@ -1394,7 +1329,7 @@ def solve_project_dataset(  # def: the CPU-bound compile belongs in the threadpo
     enqueued = enqueue_async_solve(
         db=db,
         org=org,
-        user=getattr(request.state, "user", None),
+        user=user,
         problem=problem,
         workspace_id=workspace_member.workspace_id if workspace_member else None,
         solver_name_param=solver_name,

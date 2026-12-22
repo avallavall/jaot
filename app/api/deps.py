@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session
 from starlette.requests import Request
 
 from app.api.v2.auth import get_current_user
-from app.models import Organization, User
+from app.models import ModelExecution, Organization, User
+from app.models.solver_comparison import SolverComparison
+from app.models.trigger import SolveTrigger
 from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
 from app.shared.db.base import get_db
 
@@ -257,65 +259,68 @@ def check_workspace_role(
 
 def enforce_workspace_of(
     db: Session,
-    project,
-    user: User | None,
+    row: SolveTrigger,
+    user: User,
     org: Organization,
     role: WorkspaceRole = WorkspaceRole.VIEWER,
 ) -> None:
     """Hold the caller to their role in the workspace THE ROW is filed in.
 
-    Works on any row that carries a ``workspace_id`` column of its own — a
-    project, a trigger — and on any row a caller passes after resolving one,
-    which is what ``enforce_execution_workspace`` below does.
+    For a row with a ``workspace_id`` column of its own: a trigger, and through
+    it its schedule. A model project has one too and is loaded with
+    ``project_for`` (``app/api/v2/_access.py``), which also knows about archived
+    ones. A row that belongs to a model goes through ``enforce_model_workspace``.
 
     The ``OptionalRequire*`` dependencies read ``workspace_id`` from the query
     string, and the caller owns the query string. So a viewer refused
     ``PUT /projects/<id>/draft?workspace_id=<ws>`` with "You need editor role"
     sent the same call without the parameter and got 200, and archived the model
     with a bare ``DELETE /projects/<id>``. Every workspace role was decorative
-    for anybody in the organization. The project's own ``workspace_id`` column is
+    for anybody in the organization. The row's own ``workspace_id`` column is
     what decides, and nobody outside the server can change that.
 
-    A project filed in no workspace is org-level and unaffected.
+    A row filed in no workspace is org-level and unaffected.
     """
-    if user is None or project is None or not getattr(project, "workspace_id", None):
-        return
-    check_workspace_role(db, user, org, project.workspace_id, role)
+    if row.workspace_id:
+        check_workspace_role(db, user, org, row.workspace_id, role)
 
 
-def enforce_execution_workspace(
+def enforce_model_workspace(
     db: Session,
-    execution,
-    user: User | None,
+    row: ModelExecution | SolverComparison,
+    user: User,
     org: Organization,
     role: WorkspaceRole = WorkspaceRole.VIEWER,
 ) -> None:
-    """A run sits behind the same wall as the model it ran.
+    """Hold the caller to their role in the workspace of the MODEL a row belongs to.
 
-    Every execution route filtered by ``organization_id`` and stopped there, so
-    somebody in the organization who is not in the workspace could list a walled
-    model's runs, open one, read its exact analysis and its insights, and export
-    the whole problem — while the model itself answered 403. Anything reached
-    through a run's id has to ask the question the model asks.
+    A run, a solver comparison and a row of a matrix sit behind the same wall as
+    the model they solved. Every execution route filtered by ``organization_id``
+    and stopped there, so somebody in the organization who is not in the
+    workspace could list a walled model's runs, open one, read its exact analysis
+    and its insights, and export the whole problem — while the model itself
+    answered 403. Anything reached through a run's id has to ask the question the
+    model asks.
 
-    A run with no project behind it (a one-off solve) is org-level and
-    unaffected.
+    A row with no model behind it (a one-off solve, a comparison of an uploaded
+    file) is org-level and unaffected.
 
     Lives here rather than in ``app/api/v2/_access.py`` because the export and
     insights routes are inside the solver domain, and the import contract lets a
-    domain route reach ``app.api.deps`` and nothing else of the API layer.
+    domain route import ``app.api.deps`` and the solve pipeline, not that module.
     """
     from app.models.model_project import ModelProject
 
-    project_id = getattr(execution, "model_project_id", None)
-    if user is None or not project_id:
+    if not row.model_project_id:
         return
-    project = (
-        db.query(ModelProject)
-        .filter(ModelProject.id == project_id, ModelProject.organization_id == org.id)
-        .first()
+    # The column alone: the model's working copy runs to megabytes.
+    workspace_id = (
+        db.query(ModelProject.workspace_id)
+        .filter(ModelProject.id == row.model_project_id, ModelProject.organization_id == org.id)
+        .scalar()
     )
-    enforce_workspace_of(db, project, user, org, role)
+    if workspace_id:
+        check_workspace_role(db, user, org, workspace_id, role)
 
 
 def workspace_ids_open_to(db: Session, user: User, org: Organization) -> set[str] | None:

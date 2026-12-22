@@ -23,9 +23,11 @@ It prints candidates, not defects. Read each one before believing it:
   public by design; its gates are the author's own organization and having run
   the model (checked 2026-08-20).
 
-It also cannot see a guard that has been re-implemented privately. Two modules
-kept their own ``_project_or_404`` with no wall in it, and this script counted
-the name as proof. If a route names a loader, open the loader.
+It also cannot see a guard that has been re-implemented privately: it takes the
+name as proof. If a route names a loader, open the loader. For models, versions
+and datasets there is a real gate,
+``tests/contracts/test_projects_are_loaded_in_one_place.py``, which fails when a
+route looks one up by id outside ``app/api/v2/_access.py``.
 
 Exit code is 0 whatever it finds: this reports, it does not gate.
 """
@@ -51,12 +53,12 @@ WALLED_TABLES = (
 #: Names that mean the wall was asked, either here or inside what this calls.
 GUARDS = (
     "enforce_workspace_of",
-    "enforce_execution_workspace",
+    "enforce_model_workspace",
     "workspace_ids_open_to",
     "check_workspace_role",
     "OptionalRequire",
-    "_project_or_404",
-    "_writable_project_or_404",
+    "project_for",
+    "dataset_for",
     "_get_trigger_or_404",
     "_comparison_or_404",
     "_resolve_problem",

@@ -18,7 +18,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.api.deps import DBSession, OptionalRequireSolver, enforce_org_rate_limit
+from app.api.deps import (
+    CurrentUser,
+    DBSession,
+    OptionalRequireSolver,
+    enforce_org_rate_limit,
+)
 from app.api.v2._render import render_or_422
 from app.api.v2.solve_pipeline import enqueue_async_solve, shape_sync_result, wait_for_task
 from app.data.templates import load_all_templates
@@ -168,6 +173,7 @@ def solve_with_template(  # def: blocks on the queued result in the threadpool (
     user_input: dict[str, Any],
     request: Request,
     db: DBSession,
+    user: CurrentUser,
     solver: SolverService = Depends(get_solver_service),
     workspace_member: OptionalRequireSolver = None,
     solver_name: str | None = Query(default=None, max_length=32),
@@ -220,7 +226,7 @@ def solve_with_template(  # def: blocks on the queued result in the threadpool (
     enqueued = enqueue_async_solve(
         db=db,
         org=org,
-        user=getattr(request.state, "user", None),
+        user=user,
         problem=problem,
         workspace_id=workspace_member.workspace_id if workspace_member else None,
         solver_name_param=solver_name,

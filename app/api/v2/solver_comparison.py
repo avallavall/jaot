@@ -28,8 +28,8 @@ from app.api.deps import (
     CurrentOrg,
     CurrentUser,
     DBSession,
+    enforce_model_workspace,
     enforce_org_rate_limit,
-    enforce_workspace_of,
     workspace_ids_open_to,
 )
 from app.api.v2._access import ProjectUse, project_for, version_of
@@ -431,7 +431,7 @@ def _comparison_or_404(
     db: Session,
     comparison_id: str,
     org: Organization,
-    user: User | None,
+    user: User,
     role: WorkspaceRole = WorkspaceRole.VIEWER,
 ) -> SolverComparison:
     """One comparison of this org, behind the workspace of the model it compared.
@@ -452,16 +452,7 @@ def _comparison_or_404(
     )
     if comparison is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comparison not found")
-    if comparison.model_project_id:
-        project = (
-            db.query(ModelProject)
-            .filter(
-                ModelProject.id == comparison.model_project_id,
-                ModelProject.organization_id == org.id,
-            )
-            .first()
-        )
-        enforce_workspace_of(db, project, user, org, role)
+    enforce_model_workspace(db, comparison, user, org, role)
     return comparison
 
 

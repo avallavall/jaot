@@ -3,15 +3,13 @@
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import enforce_execution_workspace
+from app.api.deps import enforce_model_workspace
 from app.models import ModelExecution, Organization, User
 from app.schemas.optimization import OptimizationProblem
 from app.shared.core.http_errors import CodedHTTPException
 
 
-def load_execution(
-    db: Session, execution_id: str, org: Organization, user: User | None
-) -> ModelExecution:
+def load_execution(db: Session, execution_id: str, org: Organization, user: User) -> ModelExecution:
     """Load an execution owned by ``org`` and behind its model's workspace.
 
     ``user`` has no default on purpose. The organization filter alone let
@@ -38,7 +36,7 @@ def load_execution(
             detail="Execution not found.",
             code="execution.not_found",
         )
-    enforce_execution_workspace(db, execution, user, org)
+    enforce_model_workspace(db, execution, user, org)
     return execution
 
 

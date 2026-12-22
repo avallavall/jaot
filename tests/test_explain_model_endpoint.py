@@ -86,7 +86,7 @@ def project_with_two_versions(db_session, test_user, test_organization):
     projects_svc.update_draft(db_session, project, model_json=MODEL_B, expected_lock=None)
     projects_svc.commit_version(db_session, project, user_id=test_user.id, summary="cap x at 2")
     db_session.commit()
-    versions = projects_svc.list_versions(db_session, project.id, test_organization.id)
+    versions = projects_svc.list_versions(db_session, project)
     # Newest first → [v2 (cap x at 2), v1 (initial)].
     return project, versions[1].id, versions[0].id
 
@@ -310,7 +310,7 @@ class TestExplainDiffEndpoint:
         projects_svc.update_draft(db_session, foreign, model_json=MODEL_B, expected_lock=None)
         projects_svc.commit_version(db_session, foreign, user_id=test_user.id, summary="v2")
         db_session.commit()
-        versions = projects_svc.list_versions(db_session, foreign.id, test_organization_2.id)
+        versions = projects_svc.list_versions(db_session, foreign)
 
         response = authenticated_client.post(
             _explain_diff_url(test_conversation.id),
@@ -355,7 +355,7 @@ def test_diff_prompt_is_grounded_in_the_computed_diff(db_session, test_user, tes
     projects_svc.update_draft(db_session, project, model_json=MODEL_B, expected_lock=None)
     projects_svc.commit_version(db_session, project, user_id=test_user.id, summary="v2")
     db_session.commit()
-    versions = projects_svc.list_versions(db_session, project.id, test_organization.id)
+    versions = projects_svc.list_versions(db_session, project)
     v_from, v_to = versions[1], versions[0]
 
     diff = projects_svc.diff_versions(v_from, v_to)

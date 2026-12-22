@@ -18,10 +18,10 @@ sense. That filter was being re-typed by hand at four call sites across the exec
 and analysis endpoints: correct at all four, but correct by vigilance rather than by
 construction (backend audit F-09).
 
-One function, used by every caller, so the filter cannot be forgotten by the next
-endpoint added.
+One function for each, used by every caller, so the filter cannot be forgotten by
+the next endpoint added.
 
-It lived under ``routes/models/`` while those were its only callers. The explainer
+The one for runs lived under ``routes/models/`` while those were its only callers. The explainer
 and solve endpoints were re-typing the same lookup from a different package, so it
 moved up to the layer they share rather than being imported across packages by its
 private name (D-19).
@@ -38,7 +38,7 @@ from enum import Enum
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, defer
 
-from app.api.deps import check_workspace_role, enforce_execution_workspace
+from app.api.deps import check_workspace_role, enforce_model_workspace
 from app.models import ModelBuilderDocument, ModelExecution
 from app.models.model_project import ModelProject, ModelProjectDataset, ModelProjectVersion
 from app.models.organization import Organization
@@ -65,6 +65,9 @@ class ProjectUse(Enum):
     READ = (WorkspaceRole.VIEWER, True)
     EDIT = (WorkspaceRole.EDITOR, False)
     SOLVE = (WorkspaceRole.SOLVER, False)
+    #: Rename, restore, archive and delete. Which of them an archived project
+    #: takes is a question about the request, so the route answers it.
+    MANAGE = (WorkspaceRole.EDITOR, True)
 
     def __init__(self, role: WorkspaceRole, admits_archived: bool) -> None:
         self.role = role
@@ -180,7 +183,7 @@ def execution_or_404(
     db: Session,
     execution_id: str,
     org: Organization,
-    user: User | None,
+    user: User,
 ) -> ModelExecution:
     """Load an execution owned by ``org``, behind its model's workspace, or raise.
 
@@ -210,7 +213,7 @@ def execution_or_404(
             detail="Execution not found",
             code="execution.not_found",
         )
-    enforce_execution_workspace(db, execution, user, org)
+    enforce_model_workspace(db, execution, user, org)
     return execution
 
 

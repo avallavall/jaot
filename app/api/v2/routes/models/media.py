@@ -13,11 +13,10 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 from PIL import Image as PILImage
 from sqlalchemy.orm import Session
 
-from app.api.deps import DBSession, enforce_workspace_of
-from app.api.v2._access import ARCHIVED_DETAIL
+from app.api.deps import DBSession
+from app.api.v2._access import ProjectUse, project_for
 from app.api.v2.auth import get_current_user
-from app.models import ModelProject, ModelProjectListing, Organization, User
-from app.models.workspace import WorkspaceRole
+from app.models import ModelProjectListing, Organization, User
 from app.schemas.model import (
     LogoUploadResponse,
     ModelCatalogResponse,
@@ -64,19 +63,8 @@ def _get_listing_for_owner(
         raise HTTPException(status_code=404, detail="Model not found")
     if listing.author_organization_id != current_user.organization_id:
         raise HTTPException(status_code=403, detail="Not authorized to modify this model")
-    project = (
-        db.query(ModelProject)
-        .filter(
-            ModelProject.id == model_id,
-            ModelProject.organization_id == current_user.organization_id,
-        )
-        .first()
-    )
-    if project is not None:
-        org = db.get(Organization, current_user.organization_id)
-        enforce_workspace_of(db, project, current_user, org, WorkspaceRole.EDITOR)
-        if project.status == "archived":
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ARCHIVED_DETAIL)
+    org = db.get(Organization, current_user.organization_id)
+    project_for(db, model_id, org, current_user, ProjectUse.EDIT, load_draft=False)
     return listing
 
 

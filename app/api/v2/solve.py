@@ -11,9 +11,10 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
+    CurrentUser,
     DBSession,
     OptionalRequireSolver,
-    enforce_execution_workspace,
+    enforce_model_workspace,
     enforce_org_rate_limit,
 )
 from app.api.v2._access import execution_or_404
@@ -100,6 +101,7 @@ def solve_optimization_problem(  # def: blocks on the queued result (ADR-007 S2)
     problem: OptimizationProblem,
     request: Request,
     db: DBSession,
+    user: CurrentUser,
     solver: SolverService = Depends(get_solver_service),
     workspace_member: OptionalRequireSolver = None,
     solver_name: str | None = Query(default=None, max_length=32),
@@ -154,15 +156,13 @@ def solve_optimization_problem(  # def: blocks on the queued result (ADR-007 S2)
             .first()
         )
         if existing is not None:
-            return _answer_idempotent_replay(
-                db, org, getattr(request.state, "user", None), existing, solution_filter
-            )
+            return _answer_idempotent_replay(db, org, user, existing, solution_filter)
 
     try:
         enqueued = enqueue_async_solve(
             db=db,
             org=org,
-            user=getattr(request.state, "user", None),
+            user=user,
             problem=problem,
             workspace_id=workspace_member.workspace_id if workspace_member else None,
             solver_name_param=solver_name,
@@ -188,9 +188,7 @@ def solve_optimization_problem(  # def: blocks on the queued result (ADR-007 S2)
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="The solve could not be recorded. Please retry shortly.",
             ) from None
-        return _answer_idempotent_replay(
-            db, org, getattr(request.state, "user", None), winner, solution_filter
-        )
+        return _answer_idempotent_replay(db, org, user, winner, solution_filter)
     payload = wait_for_task(enqueued.task)
     if payload is None:
         return JSONResponse(
@@ -220,7 +218,7 @@ def solve_optimization_problem(  # def: blocks on the queued result (ADR-007 S2)
 def _answer_idempotent_replay(
     db: Session,
     org: Organization,
-    user: User | None,
+    user: User,
     existing: ModelExecution,
     solution_filter: str | None,
 ) -> Any:
@@ -229,7 +227,7 @@ def _answer_idempotent_replay(
     The key belongs to the organization, so the run can be of a model this caller
     may not solve. An archived model is no reason to refuse: nothing is solved.
     """
-    enforce_execution_workspace(db, existing, user, org, WorkspaceRole.SOLVER)
+    enforce_model_workspace(db, existing, user, org, WorkspaceRole.SOLVER)
     # NEW under async-under-the-hood: the pending row exists from enqueue
     # time, so an idempotent retry can race the original IN FLIGHT.
     # Attach to its task instead of reporting a bogus incomplete result.
@@ -350,6 +348,7 @@ def analyze_infeasibility(
     execution_id: str,
     request: Request,
     db: DBSession,
+    user: CurrentUser,
     solver: SolverService = Depends(get_solver_service),
 ) -> InfeasibilityAnalysis:
     """Compute a minimal conflicting set (IIS) for an INFEASIBLE execution.
@@ -374,7 +373,7 @@ def analyze_infeasibility(
 
     # Load + enforce org ownership and the workspace wall (404 hides the
     # existence of other orgs' executions).
-    execution = execution_or_404(db, execution_id, org, getattr(request.state, "user", None))
+    execution = execution_or_404(db, execution_id, org, user)
 
     result_data = execution.result_data or {}
     if result_data.get("solver_status") != SolverStatus.INFEASIBLE.value:
@@ -438,6 +437,7 @@ def solve_multi_objective_endpoint(  # def: blocks on the queued result in the t
     body: MultiObjectiveSolveRequest,
     request: Request,
     db: DBSession,
+    user: CurrentUser,
     workspace_member: OptionalRequireSolver = None,
     solver_name: str | None = Query(default=None, max_length=32),
     origin: str | None = Query(default=None, max_length=32),
@@ -468,7 +468,7 @@ def solve_multi_objective_endpoint(  # def: blocks on the queued result in the t
     enqueued = _enqueue_multi_objective_async(
         db=db,
         org=org,
-        user=getattr(request.state, "user", None),
+        user=user,
         problem=body.problem,
         config=body.config,
         workspace_id=workspace_member.workspace_id if workspace_member else None,
@@ -513,6 +513,7 @@ def solve_optimization_problem_async(  # sync ON PURPOSE -> FastAPI threadpool
     request: Request,
     response: Response,
     db: DBSession,
+    user: CurrentUser,
     workspace_member: OptionalRequireSolver = None,
     solver_name: str | None = Query(default=None, max_length=32),
     origin: str | None = Query(default=None, max_length=32),
@@ -532,7 +533,6 @@ def solve_optimization_problem_async(  # sync ON PURPOSE -> FastAPI threadpool
     202 + the normal task envelope.
     """
     org: Organization | None = getattr(request.state, "organization", None)
-    user = getattr(request.state, "user", None)
     if not org:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required."
@@ -616,6 +616,7 @@ def get_async_solve_status(
     task_id: str,
     request: Request,
     db: DBSession,
+    user: CurrentUser,
 ) -> dict[str, Any]:
     """Get the status of an async solve task."""
     org: Organization | None = getattr(request.state, "organization", None)
@@ -642,7 +643,7 @@ def get_async_solve_status(
     # A run reached by its task id sits behind the same wall as the model it
     # ran. The organization filter alone let anybody in the organization watch
     # a solve of a model they cannot open.
-    enforce_execution_workspace(db, execution, getattr(request.state, "user", None), org)
+    enforce_model_workspace(db, execution, user, org)
 
     from celery.result import AsyncResult
 
@@ -738,6 +739,7 @@ def cancel_async_task(
     task_id: str,
     request: Request,
     db: DBSession,
+    user: CurrentUser,
 ) -> AsyncSolveCancelResponse:
     """Cancel a running async optimization task."""
     from app.shared.core.celery_app import celery_app
@@ -761,10 +763,10 @@ def cancel_async_task(
     # Stopping a solve is solver work, and only inside the model's workspace:
     # without this, anybody in the organization could stop a run of a model they
     # cannot open.
-    enforce_execution_workspace(
+    enforce_model_workspace(
         db,
         execution,
-        getattr(request.state, "user", None),
+        user,
         org,
         WorkspaceRole.SOLVER,
     )

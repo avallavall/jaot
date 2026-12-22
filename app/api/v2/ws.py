@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconn
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
-from app.api.deps import DBSession, enforce_execution_workspace
+from app.api.deps import DBSession, enforce_model_workspace
 from app.models import ModelExecution, Organization, User
 from app.services.auth import principal_from_jwt, resolve_principal
 
@@ -255,7 +255,7 @@ def _handshake(
     # model's workspace got the run's full solution in the opening snapshot,
     # and every later update, from a socket the HTTP route would refuse.
     try:
-        enforce_execution_workspace(db, execution, user, organization)
+        enforce_model_workspace(db, execution, user, organization)
     except HTTPException:
         raise _Refused(4003, "Access denied") from None
 

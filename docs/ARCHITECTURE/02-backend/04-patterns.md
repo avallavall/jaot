@@ -186,15 +186,17 @@ parameter and got 200.
 
 Two rules come out of that, and both have produced defects:
 
-1. **Load the row and read its own `workspace_id`.** `enforce_workspace_of`
-   in `app/api/deps.py` does this, and `_project_or_404` /
-   `_writable_project_or_404` in `app/api/v2/projects.py` call it on every
-   route that loads a model. An identifier that arrives in the body is a value
-   to check, never an authority.
+1. **Load the row and read its own `workspace_id`.** A model is loaded with
+   `project_for` (`app/api/v2/_access.py`), described below. A trigger is
+   checked with `enforce_workspace_of` (`app/api/deps.py`). An identifier that
+   arrives in the body is a value to check, never an authority.
 2. **Anything reached through a child id asks the same question.** A scenario, a
    committed version, a run and a solver comparison are behind the wall of the
-   model they belong to. A trigger and its cron schedule carry a `workspace_id`
-   of their own, which `enforce_workspace_of` reads directly.
+   model they belong to. Runs, comparisons and the rows of a matrix share
+   `enforce_model_workspace`. A trigger and its cron schedule carry a
+   `workspace_id` of their own, which `enforce_workspace_of` reads directly. A
+   trigger takes it from its model when it is created, so it is never open to
+   more people than the model.
    Filtering by `organization_id` alone is not enough: the list of scenarios
    refused a non-member while one scenario by its id handed back every value.
    `execution_or_404` (`app/api/v2/_access.py`) and `load_execution`
@@ -214,21 +216,41 @@ reason: deleting somebody else's nightly run is not a read.
 
 A row filed in no workspace is organization-level and unaffected.
 
-**A private loader is where this hides.** Three modules kept their own
-`_project_or_404` or `load_execution`, and each had to have the wall added
-separately; two were found by scanning for the shape rather than by driving the
-app. Before adding a fourth, check whether the shared one already fits.
+**A route says what it wants the model for, and nothing else.** `project_for`
+turns that into the role it takes and into whether an archived model is
+admitted. There is no default, so a new route has to choose:
+
+| `ProjectUse` | For | Role | Archived model |
+|--------------|-----|------|----------------|
+| `READ` | open it, its versions, its datasets, its runs; explain it; compile against its data | `viewer` | admitted |
+| `EDIT` | draft, commit, restore a version, datasets, publish, the images of the listing, create a trigger | `editor` | 409 |
+| `SOLVE` | every solve, execute, preview, compare, matrix | `solver` | 409 |
+| `MANAGE` | rename, restore, archive, delete | `editor` | admitted, the route decides |
+
+The answers are always the same: 404 when the organization has no such model,
+then 403 for the role, then 409 when it is archived. A version and a dataset come
+from the project in hand (`version_of`, `dataset_of`), never from an id and an
+organization.
+
+**A private loader is where this hides.** Several modules kept a copy of the
+query, right about the organization and silent about the workspace, and each hole
+was found in a different copy.
+`tests/contracts/test_projects_are_loaded_in_one_place.py` fails when a route
+looks up a project, a version or a dataset by id outside `_access.py` and
+`deps.py`.
 
 **An id being hard to guess is not a wall.** Four routes reach a run by its
 Celery task id, a UUID. The caller who started the solve is handed it, and the
 wall has to hold on its own.
 
 **Where the wall lives:** `app/api/deps.py` —
-`check_workspace_role`, `enforce_workspace_of`,
-`enforce_execution_workspace`, `workspace_ids_open_to`. It sits there rather
-than in `app/api/v2/_access.py` because the export and insights routes are
-inside the solver domain, and the import contract lets a domain route reach
-`app.api.deps` and nothing else of the API layer.
+`check_workspace_role`, `enforce_workspace_of`, `enforce_model_workspace`,
+`workspace_ids_open_to`. The check of the role sits there rather than in
+`app/api/v2/_access.py` because the export and insights routes are inside the
+solver domain, and the import contract lets a domain route import `app.api.deps`
+and the solve pipeline, not that module. `_access.py` must not import
+`model_project_service`, which brings the JModel compiler with it: the solve
+pipeline uses `_access.py`, and the domains would stop being independent.
 
 ---
 
@@ -283,6 +305,6 @@ Four places cached a probe behind a TTL and a lock, each written from scratch. T
 | Two-Tier Config | `app/config.py` + `settings_registry.py` | Immutable infra + mutable business config |
 | Celery Queue Routing | `queue_routing.py` + `solve_tasks.py` | Dynamic queue per solver |
 | Coded refusal | `app/shared/core/http_errors.py` + `errors.codes` messages | English on the wire, the reader's language on screen |
-| Workspace wall | `app/api/deps.py` (`enforce_workspace_of`, `enforce_execution_workspace`) | The row's own workspace decides, never the query string |
+| Workspace wall | `app/api/v2/_access.py` (`project_for`), `app/api/deps.py` (`enforce_workspace_of`, `enforce_model_workspace`) | The row's own workspace decides, never the query string |
 | Queue after commit | `app/shared/db/after_commit.py` | The job is published by the commit that justifies it |
 | TTL probe | `app/shared/utils/ttl_probe.py` | One cache skeleton; each caller names what happens under contention |

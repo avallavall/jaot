@@ -39,8 +39,8 @@ from app.api.deps import (
     CurrentOrg,
     CurrentUser,
     DBSession,
+    enforce_model_workspace,
     enforce_org_rate_limit,
-    enforce_workspace_of,
     workspace_ids_open_to,
 )
 from app.api.v2._access import ProjectUse, dataset_of, project_for, version_of
@@ -509,7 +509,7 @@ def _members_or_404(
     db: Session,
     batch_id: str,
     org: Organization,
-    user: User | None,
+    user: User,
     role: WorkspaceRole = WorkspaceRole.VIEWER,
 ) -> list[Comparison]:
     """Every row of one matrix, behind the workspace of the model it compared."""
@@ -526,14 +526,8 @@ def _members_or_404(
     )
     if not members:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comparison not found")
-    project_id = members[0].model_project_id
-    if project_id:
-        project = (
-            db.query(ModelProject)
-            .filter(ModelProject.id == project_id, ModelProject.organization_id == org.id)
-            .first()
-        )
-        enforce_workspace_of(db, project, user, org, role)
+    # Every row of a matrix compared the same model.
+    enforce_model_workspace(db, members[0], user, org, role)
     return members
 
 
@@ -556,7 +550,7 @@ def _batch_detail(
     db: Session,
     batch_id: str,
     org: Organization,
-    user: User | None,
+    user: User,
     role: WorkspaceRole = WorkspaceRole.VIEWER,
 ) -> ComparisonBatchDetail:
     """Shape a matrix into the grid the page renders.

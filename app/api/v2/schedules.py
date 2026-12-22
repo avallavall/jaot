@@ -38,7 +38,7 @@ def _get_trigger_or_404(
     db: DBSession,
     trigger_id: str,
     org: Organization,
-    user: User | None,
+    user: User,
     role: WorkspaceRole = WorkspaceRole.VIEWER,
 ) -> SolveTrigger:
     """Fetch a trigger owned by the org, behind its own workspace, or raise.

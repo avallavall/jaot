@@ -3031,10 +3031,11 @@ export interface paths {
          * Update Model Project
          * @description Patch project metadata (name / description / status).
          *
-         *     This route is both the rename and the restore, so it cannot use
-         *     ``_writable_project_or_404``: on an archived project only the restore may
-         *     pass. Everything else — a rename, a new description, a re-archive — is
-         *     refused with the same message as every other write.
+         *     This route is both the rename and the restore, so it decides about archived
+         *     projects itself: on one of them only the restore may pass, or archiving would
+         *     be a door that locks from both sides. Everything else — a rename, a new
+         *     description, a re-archive — is refused with the same message as every other
+         *     write.
          */
         patch: operations["update_model_project"];
         trace?: never;

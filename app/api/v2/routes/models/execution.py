@@ -12,9 +12,8 @@ from sqlalchemy.orm import Session, defer
 from app.api.deps import (
     CurrentOrg,
     DBSession,
-    enforce_execution_workspace,
+    enforce_model_workspace,
     enforce_org_rate_limit,
-    enforce_workspace_of,
     workspace_ids_open_to,
 )
 from app.api.v2._access import ProjectUse, execution_or_404, project_for
@@ -459,7 +458,7 @@ def get_async_execution_status(
         )
     # The tenant check above is not the whole answer: a run reached by its task
     # id is behind the same wall as the model it ran.
-    enforce_execution_workspace(db, execution, current_user, org)
+    enforce_model_workspace(db, execution, current_user, org)
 
     result = AsyncResult(task_id, app=celery_app)
 
@@ -549,7 +548,7 @@ def cancel_model_execution(
             code="execution.not_found",
         )
     # Stopping a solve is solver work, and only inside the model's workspace.
-    enforce_execution_workspace(db, execution, current_user, org, WorkspaceRole.SOLVER)
+    enforce_model_workspace(db, execution, current_user, org, WorkspaceRole.SOLVER)
 
     result = AsyncResult(task_id, app=celery_app)
 
@@ -613,22 +612,7 @@ def list_model_executions(
     org: CurrentOrg = None,
 ) -> ExecutionListResponse:
     """List execution history for a specific model (ModelProject)."""
-    project = (
-        db.query(ModelProject)
-        .filter(
-            ModelProject.id == model_id,
-            ModelProject.organization_id == current_user.organization_id,
-        )
-        .first()
-    )
-
-    if not project:
-        raise HTTPException(status_code=404, detail="Model not found")
-
-    # A run is behind the same wall as the model it ran. Without this the runs of
-    # a model filed in a workspace were listed to anybody in the organization,
-    # while the model itself answered 403.
-    enforce_workspace_of(db, project, current_user, org)
+    project_for(db, model_id, org, current_user, ProjectUse.READ, load_draft=False)
 
     # Typed column for new rows; the legacy org-model column still matches
     # historic executions because the P1.5 backfill preserved ids.

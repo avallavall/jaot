@@ -494,9 +494,8 @@ class TestTheRoleFollowsTheProjectNotTheQueryString:
 class TestADatasetIsBehindTheSameWallAsItsProject:
     """# CONTRACT-TEST: reading one dataset by id obeys the workspace wall.
 
-    Every other dataset route loads the project through ``_project_or_404`` or
-    ``_writable_project_or_404``, which is what enforces the wall. The single-
-    dataset GET only checked the organization, so somebody in the organization
+    Every other dataset route loaded the project first, which is what enforces
+    the wall. The single-dataset GET only checked the organization, so somebody in the organization
     who is not in the workspace could read the full ``data_json`` of a scenario
     filed inside it. The list of datasets refused them; one direct id did not.
     """
@@ -975,7 +974,7 @@ class TestATaskIdAndAMatrixDoNotGoRoundTheWall:
     Four routes reach a run by its ``celery_task_id`` and filtered by
     organization alone, so anybody in the organization could watch — and stop —
     a solve of a model filed in a workspace they are not in. Two local copies of
-    ``_project_or_404`` had never had the wall added either, which left
+    the project lookup had never had the wall added either, which left
     ``POST /models/<id>/execute`` and ``/preview`` open, and every route of a
     comparison matrix with them.
 
@@ -1142,7 +1141,7 @@ class TestATaskIdAndAMatrixDoNotGoRoundTheWall:
         the routes then answer 200 for a member is measured by driving the real
         app (frontend/.qa-run/scripts/crossuser-9.mjs).
         """
-        from app.api.deps import enforce_execution_workspace
+        from app.api.deps import enforce_model_workspace
 
         ws, org, viewer, outsider = (
             enforcement_setup["ws"],
@@ -1152,10 +1151,10 @@ class TestATaskIdAndAMatrixDoNotGoRoundTheWall:
         )
         _, execution = self._walled_run(db_session, ws, org)
 
-        enforce_execution_workspace(db_session, execution, viewer, org)
+        enforce_model_workspace(db_session, execution, viewer, org)
 
         with pytest.raises(HTTPException) as refused:
-            enforce_execution_workspace(db_session, execution, outsider, org)
+            enforce_model_workspace(db_session, execution, outsider, org)
         assert refused.value.status_code == 403
 
 
