@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentOrg, CurrentUser, DBSession, RequestLocale
+from app.api.v2._access import ProjectUse, dataset_for
 from app.domains.dsl import (
     JModelData,
     JModelError,
@@ -50,7 +51,6 @@ from app.schemas.dsl import (
     DSLParamDecl,
     DSLSetDecl,
 )
-from app.services import model_project_service as project_svc
 from app.services.jmodel_deground import deground_outcome
 from app.services.jmodel_generate import generate_jmodel
 from app.services.llm.anthropic_client import get_anthropic_client
@@ -104,7 +104,9 @@ def _grounding_budget(db: Session) -> int:
     "/compile",
     operation_id="dsl_compile",
 )
-def dsl_compile(body: DSLCompileRequest, db: DBSession, org: CurrentOrg) -> DSLCompileResponse:
+def dsl_compile(
+    body: DSLCompileRequest, db: DBSession, user: CurrentUser, org: CurrentOrg
+) -> DSLCompileResponse:
     """Compile JModel source into a flat optimization problem.
 
     ``dataset_id`` (optional) names an org-owned dataset whose set members / param
@@ -112,21 +114,27 @@ def dsl_compile(body: DSLCompileRequest, db: DBSession, org: CurrentOrg) -> DSLC
     a structured error on any lex/parse/dataset/grounding failure, so the editor can
     surface the message and position without a 4xx round-trip — including a dataset
     deleted from under an open editor.
+
+    The answer carries the dataset's values, so a dataset of a model filed in a
+    workspace the caller is not a member of is a 403.
     """
+    dataset = None
+    if body.dataset_id:
+        try:
+            dataset = dataset_for(db, body.dataset_id, org, user, ProjectUse.READ)
+        except HTTPException as exc:
+            if exc.status_code != status.HTTP_404_NOT_FOUND:
+                raise
+            return DSLCompileResponse(
+                ok=False,
+                error=DSLCompileError(
+                    message="dataset not found — it may have been deleted",
+                    position=None,
+                    code="jmodel.dataset_not_found",
+                ),
+            )
     try:
-        data = None
-        if body.dataset_id:
-            dataset = project_svc.get_dataset_or_404(db, body.dataset_id, org.id)
-            if dataset is None:
-                return DSLCompileResponse(
-                    ok=False,
-                    error=DSLCompileError(
-                        message="dataset not found — it may have been deleted",
-                        position=None,
-                        code="jmodel.dataset_not_found",
-                    ),
-                )
-            data = JModelData.from_json(dataset.data_json)
+        data = JModelData.from_json(dataset.data_json) if dataset is not None else None
         problem = compile_jmodel(
             body.source, data=data, max_grounded_elements=_grounding_budget(db)
         )

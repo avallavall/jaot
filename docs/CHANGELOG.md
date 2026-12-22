@@ -34,6 +34,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ### Changed
 - **JAOS goes from 0.5.0 to 0.7.2.** The older version could give as optimal a point outside the bounds, or call a model with a solution infeasible.
+- **A solve that names a model your organization does not have is refused with a 404.** It used to run and save a result tied to no model. A solve refused for the model it names no longer counts against the daily limit.
+- **An archived model takes no new trigger, and no solve that names it as its source.** Both answer 409, like every other write to it.
 
 ### Fixed
 - **A database that stops answering no longer stops the whole API.** Requests that need it wait and get a 503 that says to retry. The health check answers within a second and reports the database as down.
@@ -49,6 +51,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 - **Two unused columns of the users table**, `display_name` and `can_build_plugins`. Install 3.12.0 first and let it start: an older version still reads them. Take a backup before upgrading by hand (the deploy workflow takes one itself).
 
 ### Security
+- **A model filed in a workspace is closed to the rest of the organization on every route.** Somebody who knew its id could still start an assistant conversation from it, have it or a change to it explained, compile against its datasets, create a trigger for it and solve in its name. All of them now ask for a role in the workspace of the model and answer 403 without it.
 - **The secrets of the admin panel are encrypted in the database,** so a backup no longer holds the Anthropic key or the mail password in plain text. The first start encrypts the ones already saved. The key comes from the `JWT_SECRET` in your `.env`: keep a copy, because after it changes they have to be typed again, and the panel says which ones. 3.12.0 and older cannot read them, so follow section 3.5 of the disaster recovery guide before going back. Backups you already have are not changed.
 - **Resetting a secret in the admin panel no longer returns the one in your `.env`.** The answer to an administrator's request carried it in plain text.
 

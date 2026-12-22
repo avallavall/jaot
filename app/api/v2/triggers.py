@@ -30,7 +30,12 @@ from app.api.deps import (
     enforce_workspace_of,
     workspace_ids_open_to,
 )
-from app.api.v2._access import builder_document_or_404
+from app.api.v2._access import (
+    ProjectUse,
+    builder_document_or_404,
+    project_for,
+    version_of,
+)
 from app.api.v2._run_list import (
     LIKE_ESCAPE,
     SEARCH_MAX_LENGTH,
@@ -201,45 +206,6 @@ def _reject_undeliverable_webhook(url: str) -> None:
     )
 
 
-def _verify_project_version(db: Any, body: TriggerCreate, org_id: str) -> None:
-    """The pinned project version must exist, belong to that project, and be ours.
-
-    Org-scoped on the PROJECT, which is what carries the tenancy: a version row
-    is reachable only through its project, so checking the project is what keeps
-    one organization from pinning another's model. A 404 either way — telling a
-    caller "that exists but is not yours" is an oracle.
-    """
-    from app.models.model_project import ModelProject, ModelProjectVersion  # noqa: PLC0415
-
-    project = (
-        db.query(ModelProject.id)
-        .filter(
-            ModelProject.id == body.model_project_id,
-            ModelProject.organization_id == org_id,
-        )
-        .first()
-    )
-    if not project:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Model project not found",
-        )
-
-    version = (
-        db.query(ModelProjectVersion.id)
-        .filter(
-            ModelProjectVersion.id == body.model_project_version_id,
-            ModelProjectVersion.model_project_id == body.model_project_id,
-        )
-        .first()
-    )
-    if not version:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Model version not found",
-        )
-
-
 def _model_names(db: DBSession, triggers: list[SolveTrigger]) -> dict[str, str]:
     """Map trigger id to the name of the model it fires.
 
@@ -351,7 +317,10 @@ def create_trigger(
     # pins a version snapshot. The schema guarantees exactly one pair arrived, so
     # each branch only has to prove the pair is this org's and that it holds.
     if body.model_project_version_id:
-        _verify_project_version(db, body, org.id)
+        project = project_for(
+            db, body.model_project_id, org, user, ProjectUse.EDIT, load_draft=False
+        )
+        version_of(db, project, body.model_project_version_id)
     else:
         doc = builder_document_or_404(db, body.document_id, org.id)
 

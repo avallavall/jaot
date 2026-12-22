@@ -26,6 +26,7 @@ from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.models import ModelExecution, ModelProject, Organization
+from app.models.model_project import ModelProjectDataset
 from app.shared.utils.datetime_helpers import utcnow
 
 pytestmark = pytest.mark.contract
@@ -119,6 +120,40 @@ def test_the_project_run_list_does_not_read_the_payloads(
     assert resp.status_code == 200, resp.text
     assert any(r["id"] == "exe_payload_runs" for r in resp.json())
     sql.assert_never_selected("model_executions", _EXECUTION_PAYLOADS)
+
+
+# CONTRACT-TEST: asking whose dataset it is reads no working copy.
+# The editor compiles on every pause in the typing. The dataset's model is loaded
+# only to know whether the caller may read it.
+def test_a_compile_against_a_dataset_does_not_read_the_model_draft(
+    authenticated_client, db_session: Session, test_organization: Organization
+) -> None:
+    project = _project(db_session, test_organization, "mp_payload_compile")
+    db_session.add(
+        ModelProjectDataset(
+            id="mpd_payload_compile",
+            model_project_id=project.id,
+            organization_id=test_organization.id,
+            name="One member",
+            data_json={"sets": {"I": ["a"]}},
+        )
+    )
+    db_session.commit()
+    # Out of the session, or the rows above would answer without a query.
+    db_session.expunge_all()
+
+    with _Statements(db_session) as sql:
+        resp = authenticated_client.post(
+            "/api/v2/dsl/compile",
+            json={
+                "source": "set I; var x{I} >= 0; minimize obj: sum{i in I} x[i];",
+                "dataset_id": "mpd_payload_compile",
+            },
+        )
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["ok"] is True, resp.text
+    sql.assert_never_selected("model_projects", (*_PROJECT_PAYLOADS, "draft_dsl_source"))
 
 
 # CONTRACT-TEST: naming the model on a run row reads no working copy.

@@ -14,6 +14,7 @@ without grepping.
 
 | Word | Class | Table | Where |
 |------|-------|-------|-------|
+| Workspace | `Workspace` | `workspaces` | `app/models/workspace.py` |
 | Model project | `ModelProject` | `model_projects` | `app/models/model_project.py` |
 | Version | `ModelProjectVersion` | `model_project_versions` | same file |
 | Dataset (a.k.a. scenario) | `ModelProjectDataset` | `model_project_datasets` | same file |
@@ -31,10 +32,16 @@ without grepping.
 ## The distinctions that cost time
 
 - **A problem is not a model project.** `OptimizationProblem` is the flat,
-  solver-agnostic maths; a `ModelProject` is the versioned workspace that
-  produces one. A project stores its problem as JSON on the draft. A solver
+  solver-agnostic maths; a `ModelProject` is the versioned home of the model
+  that produces one. A project stores its problem as JSON on the draft. A solver
   comparison stores one *snapshot* on the comparison itself, and every column
   reads that same snapshot.
+
+- **A workspace is not the Model Workspace.** A `Workspace` is a team space
+  inside an organization, with members and roles. A model project is either
+  *filed in* one, and the caller's role there decides what they may do with it,
+  or it is *org-level* and open to the whole organization. "The Model Workspace"
+  in the user docs is only the name of the studio screen.
 
 - **A template is not a generator.** A template is a YAML entry with an input
   schema, and it declares a `generator_type`. The generator is the class that

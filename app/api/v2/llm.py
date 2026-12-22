@@ -25,7 +25,7 @@ from sse_starlette.sse import EventSourceResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentOrg, CurrentUser, DBSession, RequestLocale
-from app.api.v2._access import execution_or_404
+from app.api.v2._access import ProjectUse, execution_or_404, project_for, version_of
 from app.domains.solver import scenario_job
 from app.models import ModelExecution, Organization, User
 from app.models.conversation_attachment import ConversationAttachment
@@ -269,17 +269,11 @@ def create_conversation(
             },
         )
 
-    # Studio scoping: a model_project_id must reference an org-owned project (404 otherwise).
+    # Studio scoping: the conversation is seeded with the project's draft, so
+    # starting one is reading the model.
     project = None
     if body.model_project_id:
-        from app.services import model_project_service as projects_svc
-
-        project = projects_svc.get_project_or_404(db, body.model_project_id, org.id)
-        if project is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Model project not found",
-            )
+        project = project_for(db, body.model_project_id, org, user, ProjectUse.READ)
 
     conv = LLMConversation(
         id=generate_id("conv_"),
@@ -1149,31 +1143,25 @@ def explain_infeasibility_endpoint(
 
 def _resolve_model_explanation_context(
     db: Session,
-    org_id: str,
+    org: Organization,
+    user: User,
     body: ExplainModelRequest,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """Resolve (formulation, stats) for an explain-model request.
 
-    ``project_id`` takes precedence: the ModelProject is loaded with org ownership
-    enforced (404 if missing or owned by another org — never leak existence). A
+    ``project_id`` takes precedence, and explaining a ModelProject is reading it:
+    404 if it is missing or another organization's, 403 outside its workspace. A
     ``version_id`` explains that committed snapshot (formulation + its frozen
     ``stats_json``); otherwise the project's mutable draft is explained, with stats
     computed live. Falls back to the inline ``formulation`` (``stats`` computed when
     omitted) when no ``project_id`` is supplied.
     """
     if body.project_id:
-        from app.services import model_project_service as projects_svc
         from app.services.model_stats_service import compute_from_json
 
-        project = projects_svc.get_project_or_404(db, body.project_id, org_id)
-        if not project:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+        project = project_for(db, body.project_id, org, user, ProjectUse.READ)
         if body.version_id:
-            version = projects_svc.get_version_or_404(db, body.project_id, body.version_id, org_id)
-            if not version:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND, detail="Version not found"
-                )
+            version = version_of(db, project, body.version_id)
             return version.model_json, version.stats_json
         draft = project.draft_model_json
         stats = compute_from_json(draft).model_dump(mode="json") if draft else None
@@ -1247,7 +1235,7 @@ def explain_model_endpoint(
 
     # Resolve what to explain (project/version ownership enforced here) up front,
     # so an invalid project/version fails cleanly.
-    formulation, stats = _resolve_model_explanation_context(db, org.id, body)
+    formulation, stats = _resolve_model_explanation_context(db, org, user, body)
     if not formulation:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -1294,25 +1282,22 @@ def explain_model_endpoint(
 
 def _resolve_diff_explanation_context(
     db: Session,
-    org_id: str,
+    org: Organization,
+    user: User,
     body: ExplainVersionDiffRequest,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, dict[str, Any], str | None, str | None]:
     """Resolve (old_problem, new_problem, structural_diff, old_summary, new_summary).
 
-    The project and BOTH versions are loaded with org ownership enforced (404 on any
-    miss — never leak another org's data). The structural diff is computed in Python
+    Narrating a change is reading the model: 404 on a project or a version the
+    organization does not have, 403 outside the model's workspace. The structural diff is computed in Python
     (``model_project_service.diff_versions``); the LLM only narrates it, so the
     explanation is hallucination-proof.
     """
     from app.services import model_project_service as projects_svc
 
-    project = projects_svc.get_project_or_404(db, body.project_id, org_id)
-    if not project:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
-    v_from = projects_svc.get_version_or_404(db, body.project_id, body.from_version_id, org_id)
-    v_to = projects_svc.get_version_or_404(db, body.project_id, body.to_version_id, org_id)
-    if not v_from or not v_to:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
+    project = project_for(db, body.project_id, org, user, ProjectUse.READ)
+    v_from = version_of(db, project, body.from_version_id)
+    v_to = version_of(db, project, body.to_version_id)
     diff = projects_svc.diff_versions(v_from, v_to)
     return (
         v_from.model_json,
@@ -1377,7 +1362,7 @@ def explain_diff_endpoint(
     # Resolve + compute the diff (ownership enforced) up front — an invalid
     # version reference fails cleanly before any message is persisted.
     old_problem, new_problem, structural_diff, old_summary, new_summary = (
-        _resolve_diff_explanation_context(db, org.id, body)
+        _resolve_diff_explanation_context(db, org, user, body)
     )
 
     user_msg = LLMMessage(

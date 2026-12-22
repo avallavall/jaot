@@ -26,6 +26,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.v2._access import ProjectUse, dataset_for, dataset_of, project_for
 from app.api.v2._solver_limits import compute_celery_time_limits, resolve_solver_time_limit
 from app.api.v2.solver_errors import solver_unavailable
 from app.domains.solver import execution_writer
@@ -48,7 +49,7 @@ from app.domains.solver.services.problem_validation import (
     iter_objective_issues,
     raise_first,
 )
-from app.models import ModelExecution, ModelProject, Organization
+from app.models import ModelExecution, ModelProject, Organization, User
 from app.models.audit_log import AuditAction
 from app.schemas.optimization import (
     MultiObjectiveConfig,
@@ -255,11 +256,25 @@ def _mark_enqueue_failed(db: Session, execution: ModelExecution, error: str) -> 
         db.rollback()
 
 
+def _project_behind(
+    db: Session, org: Organization, user: User, source: ExecutionSource
+) -> ModelProject | None:
+    """The saved model a solve names as its source, or None when it names none.
+
+    ``source_id`` is written by the caller. Naming a model links the run to it, so
+    it takes what solving that model takes, and an id the organization does not
+    have is refused instead of solved without the link.
+    """
+    if source.source_kind != "model_project" or not source.source_id:
+        return None
+    return project_for(db, source.source_id, org, user, ProjectUse.SOLVE, load_draft=False)
+
+
 def enqueue_async_solve(
     *,
     db: Session,
     org: Organization,
-    user: Any,
+    user: User,
     problem: OptimizationProblem,
     workspace_id: str | None,
     solver_name_param: str | None,
@@ -281,6 +296,24 @@ def enqueue_async_solve(
     from app.domains.solver.tasks.solve_tasks import solve_async
     from app.shared.utils.id_generator import generate_id
 
+    # Who may solve this comes before the caps: those take one of the day's
+    # solves, and a refused request must not spend it.
+    async_source = ExecutionSource.from_request(origin, source_kind, source_id)
+    project = _project_behind(db, org, user, async_source)
+    # Mirrored onto the TYPED column, which feeds joins and reconcile (§14).
+    typed_model_project_id = project.id if project is not None else None
+
+    # §8 Scenarios / S1: dataset provenance. Pinned to the project when the solve
+    # names one; on its own, the dataset's own project decides.
+    dataset_name: str | None = None
+    if dataset_id is not None:
+        dataset = (
+            dataset_of(db, project, dataset_id)
+            if project is not None
+            else dataset_for(db, dataset_id, org, user, ProjectUse.SOLVE)
+        )
+        dataset_name = dataset.name
+
     problem = enforce_tier_caps(db, org, problem)
     # Recover flat/imported variable index structure (a JModel-compiled problem
     # already carries it; this is a no-op there). Do it before enqueue so the
@@ -289,51 +322,6 @@ def enqueue_async_solve(
 
     ws_id = workspace_id
     execution_id = execution_id_override or generate_id("exe_")
-
-    # Provenance is sanitized up front: it scopes the dataset lookup below, and
-    # the execution INSERT at the end reuses these values.
-    async_source = ExecutionSource.from_request(origin, source_kind, source_id)
-    # Only mirror the id onto the TYPED project column when it names a real project in
-    # this org — source_id is client-supplied, and the typed column feeds joins/reconcile
-    # (§14) + P1.5, which must never carry a cross-org or dangling id. The generic
-    # source_kind/source_id provenance stays as sanitized above.
-    typed_model_project_id: str | None = None
-    if async_source.source_kind == "model_project" and async_source.source_id:
-        owns_project = (
-            db.query(ModelProject.id)
-            .filter(
-                ModelProject.id == async_source.source_id,
-                ModelProject.organization_id == org.id,
-            )
-            .first()
-        )
-        if owns_project:
-            typed_model_project_id = async_source.source_id
-
-    # §8 Scenarios / S1: dataset provenance. Resolved BEFORE the task is enqueued
-    # so an unknown/foreign dataset 404s up front. Org-scoped (and pinned to the
-    # project when the solve names one) — a client-supplied id must never resolve
-    # across orgs.
-    dataset_name: str | None = None
-    if dataset_id is not None:
-        # Inline org-scoped lookup mirroring model_project_service.get_dataset_or_404 —
-        # importing that service here would let the solver-domain routes that import
-        # this module reach app.domains.dsl transitively, breaching the
-        # domains-independent import contract.
-        from app.models.model_project import ModelProjectDataset  # noqa: PLC0415
-
-        ds_query = db.query(ModelProjectDataset).filter(
-            ModelProjectDataset.id == dataset_id,
-            ModelProjectDataset.organization_id == org.id,
-        )
-        if typed_model_project_id is not None:
-            ds_query = ds_query.filter(
-                ModelProjectDataset.model_project_id == typed_model_project_id
-            )
-        dataset = ds_query.first()
-        if dataset is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
-        dataset_name = dataset.name
 
     # Resolve "auto" to a concrete solver BEFORE enqueuing.
     # D-11 / D-13: uses worker-health probe instead
@@ -633,7 +621,7 @@ def _enqueue_multi_objective_async(
     *,
     db: Session,
     org: Organization,
-    user: Any,
+    user: User,
     problem: OptimizationProblem,
     config: MultiObjectiveConfig,
     workspace_id: str | None,
@@ -660,25 +648,14 @@ def _enqueue_multi_objective_async(
     from app.domains.solver.tasks.solve_tasks import solve_multi_objective_async
     from app.shared.utils.id_generator import generate_id
 
+    # Before the caps, like the single-solve enqueue.
+    mo_source = ExecutionSource.from_request(origin, source_kind, source_id)
+    project = _project_behind(db, org, user, mo_source)
+    typed_model_project_id = project.id if project is not None else None
+
     problem = enforce_tier_caps(db, org, problem)
     annotate_variable_structure(problem)  # recover flat index structure (no-op for JModel)
     execution_id = generate_id("exe_")
-
-    # Provenance up front (sanitized) — mirrors the single-solve enqueue; the typed
-    # project column is only set when source_id names a real in-org project.
-    mo_source = ExecutionSource.from_request(origin, source_kind, source_id)
-    typed_model_project_id: str | None = None
-    if mo_source.source_kind == "model_project" and mo_source.source_id:
-        owns_project = (
-            db.query(ModelProject.id)
-            .filter(
-                ModelProject.id == mo_source.source_id,
-                ModelProject.organization_id == org.id,
-            )
-            .first()
-        )
-        if owns_project:
-            typed_model_project_id = mo_source.source_id
 
     # Validate BEFORE enqueuing (parity with the single-solve enqueue). The two
     # objectives are not part of the problem, so they are checked on their own:

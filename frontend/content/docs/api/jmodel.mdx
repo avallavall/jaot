@@ -64,7 +64,7 @@ Compile a JModel source into an [OptimizationProblem](/docs/api/solve).
 | `source` | string | Yes | The JModel source text |
 | `dataset_id` | string | No | A dataset of your organization (`mpd_...`). Its set members and param values fill the declarations of the source. See [Datasets](/docs/api/datasets) |
 
-A `dataset_id` that does not exist, or belongs to another organization, is not a 404: the answer is `"ok": false` with the code `jmodel.dataset_not_found`.
+A `dataset_id` that does not exist, or belongs to another organization, is not a 404: the answer is `"ok": false` with the code `jmodel.dataset_not_found`. One whose model is filed in a workspace you are not a member of is a **403**.
 
 ### Response
 

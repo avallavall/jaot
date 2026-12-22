@@ -45,6 +45,9 @@ Variable names must be unique. To solve a template with your own input, use `POS
 |-----------|-------------|
 | `solver_name` | Same as the body field. |
 | `solution_filter` | `nonzero` leaves near-zero variables out of the response; `variables_omitted` reports how many. The stored execution keeps the full solution. |
+| `source_kind`, `source_id` | What the run came from. `source_kind=model_project` with the id of a saved model puts the run in the history of that model. |
+
+Naming a saved model takes what solving that model takes: the `solver` role when it is filed in a workspace (see [Workspaces](/docs/api/workspaces)), and a model that is not archived.
 
 Send an `Idempotency-Key` header to make a retry safe: the same key with the same body returns the stored result and does not solve again.
 
@@ -187,6 +190,9 @@ A problem is checked before it is queued. One that fails the check is refused wi
 | 400 | Invalid problem: an undefined variable, an expression that does not parse, bounds that cross. The body carries a `code` such as `problem.objective_undefined_variables` beside `detail`. [`POST /api/v2/solve/validate`](#post-apiv2solvevalidate) lists every such error at once |
 | 401 | Missing or invalid API key |
 | 403 | An instance cap was hit. `detail.error` is `variable_limit_exceeded` or `daily_solve_quota_exceeded` |
+| 403 | The model or the dataset named as the source is filed in a workspace you are not a member of, or your role there is below `solver` |
+| 404 | `Project not found` or `Dataset not found`: your organization does not have the model or the dataset named as the source |
+| 409 | The model named as the source is archived |
 | 422 | The body does not match the schema, or `solver_name` names a solver this server does not have |
 | 429 | Rate limit exceeded, or the server has no free slot to wait for a synchronous solve (the task is queued; `detail` names the URL to poll) |
 | 503 | Solving is paused for maintenance (`Retry-After: 600`) |
@@ -204,6 +210,14 @@ Start an asynchronous solve. Returns immediately with a task ID. Use polling or 
 ### Request Body
 
 Same as `POST /api/v2/solve`.
+
+### Query Parameters
+
+| Parameter | Description |
+|-----------|-------------|
+| `solver_name`, `source_kind`, `source_id` | Same as `POST /api/v2/solve`. |
+| `dataset_id` | The [dataset](/docs/api/datasets) the problem was compiled against, recorded with the run. The model it belongs to decides who may name it, with the same rules as `source_id`. |
+| `wait` | `true` waits for the result and answers like `POST /api/v2/solve`. A solve that takes longer answers **202** with the task. |
 
 ### Response
 

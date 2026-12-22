@@ -1570,6 +1570,9 @@ export interface paths {
          *     a structured error on any lex/parse/dataset/grounding failure, so the editor can
          *     surface the message and position without a 4xx round-trip — including a dataset
          *     deleted from under an open editor.
+         *
+         *     The answer carries the dataset's values, so a dataset of a model filed in a
+         *     workspace the caller is not a member of is a 403.
          */
         post: operations["dsl_compile"];
         delete?: never;

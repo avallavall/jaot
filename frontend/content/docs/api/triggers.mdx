@@ -48,6 +48,8 @@ Creates an HTTP event trigger pinned to a specific model version. The plaintext 
 
 Send exactly one of the two pairs: `model_project_id` + `model_project_version_id`, or `document_id` + `version_id`. Both pairs, or neither, answers 422.
 
+When the model is filed in a workspace, creating a trigger for it needs the `editor` role there (403 otherwise). An archived model takes no new trigger (409).
+
 Each entry of `override_schema` has:
 
 | Field | Type | Required | Description |

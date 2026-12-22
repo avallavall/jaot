@@ -33,7 +33,7 @@ from app.domains.solver.adapters.base import (
 )
 from app.domains.solver.services import SolverService, get_solver_service
 from app.domains.solver.services.problem_validation import ProblemIssue, iter_problem_issues
-from app.models import ExecutionStatus, ModelExecution, Organization
+from app.models import ExecutionStatus, ModelExecution, Organization, User
 from app.models.workspace import WorkspaceRole
 from app.schemas.optimization import (
     AsyncSolveCancelResponse,
@@ -154,7 +154,9 @@ def solve_optimization_problem(  # def: blocks on the queued result (ADR-007 S2)
             .first()
         )
         if existing is not None:
-            return _answer_idempotent_replay(db, org, existing, solution_filter)
+            return _answer_idempotent_replay(
+                db, org, getattr(request.state, "user", None), existing, solution_filter
+            )
 
     try:
         enqueued = enqueue_async_solve(
@@ -186,7 +188,9 @@ def solve_optimization_problem(  # def: blocks on the queued result (ADR-007 S2)
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="The solve could not be recorded. Please retry shortly.",
             ) from None
-        return _answer_idempotent_replay(db, org, winner, solution_filter)
+        return _answer_idempotent_replay(
+            db, org, getattr(request.state, "user", None), winner, solution_filter
+        )
     payload = wait_for_task(enqueued.task)
     if payload is None:
         return JSONResponse(
@@ -214,9 +218,18 @@ def solve_optimization_problem(  # def: blocks on the queued result (ADR-007 S2)
 
 
 def _answer_idempotent_replay(
-    db: Session, org: Organization, existing: ModelExecution, solution_filter: str | None
+    db: Session,
+    org: Organization,
+    user: User | None,
+    existing: ModelExecution,
+    solution_filter: str | None,
 ) -> Any:
-    """Answer a request whose Idempotency-Key already has an execution."""
+    """Answer a request whose Idempotency-Key already has an execution.
+
+    The key belongs to the organization, so the run can be of a model this caller
+    may not solve. An archived model is no reason to refuse: nothing is solved.
+    """
+    enforce_execution_workspace(db, existing, user, org, WorkspaceRole.SOLVER)
     # NEW under async-under-the-hood: the pending row exists from enqueue
     # time, so an idempotent retry can race the original IN FLIGHT.
     # Attach to its task instead of reporting a bogus incomplete result.

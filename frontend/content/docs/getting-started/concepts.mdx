@@ -14,7 +14,8 @@ Most people only ever meet three: a **model**, a **dataset**, and an **execution
 
 | Word | In one line |
 |------|-------------|
-| **Model project** | Your workspace for one model. Versioned, owned by your organization. |
+| **Model project** | The versioned home of one model. Owned by your organization. |
+| **Workspace** | A team space inside your organization, with members and roles. |
 | **Problem** | The flat maths a solver receives: variables, constraints, an objective. |
 | **JModel source** | The indexed language you write the model in. Compiles into a problem. |
 | **Dataset** | The numbers that fill a JModel source. One model, many datasets. |
@@ -33,6 +34,14 @@ Most people only ever meet three: a **model**, a **dataset**, and an **execution
 The draft can hold three views of the same model at once — a visual canvas, a JSON problem, and a [JModel source](/docs/studio/jmodel-dsl) — and the studio keeps them in step.
 
 > "Model" on its own almost always means a model project. When the docs mean the flat maths, they say **problem**.
+
+## Workspace
+
+**Who gets to touch a model.** A workspace groups people and models inside one organization. Each member has a role in it: a **viewer** reads, a **solver** also runs, an **editor** also changes, and an **admin** also manages the members. The owner of the organization can do all of it in every workspace.
+
+A model project filed in a workspace follows those roles. One filed in none is open to the whole organization.
+
+> [The Model Workspace](/docs/studio/model-workspace) is something else: the name of the studio screen where you build one model.
 
 ## Problem
 

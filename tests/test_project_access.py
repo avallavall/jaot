@@ -1,0 +1,431 @@
+"""Every door that opens a model asks the same question, in the model's own workspace.
+
+A route says what it wants the model for (read it, edit it, solve it) and
+``app/api/v2/_access.py`` decides the role that takes and whether an archived
+model is admitted. Before that module each route had to remember both, and six
+of them did not: anybody in the organization who knew an id got through.
+
+Each door is tested twice. Whoever is not in the workspace, or whose role there
+is too low, gets a 403. Whoever holds the role still gets their work done, because
+a wall that refuses everybody passes the first test.
+
+Requests authenticate with real API keys, one per member of the team.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from sqlalchemy.orm import Session
+
+from app.api.v2._access import ARCHIVED_DETAIL
+from app.models import Organization, User
+from app.models.llm_conversation import LLMConversation
+from app.models.model_project import ModelProject, ModelProjectDataset, ModelProjectVersion
+from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
+from app.services.auth.api_key_service import APIKeyService
+from app.services.platform_settings_service import PlatformSettingsService
+from app.shared.utils.datetime_helpers import utcnow
+from app.shared.utils.id_generator import generate_id
+from tests.conftest import _AuthClient
+from tests.test_explain_model_endpoint import _patched_client
+
+SOURCE = """
+set I;
+param w{I};
+var x{I} binary;
+maximize total: sum{i in I} w[i] * x[i];
+subject to cap: sum{i in I} x[i] <= 1;
+"""
+DATA = {"sets": {"I": ["a", "b"]}, "params": {"w": {"a": 2, "b": 3}}}
+MODEL = {
+    "name": "walled",
+    "variables": [{"name": "x", "type": "integer", "lower_bound": 0, "upper_bound": 4}],
+    "objective": {"sense": "maximize", "expression": "3*x"},
+    "constraints": [],
+}
+
+#: Everybody in the organization who is not its owner. "outsider" is in the
+#: organization and in no workspace of it.
+MEMBERS = ("viewer", "solver", "editor")
+
+
+@dataclass
+class Team:
+    """One organization, one workspace, one person per role and a model filed in it."""
+
+    db: Session
+    http: Any
+    org: Organization
+    workspace: Workspace
+    project: ModelProject
+    versions: list[ModelProjectVersion]
+    dataset: ModelProjectDataset
+    people: dict[str, User] = field(default_factory=dict)
+    _clients: dict[str, _AuthClient] = field(default_factory=dict)
+
+    def as_(self, who: str) -> _AuthClient:
+        """A client signed in as that person, with an API key of their own."""
+        if who not in self._clients:
+            _, key = APIKeyService.create_api_key(
+                db=self.db,
+                user_id=self.people[who].id,
+                organization_id=self.org.id,
+                name=f"{who} key",
+                prefix="ok_test_",
+            )
+            self.db.commit()
+            self._clients[who] = _AuthClient(self.http, key)
+        return self._clients[who]
+
+
+def _refused(res: Any, who: str, needs: str) -> None:
+    """The workspace said no, and for the reason this person has: a bare 403 could be
+    another rule of the same route."""
+    assert res.status_code == 403, res.text
+    assert res.json()["detail"] == (
+        "You are not a member of this workspace"
+        if who == "outsider"
+        else f"You need {needs} role to perform this action"
+    )
+
+
+def _project(db: Session, org: Organization, workspace: Workspace | None) -> ModelProject:
+    project = ModelProject(
+        id=generate_id("mp_"),
+        organization_id=org.id,
+        workspace_id=workspace.id if workspace else None,
+        name="Filed in a workspace" if workspace else "Open to the organization",
+        status="active",
+        draft_model_json=MODEL,
+        draft_dsl_source=SOURCE,
+    )
+    db.add(project)
+    db.flush()
+    return project
+
+
+def _version(db: Session, project: ModelProject, sequence: int) -> ModelProjectVersion:
+    version = ModelProjectVersion(
+        id=generate_id("mpv_"),
+        model_project_id=project.id,
+        organization_id=project.organization_id,
+        sequence=sequence,
+        commit_summary=f"v{sequence}",
+        content_hash=f"hash_{project.id}_{sequence}",
+        model_json=MODEL,
+        dsl_source=SOURCE,
+    )
+    db.add(version)
+    db.flush()
+    return version
+
+
+def _dataset(db: Session, project: ModelProject) -> ModelProjectDataset:
+    dataset = ModelProjectDataset(
+        id=generate_id("mpd_"),
+        model_project_id=project.id,
+        organization_id=project.organization_id,
+        name="Q4 volumes",
+        data_json=DATA,
+    )
+    db.add(dataset)
+    db.flush()
+    return dataset
+
+
+@pytest.fixture
+def team(db_session, client, test_organization) -> Team:
+    people = {}
+    for who in ("owner", "outsider", *MEMBERS):
+        people[who] = User(
+            id=generate_id("usr_"),
+            email=f"{who}@access.example.com",
+            name=who.title(),
+            organization_id=test_organization.id,
+            is_active=True,
+        )
+    db_session.add_all(people.values())
+    db_session.flush()
+    test_organization.owner_user_id = people["owner"].id
+
+    now = utcnow()
+    workspace = Workspace(
+        id=generate_id("wks_"),
+        organization_id=test_organization.id,
+        name="Planning",
+        is_active=True,
+        created_by=people["owner"].id,
+        created_at=now,
+        updated_at=now,
+    )
+    db_session.add(workspace)
+    db_session.flush()
+    for who in MEMBERS:
+        db_session.add(
+            WorkspaceMember(
+                id=generate_id("wkm_"),
+                workspace_id=workspace.id,
+                user_id=people[who].id,
+                organization_id=test_organization.id,
+                role=WorkspaceRole(who).value,
+                joined_at=now,
+            )
+        )
+    project = _project(db_session, test_organization, workspace)
+    versions = [_version(db_session, project, 1), _version(db_session, project, 2)]
+    dataset = _dataset(db_session, project)
+    db_session.commit()
+    return Team(
+        db=db_session,
+        http=client,
+        org=test_organization,
+        workspace=workspace,
+        project=project,
+        versions=versions,
+        dataset=dataset,
+        people=people,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Reading: a conversation about the model starts from a copy of its draft
+# --------------------------------------------------------------------------- #
+class TestStartingAConversationAboutAModel:
+    @staticmethod
+    def _start(team: Team, who: str):
+        return team.as_(who).post(
+            "/api/v2/llm/conversations", json={"model_project_id": team.project.id}
+        )
+
+    def test_a_non_member_is_refused(self, team):
+        res = self._start(team, "outsider")
+        _refused(res, "outsider", needs="viewer")
+
+    def test_a_viewer_of_the_workspace_starts_one_from_the_model(self, team):
+        res = self._start(team, "viewer")
+        assert res.status_code == 201, res.text
+        assert res.json()["model_project_id"] == team.project.id
+
+    def test_an_archived_model_can_still_be_talked_about(self, team):
+        """Reading is what archiving leaves open."""
+        team.project.status = "archived"
+        team.db.commit()
+        res = self._start(team, "viewer")
+        assert res.status_code == 201, res.text
+
+    def test_a_model_in_no_workspace_is_open_to_the_organization(self, team):
+        team.project.workspace_id = None
+        team.db.commit()
+        res = self._start(team, "outsider")
+        assert res.status_code == 201, res.text
+
+
+# --------------------------------------------------------------------------- #
+# Reading: the explainers put the model, or two versions of it, into words
+# --------------------------------------------------------------------------- #
+class TestExplainingAModel:
+    @staticmethod
+    def _explain(team: Team, who: str, route: str, body: dict[str, Any]):
+        """Ask in a conversation of the caller's own, which anybody can have."""
+        conversation = LLMConversation(
+            id=generate_id("conv_"),
+            organization_id=team.org.id,
+            user_id=team.people[who].id,
+            created_at=utcnow(),
+            expires_at=utcnow() + timedelta(hours=1),
+        )
+        team.db.add(conversation)
+        team.db.commit()
+        with _patched_client():
+            return team.as_(who).post(
+                f"/api/v2/llm/conversations/{conversation.id}/{route}", json=body
+            )
+
+    def _model(self, team: Team, who: str):
+        return self._explain(team, who, "explain-model", {"project_id": team.project.id})
+
+    def _diff(self, team: Team, who: str):
+        first, second = team.versions
+        return self._explain(
+            team,
+            who,
+            "explain-diff",
+            {
+                "project_id": team.project.id,
+                "from_version_id": first.id,
+                "to_version_id": second.id,
+            },
+        )
+
+    def test_a_non_member_gets_no_explanation_of_the_model(self, team):
+        res = self._model(team, "outsider")
+        _refused(res, "outsider", needs="viewer")
+
+    def test_a_viewer_gets_the_model_explained(self, team):
+        res = self._model(team, "viewer")
+        assert res.status_code == 200, res.text
+        assert "event: done" in res.text
+
+    def test_a_non_member_gets_no_explanation_of_a_change(self, team):
+        res = self._diff(team, "outsider")
+        _refused(res, "outsider", needs="viewer")
+
+    def test_a_viewer_gets_the_change_explained(self, team):
+        res = self._diff(team, "viewer")
+        assert res.status_code == 200, res.text
+        assert "event: done" in res.text
+
+
+# --------------------------------------------------------------------------- #
+# Reading: a compile that names a dataset puts its numbers in the answer
+# --------------------------------------------------------------------------- #
+class TestCompilingAgainstADataset:
+    @staticmethod
+    def _compile(team: Team, who: str):
+        return team.as_(who).post(
+            "/api/v2/dsl/compile", json={"source": SOURCE, "dataset_id": team.dataset.id}
+        )
+
+    def test_a_non_member_is_refused(self, team):
+        """Only the dataset's id arrives. Its model's workspace still decides."""
+        res = self._compile(team, "outsider")
+        _refused(res, "outsider", needs="viewer")
+
+    def test_a_viewer_of_the_workspace_compiles_it(self, team):
+        res = self._compile(team, "viewer")
+        assert res.status_code == 200, res.text
+        assert res.json()["ok"] is True
+        assert res.json()["problem"]["objective"]["expression"] == "2*x_a + 3*x_b"
+
+
+# --------------------------------------------------------------------------- #
+# Editing: a trigger is a change to what the model does on its own
+# --------------------------------------------------------------------------- #
+class TestCreatingATrigger:
+    @staticmethod
+    def _create(team: Team, who: str, project: ModelProject | None = None, **body: Any):
+        project = project or team.project
+        version = (
+            team.db.query(ModelProjectVersion)
+            .filter(ModelProjectVersion.model_project_id == project.id)
+            .order_by(ModelProjectVersion.sequence)
+            .first()
+        )
+        return team.as_(who).post(
+            "/api/v2/triggers/",
+            json={
+                "name": "Nightly re-plan",
+                "model_project_id": project.id,
+                "model_project_version_id": version.id,
+                "webhook_url": "https://example.com/hook",
+                **body,
+            },
+        )
+
+    @pytest.mark.parametrize("who", ["outsider", "viewer", "solver"])
+    def test_anybody_below_editor_is_refused(self, team, who):
+        res = self._create(team, who)
+        _refused(res, who, needs="editor")
+
+    def test_an_editor_of_the_workspace_creates_it(self, team):
+        res = self._create(team, "editor")
+        assert res.status_code == 201, res.text
+        assert res.json()["model_project_id"] == team.project.id
+
+    def test_an_archived_model_gets_no_new_trigger(self, team):
+        team.project.status = "archived"
+        team.db.commit()
+        res = self._create(team, "editor")
+        assert res.status_code == 409, res.text
+        assert res.json()["detail"] == ARCHIVED_DETAIL
+
+
+# --------------------------------------------------------------------------- #
+# Solving: the pipeline links the run to the model or the dataset it names
+# --------------------------------------------------------------------------- #
+_OF_THE_PROJECT = "source_kind=model_project&source_id={project}"
+_MULTI_OBJECTIVE = {
+    "problem": MODEL,
+    "config": {
+        "mode": "epsilon",
+        "objectives": [
+            {"name": "gain", "expression": "3*x", "sense": "maximize"},
+            {"name": "use", "expression": "x", "sense": "minimize"},
+        ],
+    },
+}
+SOLVES = {
+    "solve": (f"/api/v2/solve?{_OF_THE_PROJECT}", MODEL),
+    "async": (f"/api/v2/solve/async?{_OF_THE_PROJECT}", MODEL),
+    "async, naming only the dataset": ("/api/v2/solve/async?dataset_id={dataset}", MODEL),
+    "multi-objective": (f"/api/v2/solve/multi-objective?{_OF_THE_PROJECT}", _MULTI_OBJECTIVE),
+}
+
+
+@pytest.mark.parametrize("door", SOLVES)
+class TestSolvingOnBehalfOfAModel:
+    @staticmethod
+    def _solve(team: Team, who: str, door: str, project: str | None = None):
+        url, body = SOLVES[door]
+        return team.as_(who).post(
+            url.format(project=project or team.project.id, dataset=team.dataset.id), json=body
+        )
+
+    @pytest.mark.parametrize("who", ["outsider", "viewer"])
+    def test_anybody_below_solver_is_refused(self, team, door, who):
+        res = self._solve(team, who, door)
+        _refused(res, who, needs="solver")
+
+    def test_a_solver_of_the_workspace_solves_it(self, team, door):
+        res = self._solve(team, "solver", door)
+        assert res.status_code == 200, res.text
+
+    def test_an_id_the_organization_does_not_have_is_not_solved_unlinked(self, team, door):
+        """It used to solve and leave the run tied to nothing."""
+        url, body = SOLVES[door]
+        res = team.as_("solver").post(url.format(project="mp_gone", dataset="mpd_gone"), json=body)
+        assert res.status_code == 404, res.text
+        assert res.json()["detail"] in ("Project not found", "Dataset not found")
+
+    def test_an_archived_model_is_not_solved(self, team, door):
+        team.project.status = "archived"
+        team.db.commit()
+        res = self._solve(team, "solver", door)
+        assert res.status_code == 409, res.text
+        assert res.json()["detail"] == ARCHIVED_DETAIL
+
+    def test_a_refused_solve_does_not_spend_one_of_the_day(self, team, door, real_rate_limiter):
+        PlatformSettingsService.set(team.db, "instance_max_daily_solves", "1", "test")
+        team.db.commit()
+        assert self._solve(team, "outsider", door).status_code == 403
+        res = self._solve(team, "solver", door)
+        assert res.status_code == 200, res.text
+
+
+class TestRepeatingASolveWithItsIdempotencyKey:
+    """The repeat is answered from the saved run, before anything is loaded."""
+
+    @staticmethod
+    def _solve(team: Team, who: str):
+        url, body = SOLVES["solve"]
+        return team.as_(who).post(
+            url.format(project=team.project.id),
+            json=body,
+            headers={"Idempotency-Key": "nightly-1"},
+        )
+
+    @pytest.mark.parametrize("who", ["outsider", "viewer"])
+    def test_anybody_below_solver_does_not_get_the_saved_result(self, team, who):
+        assert self._solve(team, "solver").status_code == 200
+        _refused(self._solve(team, who), who, needs="solver")
+
+    def test_a_solver_of_the_workspace_gets_the_same_run(self, team):
+        first = self._solve(team, "solver")
+        assert first.status_code == 200, first.text
+        again = self._solve(team, "solver")
+        assert again.status_code == 200, again.text
+        assert again.json()["execution_id"] == first.json()["execution_id"]
