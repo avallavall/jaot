@@ -275,6 +275,8 @@ backups/
 # --- Internal-only, NEVER publish (kept local; jaot is the public canonical repo) ---
 .planning/
 .claude/
+.scratch/
+/docs/agents/
 /CLAUDE.md
 app/CLAUDE.md
 frontend/CLAUDE.md

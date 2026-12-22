@@ -34,7 +34,6 @@ What a **contributor** reads.
 | [`BOUNDED_CONTEXTS.md`](BOUNDED_CONTEXTS.md) | The 8 contexts and the extraction plan |
 | [`JMODEL_GRAMMAR.md`](JMODEL_GRAMMAR.md) | The JModel language, formally |
 | [`TESTING.md`](TESTING.md) | How the suite is organised and what it guarantees |
-| [`ROADMAP.md`](ROADMAP.md) | Public roadmap |
 | [`CHANGELOG.md`](CHANGELOG.md) | Every user-visible change, newest first |
 | [`getting-started/`](getting-started/) | Running the stack locally, configuration |
 | [`operations/`](operations/) | Deploying and monitoring a production instance, and the pre-commit hooks. Backup and restore: [`deploy/DISASTER-RECOVERY.md`](../deploy/DISASTER-RECOVERY.md) |

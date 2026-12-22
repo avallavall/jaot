@@ -278,7 +278,6 @@ Conventions, dev setup and the PR checklist are in
 | [Testing & Quality](docs/TESTING.md) | Test strategy, coverage, mutation scores |
 | [Deployment](docs/operations/DEPLOYMENT.md) | Running JAOT in production |
 | [Disaster Recovery](deploy/DISASTER-RECOVERY.md) | Incident response runbook |
-| [Roadmap](docs/ROADMAP.md) | Where the project is heading — now / next / later |
 | [Changelog](docs/CHANGELOG.md) | What changed, release by release |
 | [Contributing](CONTRIBUTING.md) | Dev setup and conventions |
 | [Security policy](SECURITY.md) | Reporting a vulnerability |
