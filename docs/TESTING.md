@@ -21,8 +21,8 @@ from a clean checkout.
 
 | | |
 |---|---|
-| Backend tests | **6,289** collected across 286 files. That is 4,057 test functions — 1,216 written at module level and 2,841 as methods on test classes — plus what parametrization adds |
-| Line coverage (`app/`) | **87.6%**, enforced in CI at `--cov-fail-under=78` |
+| Backend tests | **6,301** collected across 287 files. That is 4,065 test functions — 1,224 written at module level and 2,841 as methods on test classes — plus what parametrization adds |
+| Line coverage (`app/`) | **87.6%**, enforced in CI at 78% over the whole suite |
 | API surface | 205 paths / 249 operations, counted from the OpenAPI schema |
 | Database in tests | real PostgreSQL — never mocked |
 | Frontend | ESLint + i18n consistency + Vitest unit tests |
@@ -193,19 +193,37 @@ build.
 
 ## Continuous integration
 
-Two workflows, and everything that judges a change is in the public one.
+Three workflows, and everything that judges a change is in the first one.
 
-**`.github/workflows/ci.yml`** — six independent jobs on GitHub-hosted runners,
-no secrets. This is what runs on your PR:
+**`.github/workflows/ci.yml`** — eight jobs on GitHub-hosted runners, no secrets. This is what runs on your PR:
 
 | Job | What it gates |
 |---|---|
 | `lint-backend` | `ruff check` + `ruff format --check` over the five gated directories, then `lint-imports` (7 contracts) |
-| `security-backend` | `pip-audit -r requirements.txt` (strict; it cannot audit the `jaos` URL dependency, lists it under "Skip Reason" and still exits 0) + `bandit -r app/ -lll` |
-| `test-backend` | `pytest` with `--cov-fail-under=78` against a real PostgreSQL service; installs `coinor-cbc` and `glpk-utils` so the CLI-solver tests run instead of skipping; the JAOS wheel comes from `requirements.txt` |
+| `alert-rules` | `promtool` checks and tests the Prometheus rules with the image production runs |
+| `security-backend` | `bandit -r app/ -lll` |
+| `test-backend` | `pytest` in four parts at the same time, each against its own PostgreSQL service; installs `coinor-cbc` and `glpk-utils` so the CLI-solver tests run instead of skipping; the JAOS wheel comes from `requirements.txt` |
+| `coverage-backend` | runs after the four parts: every test file ran in exactly one of them, and their coverage together is at least 78% |
 | `types-frontend` | regenerates `api.ts` from the schema and fails on any difference (see above) |
-| `lint-frontend` | ESLint + `check-i18n` + `npm audit` (critical blocks) |
+| `lint-frontend` | ESLint + `check-i18n` |
 | `test-frontend` | Vitest |
+
+The four parts come from `scripts/ci_test_parts.py`. It shares the test files out by
+how long each one takes, with the durations in `scripts/ci_test_durations.json`. A
+new file needs nothing: it is in a part from its first run. When one part takes
+much longer than the rest, download the `backend-part-*` artifacts of a run and
+measure again:
+
+```bash
+python scripts/ci_test_parts.py --record parts/junit-*.xml
+```
+
+**`.github/workflows/dependency-audit.yml`** — `pip-audit -r requirements.txt`
+(any advisory fails it) and `npm audit` (critical fails, high is printed). It runs
+every day, when a dependency file changes, and by hand. A failure emails the owner
+and stops nothing: an advisory can appear before the fixed release does.
+`pip-audit` cannot audit the `jaos` URL dependency, lists it under "Skip Reason" and
+still exits 0.
 
 **`.github/workflows/deploy.yml`** — image builds and the production deploy, on
 the maintainer's self-hosted runner. It gates nothing; it ships what CI passed.

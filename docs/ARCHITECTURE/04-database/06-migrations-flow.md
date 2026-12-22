@@ -128,7 +128,7 @@ alembic -c infra/alembic.ini upgrade head   # Reapply
 pytest tests/migrations/ -v
 
 # CI (.github/workflows/ci.yml, job test-backend):
-# 1. A fresh postgres:18-alpine service with an empty jaot_test database
+# 1. A fresh postgres:18-alpine service with an empty jaot_test database, one per part
 # 2. pytest: tests/conftest.py runs `alembic upgrade head` on it before the tests
 # 3. tests/contracts/test_migrations_from_scratch.py applies the whole chain to an
 #    empty scratch database and checks that no retired table comes back

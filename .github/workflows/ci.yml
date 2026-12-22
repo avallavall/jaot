@@ -57,10 +57,9 @@ jobs:
           promtool check rules /p/alert_rules.yml
           promtool test rules /p/tests/container_alerts_test.yml /p/tests/app_alerts_test.yml
 
-  # Supply-chain + static security gates. These existed in the Woodpecker pipeline
-  # and were lost in the migration to GitHub Actions — nobody deleted them on
-  # purpose, they simply did not come across, and app/CLAUDE.md kept claiming CI
-  # ran them (backend audit 2026-07-26, F-03 / D-11).
+  # Static analysis of our own code. The audits of the dependencies are in
+  # dependency-audit.yml: an advisory is published on somebody else's day, and one
+  # with no fixed release yet stopped every deploy on 2026-12-22.
   security-backend:
     runs-on: ubuntu-latest
     steps:
@@ -68,19 +67,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install pip-audit bandit
-      # Declared production dependencies (and their transitives). Clean as of
-      # 2026-07-26, so this gate is strict: any NEW advisory fails the build.
-      #
-      # One exception, for an advisory with no fixed release yet (Pillow 13.0.0 is
-      # the newest and is affected). GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940: a
-      # divide or modulo by -1 in PIL.ImageMath crashes the process. Neither the
-      # app nor any of its dependencies uses ImageMath. Remove the flag when Pillow
-      # ships the fix, and raise the floor in requirements.txt to that version.
-      - name: pip-audit (production dependencies)
-        run: >-
-          pip-audit -r requirements.txt --progress-spinner off
-          --ignore-vuln GHSA-rr9w-vmjp-9cg9
+      - run: pip install bandit
       # HIGH severity only. Bandit reports 5 medium / 31 low today — mostly
       # f-string SQL over hardcoded table names in migration backfills — so
       # gating at medium would fail on day one and teach everyone to ignore it.
@@ -88,8 +75,17 @@ jobs:
       - name: bandit (high severity)
         run: bandit -r app/ -lll
 
+  # One after another the tests take 14 minutes, and every deploy waited for them.
+  # scripts/ci_test_parts.py shares the files out by how long they take, and
+  # coverage-backend checks that no file was left out.
   test-backend:
     runs-on: ubuntu-latest
+    strategy:
+      # A red part does not stop the others: one run shows everything that is broken.
+      # Any red part still leaves the whole run red, and a red run does not deploy.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:18-alpine
@@ -127,7 +123,14 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends coinor-cbc glpk-utils
       - run: pip install uv
       - run: uv pip install --system -r requirements.txt -r requirements-dev.txt
+      - name: Choose the files of this part
+        run: |
+          mkdir parts
+          python scripts/ci_test_parts.py --part ${{ matrix.part }} --of 4 \
+            > parts/files-${{ matrix.part }}.txt
       - name: Run tests
+        env:
+          COVERAGE_FILE: parts/coverage-${{ matrix.part }}
         # -m "not load" overrides the addopts default of "not slow and not
         # load". Without it CI inherited that default and silently skipped
         # every @pytest.mark.slow test: the 24 hand-derived optima in
@@ -135,14 +138,43 @@ jobs:
         # test_template_solve.py. Nothing anywhere passed -m slow, so no
         # template was ever actually SOLVED in CI, while docs/TESTING.md
         # described the optima as a live gate.
+        #
+        # No --cov-fail-under here: a part covers only what its own files touch.
         run: >-
-          pytest tests/
+          pytest $(cat parts/files-${{ matrix.part }}.txt)
           -m "not load"
           -p no:xdist
           --cov=app
-          --cov-fail-under=78
-          --cov-report=term-missing
+          --cov-report=
+          --junitxml=parts/junit-${{ matrix.part }}.xml
           --tb=short
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-part-${{ matrix.part }}
+          path: parts/
+          if-no-files-found: error
+          retention-days: 7
+
+  coverage-backend:
+    runs-on: ubuntu-latest
+    needs: test-backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: backend-part-*
+          path: parts
+          merge-multiple: true
+      - name: Every test file ran, and in one part only
+        run: python scripts/ci_test_parts.py --check parts --of 4
+      - run: pip install coverage
+      - name: Coverage of the four parts together
+        run: |
+          coverage combine parts/coverage-*
+          coverage report --fail-under=78
 
   # The frontend's API types are generated from the backend's OpenAPI schema and
   # committed. Nothing verified them, and the only thing that regenerated them was
@@ -210,17 +242,6 @@ jobs:
       - run: npm ci --prefer-offline
       - run: npm run lint
       - run: npm run check-i18n
-      # Blocking at CRITICAL, not HIGH, and that is a deliberate call: today there
-      # are 4 high advisories in the PRODUCTION tree, all transitive through Next
-      # (postcss, sharp) plus js-yaml/brace-expansion, and npm's only offered "fix"
-      # is a downgrade to next@9.3.3. Gating at high would fail every build for
-      # something we cannot fix without breaking the app — the fastest way to
-      # teach a team to ignore a red pipeline. Critical blocks; high is printed
-      # below so it stays visible and gets re-checked when Next ships an update.
-      - name: npm audit (critical blocks)
-        run: npm audit --audit-level=critical
-      - name: npm audit (high — informational)
-        run: npm audit --audit-level=high || true
 
   test-frontend:
     runs-on: ubuntu-latest

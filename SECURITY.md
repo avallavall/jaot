@@ -25,5 +25,5 @@ Especially interesting areas:
 ## Supported versions
 
 The latest `main` branch and the most recent release. The project is
-maintained best-effort (monthly triage, quarterly CVE pass via `pip-audit`
-and `npm audit` in CI).
+maintained best-effort (monthly triage). `pip-audit` and `npm audit` check the
+dependencies every day in GitHub Actions.

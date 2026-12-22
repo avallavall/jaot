@@ -47,7 +47,7 @@
 | | blackbox-exporter | — | HTTP + TLS cert checks |
 | **Quality** | ruff | — | backend lint + format |
 | | bandit | — | static security scan |
-| | pip-audit | — | dependency CVE scan |
+| | pip-audit + npm audit | — | dependency CVE scan, daily and outside CI |
 | | import-linter | — | 7 boundary contracts |
 | | pytest | — | backend tests |
 | | vitest | — | frontend unit tests |

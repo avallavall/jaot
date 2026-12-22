@@ -59,7 +59,8 @@ Docker, the production host, Caddy, monitoring.
 ### 06 · CI / CD
 GitHub Actions: lint + tests on every pull request and push to `main`; after a green run on `main`, a self-hosted runner deploys.
 
-- [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) — lint, security gates, backend + frontend tests
+- [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) — lint, static security analysis, backend + frontend tests
+- [`.github/workflows/dependency-audit.yml`](../../.github/workflows/dependency-audit.yml) — known vulnerabilities in the dependencies, every day; stops no deploy
 - [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) — sync, build, backup, migrate, restart, on the self-hosted runner
 
 ### 07 · Use cases

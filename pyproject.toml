@@ -289,8 +289,9 @@ omit = [
 show_missing = true
 skip_covered = false
 precision = 1
-# NOTE: fail_under is INTENTIONALLY OMITTED here — the CI gate is set via
-# the --cov-fail-under CLI flag in the CI workflow. Single source of truth.
+# NOTE: fail_under is INTENTIONALLY OMITTED here — the CI gate is the --fail-under
+# flag of the coverage-backend job in the CI workflow. Single source of truth. Here it
+# would also fail each of the four parts the tests run in, and any partial local run.
 
 # Mutation targets: the modules where a passing test that catches nothing would
 # cost the most — idempotency, auth, solver core. 7 files.

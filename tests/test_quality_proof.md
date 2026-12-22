@@ -202,7 +202,7 @@ The test asserts status + body semantics (`all(item["avg_rating"] >= 3 for item 
 
 Properties that hold for the whole suite, not per-test:
 
-- Coverage gate (78%, the `--cov-fail-under` flag of the `test-backend` job in `.github/workflows/ci.yml`).
+- Coverage gate (78% over the whole suite, the `--fail-under` flag of the `coverage-backend` job in `.github/workflows/ci.yml`).
 - Mutation score on the critical auth/solve modules ≥ 75% (targets in `[tool.mutmut]` in `pyproject.toml`).
 - CONTRACT-TEST registry (this §6) — invariant tests cannot be silently deleted.
 - Anti-oracle assertions: cross-tenant `404` detail strings must equal genuine `404` detail strings (D-18 from Phase 4).

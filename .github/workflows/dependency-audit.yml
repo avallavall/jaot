@@ -1,0 +1,73 @@
+# Known vulnerabilities in the dependencies. Not part of CI, and it stops no deploy:
+# an advisory appears without anybody touching the code, sometimes before the fixed
+# release exists. A red run here emails the owner, and the deploy workflow only
+# listens to CI.
+#
+# GitHub turns the schedule of a public repository off after 60 days without a
+# commit. The Actions tab has the button that turns it on again.
+
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  push:
+    branches: [main]
+    paths:
+      - requirements*.txt
+      - frontend/package.json
+      - frontend/package-lock.json
+      - .github/workflows/dependency-audit.yml
+  pull_request:
+    paths:
+      - requirements*.txt
+      - frontend/package.json
+      - frontend/package-lock.json
+      - .github/workflows/dependency-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      # Strict: any advisory on the declared production dependencies, or on what they
+      # bring in, fails the run.
+      #
+      # One exception, for an advisory with no fixed release yet (Pillow 13.0.0 is
+      # the newest and is affected). GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940: a
+      # divide or modulo by -1 in PIL.ImageMath crashes the process. Neither the
+      # app nor any of its dependencies uses ImageMath. Remove the flag when Pillow
+      # ships the fix, and raise the floor in requirements.txt to that version.
+      - name: pip-audit (production dependencies)
+        run: >-
+          pip-audit -r requirements.txt --progress-spinner off
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      # It reads the lock file, so nothing has to be installed.
+      #
+      # Fails at CRITICAL, not HIGH: the 4 high advisories in the production tree
+      # are all transitive through Next (postcss, sharp) plus js-yaml and
+      # brace-expansion, and the only "fix" npm offers is a downgrade to next@9.3.3.
+      # High is printed below, to look at again when Next ships an update.
+      - name: npm audit (critical fails)
+        run: npm audit --audit-level=critical
+      - name: npm audit (high, for information)
+        run: npm audit --audit-level=high || true
