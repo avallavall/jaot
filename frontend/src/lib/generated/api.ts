@@ -11458,7 +11458,7 @@ export interface components {
             webhook_url: string;
             /**
              * Workspace Id
-             * @description Workspace this run belongs to
+             * @description Workspace to file the trigger in. A trigger for a model filed in a workspace takes that one, so leave it out.
              */
             workspace_id?: string | null;
         };

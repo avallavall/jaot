@@ -63,7 +63,13 @@ class TriggerCreate(BaseModel):
     webhook_secret: str | None = Field(
         default=None, description="Secret for signing outbound webhook payloads"
     )
-    workspace_id: str | None = Field(default=None, description="Workspace this run belongs to")
+    workspace_id: str | None = Field(
+        default=None,
+        description=(
+            "Workspace to file the trigger in. A trigger for a model filed in a "
+            "workspace takes that one, so leave it out."
+        ),
+    )
 
     @model_validator(mode="after")
     def exactly_one_model_source(self) -> "TriggerCreate":
@@ -71,19 +77,17 @@ class TriggerCreate(BaseModel):
 
         Rejecting both-at-once matters as much as rejecting neither: with both
         set, which model runs would be decided by a precedence rule the caller
-        never saw, and they would find out from the solve.
+        never saw, and they would find out from the solve. One id of the second
+        pair is enough for that, so a stray one is refused too.
         """
-        has_document = bool(self.document_id and self.version_id)
-        has_project = bool(self.model_project_id and self.model_project_version_id)
-        if has_document == has_project:
+        document = (self.document_id, self.version_id)
+        project = (self.model_project_id, self.model_project_version_id)
+        one_pair = (all(document) and not any(project)) or (all(project) and not any(document))
+        if not one_pair:
             raise ValueError(
                 "Provide either document_id + version_id, or "
                 "model_project_id + model_project_version_id — exactly one pair."
             )
-        if self.document_id and not self.version_id:
-            raise ValueError("document_id requires version_id")
-        if self.model_project_id and not self.model_project_version_id:
-            raise ValueError("model_project_id requires model_project_version_id")
         return self
 
 

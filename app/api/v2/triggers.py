@@ -27,6 +27,7 @@ from app.api.deps import (
     DBSession,
     OptionalRequireEditor,
     OptionalRequireViewer,
+    check_workspace_role,
     enforce_workspace_of,
     workspace_ids_open_to,
 )
@@ -206,6 +207,36 @@ def _reject_undeliverable_webhook(url: str) -> None:
     )
 
 
+def _workspace_of_new_trigger(
+    db: DBSession,
+    org: Organization,
+    user: User,
+    project: ModelProject | None,
+    asked: str | None,
+) -> str | None:
+    """The workspace a new trigger is filed in.
+
+    A model filed in a workspace files its triggers there too: a trigger shows
+    the results of its model, so it cannot be open to more people. A builder
+    document has no workspace, and a project may have none. Those accept the one
+    the caller asks for, if they are an editor of it.
+    """
+    if project is not None and project.workspace_id:
+        if asked and asked != project.workspace_id:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=(
+                    "This model is filed in another workspace. Leave workspace_id out: "
+                    "a trigger takes the workspace of its model."
+                ),
+            )
+        return project.workspace_id
+    if not asked:
+        return None
+    check_workspace_role(db, user, org, asked, WorkspaceRole.EDITOR)
+    return asked
+
+
 def _model_names(db: DBSession, triggers: list[SolveTrigger]) -> dict[str, str]:
     """Map trigger id to the name of the model it fires.
 
@@ -316,11 +347,19 @@ def create_trigger(
     # A studio project pins a committed ModelProjectVersion; a builder document
     # pins a version snapshot. The schema guarantees exactly one pair arrived, so
     # each branch only has to prove the pair is this org's and that it holds.
-    if body.model_project_version_id:
-        project = project_for(
-            db, body.model_project_id, org, user, ProjectUse.EDIT, load_draft=False
-        )
-        version_of(db, project, body.model_project_version_id)
+    project = (
+        project_for(db, body.model_project_id, org, user, ProjectUse.EDIT, load_draft=False)
+        if body.model_project_id
+        else None
+    )
+    workspace_id = _workspace_of_new_trigger(db, org, user, project, body.workspace_id)
+    # Only what was checked here is stored: the version is what fires, and nobody
+    # asks again whose it is.
+    if project is not None:
+        pinned = {
+            "model_project_id": project.id,
+            "model_project_version_id": version_of(db, project, body.model_project_version_id).id,
+        }
     else:
         doc = builder_document_or_404(db, body.document_id, org.id)
 
@@ -351,6 +390,8 @@ def create_trigger(
             version.model_json = doc.model_json
             db.flush()
 
+        pinned = {"document_id": doc.id, "version_id": version.id}
+
     plaintext_secret = secrets.token_hex(32)
     secret_hash = _hash_secret(plaintext_secret)
 
@@ -370,16 +411,13 @@ def create_trigger(
         created_by=user.id,
         name=body.name,
         description=body.description,
-        document_id=body.document_id,
-        version_id=body.version_id,
-        model_project_id=body.model_project_id,
-        model_project_version_id=body.model_project_version_id,
+        **pinned,
         trigger_secret=secret_hash,
         override_schema=override_schema_data,
         solver_name=body.solver_name,
         webhook_url=webhook_url_str,
         webhook_secret=body.webhook_secret,
-        workspace_id=body.workspace_id,
+        workspace_id=workspace_id,
         is_enabled=True,
         total_runs=0,
         last_fired_at=None,

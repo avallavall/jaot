@@ -52,6 +52,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 
 ### Security
 - **A model filed in a workspace is closed to the rest of the organization on every route.** Somebody who knew its id could still start an assistant conversation from it, have it or a change to it explained, compile against its datasets, create a trigger for it and solve in its name. All of them now ask for a role in the workspace of the model and answer 403 without it.
+- **A trigger is filed in the workspace of its model.** It could be left in no workspace, where the whole organization could open it and read the results. Sending a different `workspace_id` is refused with a 422. The upgrade moves the triggers already saved and cannot be undone: take a backup before upgrading by hand (the deploy workflow takes one itself).
 - **The secrets of the admin panel are encrypted in the database,** so a backup no longer holds the Anthropic key or the mail password in plain text. The first start encrypts the ones already saved. The key comes from the `JWT_SECRET` in your `.env`: keep a copy, because after it changes they have to be typed again, and the panel says which ones. 3.12.0 and older cannot read them, so follow section 3.5 of the disaster recovery guide before going back. Backups you already have are not changed.
 - **Resetting a secret in the admin panel no longer returns the one in your `.env`.** The answer to an administrator's request carried it in plain text.
 

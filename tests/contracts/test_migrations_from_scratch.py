@@ -271,6 +271,92 @@ def test_going_back_stops_at_a_secret_it_cannot_decrypt(fresh_install, db_engine
         assert read() == rows, "nothing is changed when one of them fails"
 
 
+# CONTRACT-TEST: no saved trigger is more open than the model it fires.
+def test_the_saved_triggers_take_the_workspace_of_their_model(fresh_install, db_engine):
+    """Four triggers as an older version could leave them, then the upgrade."""
+    from sqlalchemy.orm import Session
+
+    from app.models import Organization
+    from app.models.model_project import ModelProject, ModelProjectVersion
+    from app.models.trigger import SolveTrigger
+    from app.models.workspace import Workspace
+
+    def model(name: str, workspace_id: str | None) -> list:
+        return [
+            ModelProject(
+                id=f"mp_{name}",
+                organization_id="org_triggers",
+                workspace_id=workspace_id,
+                name=name,
+                status="active",
+            ),
+            ModelProjectVersion(
+                id=f"mpv_{name}",
+                model_project_id=f"mp_{name}",
+                organization_id="org_triggers",
+                sequence=1,
+                commit_summary="v1",
+                content_hash=name,
+                model_json={},
+            ),
+        ]
+
+    def trigger(name: str, of: str, workspace_id: str | None) -> SolveTrigger:
+        return SolveTrigger(
+            id=f"trg_{name}",
+            organization_id="org_triggers",
+            name=name,
+            model_project_id=f"mp_{of}",
+            model_project_version_id=f"mpv_{of}",
+            workspace_id=workspace_id,
+            trigger_secret="hash",
+            webhook_url="https://example.com/hook",
+        )
+
+    dsn = db_engine.url.set(database=_SCRATCH_DB).render_as_string(hide_password=False)
+    engine = create_engine(dsn)
+    try:
+        # Written at head and then taken back, so the rows always fit the tables.
+        with Session(engine) as db:
+            db.add(Organization(id="org_triggers", name="Triggers", slug="triggers"))
+            db.flush()
+            for wid in ("wks_planning", "wks_purchasing"):
+                db.add(Workspace(id=wid, organization_id="org_triggers", name=wid))
+            db.flush()
+            for row in [*model("filed", "wks_planning"), *model("open", None)]:
+                db.add(row)
+                db.flush()
+            db.add_all(
+                [
+                    trigger("in_none", "filed", None),
+                    trigger("in_another", "filed", "wks_purchasing"),
+                    trigger("of_an_open_model", "open", "wks_purchasing"),
+                    trigger("open_as_its_model", "open", None),
+                ]
+            )
+            db.commit()
+
+        with _database_url(dsn):
+            cfg = AlembicConfig("infra/alembic.ini")
+            command.downgrade(cfg, "20261218_encrypt_secrets")
+            command.upgrade(cfg, "head")
+
+        with Session(engine) as db:
+            assert {t.name: t.workspace_id for t in db.query(SolveTrigger)} == {
+                "in_none": "wks_planning",
+                "in_another": "wks_planning",
+                "of_an_open_model": "wks_purchasing",
+                "open_as_its_model": None,
+            }
+    finally:
+        with engine.begin() as conn:
+            for table in ("solve_triggers", "model_project_versions", "model_projects"):
+                conn.execute(text(f"DELETE FROM {table} WHERE organization_id = 'org_triggers'"))
+            conn.execute(text("DELETE FROM workspaces WHERE organization_id = 'org_triggers'"))
+            conn.execute(text("DELETE FROM organizations WHERE id = 'org_triggers'"))
+        engine.dispose()
+
+
 def test_access_count_is_an_integer_on_a_fresh_install(fresh_install):
     """D-26 turned a number-stored-as-text into a real integer."""
     column = next(

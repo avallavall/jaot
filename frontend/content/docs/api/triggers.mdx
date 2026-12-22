@@ -44,11 +44,11 @@ Creates an HTTP event trigger pinned to a specific model version. The plaintext 
 | `solver_name` | string | No | Solver every run uses (`auto`, `scip`, `highs`, `cbc`, `glpk`, `jaos`). Leave it out to use the solver the pinned version names. An unknown name is refused with 422 |
 | `webhook_url` | string | Yes | Public URL that receives the run events. An address that resolves to a private, loopback or link-local address is refused with 422 (`trigger.webhook_url_unreachable`) |
 | `webhook_secret` | string | No | Secret for webhook signature verification |
-| `workspace_id` | string | No | Workspace scope |
+| `workspace_id` | string | No | Workspace to file the trigger in. Leave it out when the model is filed in one |
 
-Send exactly one of the two pairs: `model_project_id` + `model_project_version_id`, or `document_id` + `version_id`. Both pairs, or neither, answers 422.
+Send exactly one of the two pairs: `model_project_id` + `model_project_version_id`, or `document_id` + `version_id`. Both pairs, neither, or a pair with an id of the other one answers 422.
 
-When the model is filed in a workspace, creating a trigger for it needs the `editor` role there (403 otherwise). An archived model takes no new trigger (409).
+When the model is filed in a workspace, creating a trigger for it needs the `editor` role there (403 otherwise), and the trigger is filed in the same workspace: sending a different `workspace_id` answers 422. For a model filed in none, and for a builder document, `workspace_id` can name any workspace where you are an `editor`. An archived model takes no new trigger (409).
 
 Each entry of `override_schema` has:
 
