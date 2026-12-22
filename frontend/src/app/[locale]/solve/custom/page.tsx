@@ -26,6 +26,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { SolverSelect } from "@/components/solve/SolverSelect";
 import { SensitivityTab } from "@/components/solve/SensitivityTab";
 import { useSolverCapabilities, useSolvers } from "@/hooks/useSolvers";
+import { useExecutionOnScreen } from "@/lib/executions-on-screen";
 import { solverDisplayName } from "@/lib/solver-display";
 
 const EXAMPLE_PROBLEM = {
@@ -62,6 +63,7 @@ export default function CustomSolvePage() {
   const [solving, setSolving] = useState(false);
   const [inputJson, setInputJson] = useState(JSON.stringify(EXAMPLE_PROBLEM, null, 2));
   const [result, setResult] = useState<SolveResult | null>(null);
+  useExecutionOnScreen(result?.execution_id);
   const [asyncTask, setAsyncTask] = useState<AsyncTask | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{

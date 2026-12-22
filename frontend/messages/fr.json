@@ -3714,6 +3714,10 @@
           "most_impactful": "Contrainte la plus influente : « {name} » (prix dual : {shadowPrice}). La relâcher améliorerait le plus l’objectif."
         }
       }
+    },
+    "routing": {
+      "hexaly_unavailable_fallback": "Hexaly n'est pas disponible pour le moment : {solver} a résolu ce modèle. Avec des termes quadratiques, la qualité de la solution peut être différente.",
+      "preferred_solver_not_installed": "Le solveur qu'Auto préfère pour ce type de modèle n'est pas installé sur ce serveur : {solver} l'a résolu."
     }
   },
   "triggers": {

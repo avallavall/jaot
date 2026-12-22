@@ -30,6 +30,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCommonLabels } from "@/hooks/useCommonLabels";
 import { useDateFormat } from "@/hooks/useDateFormat";
 import { completedWithoutPlan } from "@/lib/execution-outcome";
+import { useExecutionOnScreen } from "@/lib/executions-on-screen";
 import { Database } from "lucide-react";
 
 /** How often an unfinished run is re-fetched while its detail page is open. */
@@ -47,6 +48,7 @@ export default function ExecutionDetailPage() {
   const params = useParams();
   const router = useRouter();
   const executionId = params.executionId as string;
+  useExecutionOnScreen(executionId);
   const chartRef = useRef<HTMLDivElement>(null);
 
   const [execution, setExecution] = useState<ModelExecution | null>(null);

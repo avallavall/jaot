@@ -16,7 +16,9 @@ import { ParetoChart } from "@/components/solve/ParetoChart";
 import { ImportSourcePanel } from "@/components/solve/ImportSourcePanel";
 import { SolverSelect } from "@/components/solve/SolverSelect";
 import { useSolvers } from "@/hooks/useSolvers";
+import { useExecutionOnScreen } from "@/lib/executions-on-screen";
 import { solverDisplayName } from "@/lib/solver-display";
+import { RoutingWarning } from "@/components/solve/RoutingWarning";
 import { Link } from "@/i18n/navigation";
 import { ConceptTooltip } from "@/components/ui/concept-tooltip";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
@@ -81,6 +83,7 @@ export default function MultiObjectivePage() {
 
   // Solve state
   const [result, setResult] = useState<MultiObjectiveResult | null>(null);
+  useExecutionOnScreen(result?.execution_id);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -482,26 +485,33 @@ export default function MultiObjectivePage() {
               </Button>
             </div>
           </div>
-          <p className="text-sm text-muted-foreground mb-4" data-testid="pareto-run-summary">
-            {result.solver_used
-              ? t("runSummary", {
-                  count: result.n_solved,
-                  solver: solverDisplayName(result.solver_used),
-                })
-              : t("runSummaryNoSolver", { count: result.n_solved })}
-            {result.execution_id && (
-              <>
-                {" "}
-                <Link
-                  href={`/solve/executions/${result.execution_id}`}
-                  className="text-primary hover:underline"
-                  data-testid="pareto-run-link"
-                >
-                  {t("openSavedRun")}
-                </Link>
-              </>
-            )}
-          </p>
+          <div className="text-sm text-muted-foreground mb-4">
+            <p data-testid="pareto-run-summary">
+              {result.solver_used
+                ? t("runSummary", {
+                    count: result.n_solved,
+                    solver: solverDisplayName(result.solver_used),
+                  })
+                : t("runSummaryNoSolver", { count: result.n_solved })}
+              {result.execution_id && (
+                <>
+                  {" "}
+                  <Link
+                    href={`/solve/executions/${result.execution_id}`}
+                    className="text-primary hover:underline"
+                    data-testid="pareto-run-link"
+                  >
+                    {t("openSavedRun")}
+                  </Link>
+                </>
+              )}
+            </p>
+            <RoutingWarning
+              reason={result.auto_route_reason}
+              solver={result.solver_used}
+              warning={result.warning}
+            />
+          </div>
           <ParetoChart result={result} axisPair={axisPair} />
         </div>
       )}

@@ -19,6 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useWorkspacePermission } from "@/hooks/useWorkspacePermission";
 import { api } from "@/lib/api";
 import { getErrorMessage, getErrorStatus } from "@/lib/errors";
+import { useExecutionOnScreen } from "@/lib/executions-on-screen";
 import { apiDate, relativeTimeBase } from "@/lib/dates";
 import { useModelProjectStore } from "../store/useModelProjectStore";
 import { solveBlockedReason } from "./solve-precondition";
@@ -63,6 +64,7 @@ export function SolvePanel() {
   const { solverName, setSolverName, availableSolvers, solversLoading } = useSolvers();
   const [submitting, setSubmitting] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  useExecutionOnScreen(session.executionId);
 
   const blocked = useMemo(() => solveBlockedReason(problem), [problem]);
   const blockedLabel = scratchParseError

@@ -400,6 +400,7 @@ def solve_multi_objective_async(
     user_id: str | None = None,
     workspace_id: str | None = None,
     solver_name: str | None = None,
+    auto_route_reason: str | None = None,
 ) -> dict[str, Any]:
     """Async multi-objective solve (ADR-007 S4b).
 
@@ -448,6 +449,10 @@ def solve_multi_objective_async(
             n_solved=len(front.points),
             labels=labels,
             solver_used=solver_name,
+            # Here and not in the endpoint: the answer to a poll and the saved run
+            # both come from this object.
+            auto_route_reason=auto_route_reason,
+            warning=auto_router_warning(auto_route_reason, solver_name),
         )
         # A front is not one answer, so the run's verdict is not "optimal": the
         # execution page said "Optimal solution proven" over a row of dashes.

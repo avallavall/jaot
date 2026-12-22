@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { AlertCircle, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { RoutingWarning } from "@/components/solve/RoutingWarning";
 import { solverDisplayName } from "@/lib/solver-display";
 import type { SolverCapabilities } from "@/lib/types";
 import type { SolveSession } from "../../store/createModelProjectStore";
@@ -164,7 +165,11 @@ export function LiveSolvePanel({ session, onCancel, capabilities }: LiveSolvePan
           {result.auto_route_reason && (
             <span className="ml-2 rounded bg-muted px-1.5 py-0.5">{t("autoRouted")}</span>
           )}
-          {result.warning && <div className="mt-1 text-amber-600">{result.warning}</div>}
+          <RoutingWarning
+            reason={result.auto_route_reason}
+            solver={result.solver_used}
+            warning={result.warning}
+          />
         </div>
       )}
 

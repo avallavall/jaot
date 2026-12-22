@@ -595,6 +595,10 @@ class MultiObjectiveResult(BaseModel):
     auto_route_reason: str | None = Field(
         default=None, description="Why automatic selection chose solver_used"
     )
+    warning: str | None = Field(
+        default=None,
+        description="Set when automatic selection could not use the solver it prefers",
+    )
 
 
 class OptimizationProblem(BaseModel):

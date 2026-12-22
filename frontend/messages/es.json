@@ -3714,6 +3714,10 @@
           "most_impactful": "Restricción más influyente: «{name}» (precio sombra: {shadowPrice}). Relajarla es lo que más mejoraría el objetivo."
         }
       }
+    },
+    "routing": {
+      "hexaly_unavailable_fallback": "Hexaly no está disponible en este momento y el modelo lo ha resuelto {solver}. Con términos cuadráticos la calidad de la solución puede ser distinta.",
+      "preferred_solver_not_installed": "El solver que Auto prefiere para este tipo de modelo no está instalado en este servidor y lo ha resuelto {solver}."
     }
   },
   "triggers": {

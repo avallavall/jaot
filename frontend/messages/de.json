@@ -3714,6 +3714,10 @@
           "most_impactful": "Einflussreichste Nebenbedingung: „{name}“ (Schattenpreis: {shadowPrice}). Sie zu lockern würde die Zielfunktion am stärksten verbessern."
         }
       }
+    },
+    "routing": {
+      "hexaly_unavailable_fallback": "Hexaly ist gerade nicht verfügbar, daher hat {solver} dieses Modell gelöst. Bei quadratischen Termen kann die Qualität der Lösung abweichen.",
+      "preferred_solver_not_installed": "Der Solver, den Auto für diese Art von Modell bevorzugt, ist auf diesem Server nicht installiert, daher hat {solver} es gelöst."
     }
   },
   "triggers": {

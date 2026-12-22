@@ -22,7 +22,7 @@ vi.mock("next-intl", () => ({
   useLocale: () => "en",
 }));
 
-import { ExecutionComparisonView, formatObjDelta } from "../ExecutionComparisonView";
+import { ExecutionComparisonView, formatObjDelta, timeDeltaColor } from "../ExecutionComparisonView";
 
 function aRun(overrides: Partial<ModelExecution> = {}): ModelExecution {
   return {
@@ -78,5 +78,38 @@ describe("the comparison of two runs", () => {
     expect(formatObjDelta(5, "maximize", 6412).color).toContain("green");
     expect(formatObjDelta(-5, "maximize", 6412).color).toContain("red");
     expect(formatObjDelta(-5, "minimize", 6412).color).toContain("green");
+  });
+});
+
+describe("the time difference", () => {
+  // Two runs of the same solve: 63 ms against 71 ms came out in red.
+  it.each([
+    ["a few milliseconds", 8, 63],
+    ["much more than 10 %, under a second", 900, 100],
+    ["more than a second, under 10 %", 2_000, 60_000],
+    ["exactly a second", 1_000, 100],
+    ["nothing", 0, 63],
+  ])("has no colour for %s", (_, delta, base) => {
+    expect(timeDeltaColor(delta, base)).toBe("text-muted-foreground");
+    expect(timeDeltaColor(-delta, base)).toBe("text-muted-foreground");
+  });
+
+  it("is red when B is slower by more than a second and more than 10 %", () => {
+    expect(timeDeltaColor(1_500, 10_000)).toContain("red");
+  });
+
+  it("is green when B is faster by as much", () => {
+    expect(timeDeltaColor(-1_500, 10_000)).toContain("green");
+  });
+
+  it("is what the page paints", () => {
+    render(
+      <ExecutionComparisonView
+        executionA={aRun()}
+        executionB={aRun({ id: "exe_bbbbbbbbbbbb", execution_time_ms: 71 })}
+      />,
+    );
+
+    expect(screen.getByText("+8 ms").className).toContain("text-muted-foreground");
   });
 });

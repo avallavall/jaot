@@ -10,9 +10,11 @@
  * exactly the production configuration it could not handle.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { useExecutionOnScreen } from "@/lib/executions-on-screen";
 
 const getNotifications = vi.fn();
 const markAsRead = vi.fn();
@@ -104,5 +106,80 @@ describe("NotificationBell", () => {
     rerender(<NotificationBell />);
 
     await waitFor(() => expect(getNotifications).toHaveBeenCalled());
+  });
+});
+
+/** Stands for any page that shows the result of a run. */
+function ResultOf({ executionId }: { executionId: string }) {
+  useExecutionOnScreen(executionId);
+  return null;
+}
+
+describe("the toast of a finished run", () => {
+  const finished = (executionId: string) => ({
+    ...NOTIFICATION,
+    id: `ntf_${executionId}`,
+    data: { execution_id: executionId },
+  });
+
+  /** One poll with nothing new, then one that brings these notifications. */
+  async function arrive(page: React.ReactNode, ...items: ReturnType<typeof finished>[]) {
+    vi.useFakeTimers();
+    try {
+      getNotifications.mockResolvedValue({ items: [], unread_count: 0 });
+      const view = render(
+        <>
+          <NotificationBell />
+          {page}
+        </>,
+      );
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      getNotifications.mockResolvedValue({ items, unread_count: items.length });
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      return view;
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuthMock.mockReturnValue({ isAuthenticated: true, user: { id: "usr_1" }, isLoading: false });
+  });
+
+  it("shows when the run is not on screen", async () => {
+    await arrive(<ResultOf executionId="exe_other" />, finished("exe_done"));
+
+    expect(toast.success).toHaveBeenCalledTimes(1);
+  });
+
+  // It landed on the button that closes the results of that same run.
+  it("does not show when the run is on screen, and the bell still counts it", async () => {
+    await arrive(<ResultOf executionId="exe_done" />, finished("exe_done"));
+
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByText("1")).toBeInTheDocument();
+  });
+
+  it("shows the other run when two finish and one of them is on screen", async () => {
+    await arrive(
+      <ResultOf executionId="exe_done" />,
+      finished("exe_done"),
+      { ...finished("exe_other"), message: "the other one" },
+    );
+
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.success).mock.calls[0][1]).toMatchObject({
+      description: "the other one",
+    });
+  });
+
+  it("shows again once the reader has left the run", async () => {
+    const { unmount } = await arrive(<ResultOf executionId="exe_done" />);
+    unmount();
+
+    await arrive(null, finished("exe_done"));
+
+    expect(toast.success).toHaveBeenCalledTimes(1);
   });
 });

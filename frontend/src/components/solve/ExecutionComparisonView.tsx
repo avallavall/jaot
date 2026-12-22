@@ -70,6 +70,16 @@ export function formatObjDelta(
   return { text, color };
 }
 
+/**
+ * The colour of a time difference from run A to run B. The same solve run twice
+ * differs by some milliseconds, and those came out red as if B were worse. It
+ * takes more than a second and more than 10 % of run A to be worth a colour.
+ */
+export function timeDeltaColor(delta: number, baseMs: number): string {
+  if (Math.abs(delta) <= 1000 || Math.abs(delta) <= 0.1 * baseMs) return "text-muted-foreground";
+  return delta > 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400";
+}
+
 function buildComparedVariables(
   execA: ModelExecution,
   execB: ModelExecution
@@ -322,7 +332,7 @@ export function ExecutionComparisonView({ executionA, executionB }: ExecutionCom
           <div>
             <div className="text-xs text-muted-foreground mb-1">{t("timeDifference")}</div>
             {timeDelta != null ? (
-              <div className={`text-lg font-bold ${timeDelta > 0 ? "text-red-600 dark:text-red-400" : timeDelta < 0 ? "text-green-600 dark:text-green-400" : "text-muted-foreground"}`}>
+              <div className={`text-lg font-bold ${timeDeltaColor(timeDelta, executionA.execution_time_ms ?? 0)}`}>
                 {formatMs(timeDelta)}
               </div>
             ) : (

@@ -126,5 +126,26 @@ describe("the multi-objective page", () => {
     const link = (await screen.findByText("solve.multiObjective.openSavedRun")).closest("a");
     expect(link?.getAttribute("href")).toBe("/solve/executions/exe_saved");
     expect(screen.getByTestId("pareto-run-summary").textContent).toContain("JAOS");
+    expect(screen.queryByTestId("routing-warning")).toBeNull();
+  });
+
+  // A single-objective run already said it; this page named the solver and no more.
+  it("says so when Auto could not use Hexaly and another solver ran", async () => {
+    solveMultiObjective.mockResolvedValue({
+      pareto_points: [{ f1: 44, f2: 34, solution: { x: 3, y: 7 }, objective_values: {} }],
+      mode: "epsilon",
+      n_solved: 1,
+      labels: ["P", "E"],
+      execution_id: "exe_saved",
+      solver_used: "scip",
+      auto_route_reason: "hexaly_unavailable_fallback",
+      warning: "Hexaly temporarily unavailable; solved with SCIP (quadratic quality may differ)",
+    });
+    render(<MultiObjectivePage />);
+    fillObjectives();
+    fireEvent.click(screen.getByTestId("solve-btn"));
+
+    const warning = await screen.findByTestId("routing-warning");
+    expect(warning.textContent).toBe('solve.routing.hexaly_unavailable_fallback {"solver":"SCIP"}');
   });
 });

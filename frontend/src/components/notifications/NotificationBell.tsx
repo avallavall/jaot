@@ -13,6 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { isExecutionOnScreen } from "@/lib/executions-on-screen";
 import { finishedWithoutOptimum, notificationText } from "@/lib/notification-text";
 import type { Notification } from "@/lib/types";
 import { useDateFormat } from "@/hooks/useDateFormat";
@@ -147,7 +148,13 @@ export function NotificationBell() {
   // Fire toast when unread count increases
   useEffect(() => {
     if (prevUnreadCountRef.current !== null && unreadCount > prevUnreadCountRef.current) {
-      const latest = notifications.find((n) => !n.is_read);
+      // The reader is looking at that run: the page already says it finished, and
+      // the toast lands on the button that closes its results. The bell still
+      // counts it.
+      const latest = notifications
+        .filter((n) => !n.is_read)
+        .slice(0, unreadCount - prevUnreadCountRef.current)
+        .find((n) => !isExecutionOnScreen(n.data?.execution_id));
       if (latest) {
         const { title, message } = notificationText(latest, tType, locale);
         // A run that proved its model infeasible is not a success to celebrate.

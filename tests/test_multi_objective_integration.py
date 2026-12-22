@@ -471,6 +471,36 @@ class TestMultiObjectiveSolverChoice:
         body = res.json()
         assert body["solver_used"] == "highs"
         assert body["auto_route_reason"]
+        assert body["warning"] is None
+
+    def test_auto_says_so_when_hexaly_is_down_and_another_solver_ran(
+        self, authenticated_client, db_session, test_organization, monkeypatch
+    ):
+        """A single-objective run carried this warning and a front did not."""
+        from app.domains.solver import execution_writer
+        from app.domains.solver.services import worker_health
+
+        monkeypatch.setattr(worker_health, "_probe_hexaly_worker", lambda: (False, "off"))
+        stored: dict = {}
+        monkeypatch.setattr(
+            execution_writer,
+            "mark_multi_objective_completed_by_task",
+            lambda **kwargs: stored.update(kwargs),
+        )
+        body = _profit_vs_emissions_body(solver_name="auto")
+        body["config"]["objectives"][1]["expression"] = "x*x + y*y"
+
+        res = authenticated_client.post("/api/v2/solve/multi-objective", json=body)
+
+        assert res.status_code == 200, res.text
+        answer = res.json()
+        assert answer["solver_used"] == "scip"
+        assert answer["auto_route_reason"] == "hexaly_unavailable_fallback"
+        assert "Hexaly" in answer["warning"] and "SCIP" in answer["warning"]
+        # The saved run and the answer to a poll are this same object.
+        saved = stored["result_data"]["multi_objective"]
+        assert saved["warning"] == answer["warning"]
+        assert saved["auto_route_reason"] == "hexaly_unavailable_fallback"
 
     def test_a_quadratic_objective_on_a_linear_solver_is_refused_up_front(
         self, authenticated_client, db_session, test_organization

@@ -86,6 +86,18 @@ const communityItems = [
   },
 ];
 
+describe("the sign-out button", () => {
+  it("carries an icon of the set the rest of the sidebar uses, not an emoji", () => {
+    mockFetchCommunityStatus.mockResolvedValue({} as CommunityStatus);
+    render(<Sidebar items={communityItems} title="JAOT" />);
+
+    for (const button of screen.getAllByRole("button", { name: "sidebar.logout" })) {
+      expect(button.querySelector("svg")).not.toBeNull();
+      expect(button.textContent).toBe("sidebar.logout");
+    }
+  });
+});
+
 describe("Sidebar community integration", () => {
   beforeEach(() => {
     mockFetchCommunityStatus.mockReset();

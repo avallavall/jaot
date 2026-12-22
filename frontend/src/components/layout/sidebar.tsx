@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { ReactNode, useState, useEffect } from "react";
-import { ChevronDown, ChevronRight, ExternalLink, Menu, RotateCcw, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, LogOut, Menu, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -282,7 +282,7 @@ export function Sidebar({ items, title, subtitle }: SidebarProps) {
             className="justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground w-full"
             onClick={handleLogout}
           >
-            <span className="mr-2">🚪</span>
+            <LogOut className="w-4 h-4 mr-2 shrink-0" />
             {t("sidebar.logout")}
           </Button>
         </div>

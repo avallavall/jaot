@@ -8795,6 +8795,11 @@ export interface components {
              * @description The solver that ran the subproblems (after auto-routing)
              */
             solver_used?: string | null;
+            /**
+             * Warning
+             * @description Set when automatic selection could not use the solver it prefers
+             */
+            warning?: string | null;
         };
         /**
          * MultiObjectiveSolveRequest

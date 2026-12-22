@@ -36,6 +36,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 - **JAOS goes from 0.5.0 to 0.7.2.** The older version could give as optimal a point outside the bounds, or call a model with a solution infeasible.
 - **A solve that names a model your organization does not have is refused with a 404.** It used to run and save a result tied to no model. A solve refused for the model it names no longer counts against the daily limit.
 - **Everything that edits or solves an archived model answers 409.** Executing and previewing one answered 404. Comparing solvers on it, importing a data file, creating a trigger and solving with it as the source went through. A trigger that already exists keeps firing.
+- **Comparing two runs marks a time in red only when the difference matters:** more than 10 % and more than one second.
+- **The notice that a run has finished does not appear while that run is on screen.** It covered the button that closes the results.
+- **Solving several objectives with the automatic solver says when Hexaly is not available and another one was used.** Solving one objective already did.
 
 ### Fixed
 - **A database that stops answering no longer stops the whole API.** Requests that need it wait and get a 503 that says to retry. The health check answers within a second and reports the database as down.

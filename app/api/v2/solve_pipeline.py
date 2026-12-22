@@ -750,6 +750,7 @@ def _enqueue_multi_objective_async(
                 "user_id": user.id if user else None,
                 "workspace_id": workspace_id,
                 "solver_name": effective,
+                "auto_route_reason": auto_reason,
             },
             task_id=celery_task_id,
             queue=target_queue,

@@ -3714,6 +3714,10 @@
           "most_impactful": "Most impactful constraint: “{name}” (shadow price: {shadowPrice}). Relaxing this constraint would most improve the objective."
         }
       }
+    },
+    "routing": {
+      "hexaly_unavailable_fallback": "Hexaly is not available right now, so {solver} solved this model. With quadratic terms the quality of the solution can differ.",
+      "preferred_solver_not_installed": "The solver Auto prefers for this kind of model is not installed on this server, so {solver} solved it."
     }
   },
   "triggers": {
