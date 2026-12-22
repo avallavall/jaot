@@ -71,8 +71,16 @@ jobs:
       - run: pip install pip-audit bandit
       # Declared production dependencies (and their transitives). Clean as of
       # 2026-07-26, so this gate is strict: any NEW advisory fails the build.
+      #
+      # One exception, for an advisory with no fixed release yet (Pillow 13.0.0 is
+      # the newest and is affected). GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940: a
+      # divide or modulo by -1 in PIL.ImageMath crashes the process. Neither the
+      # app nor any of its dependencies uses ImageMath. Remove the flag when Pillow
+      # ships the fix, and raise the floor in requirements.txt to that version.
       - name: pip-audit (production dependencies)
-        run: pip-audit -r requirements.txt --progress-spinner off
+        run: >-
+          pip-audit -r requirements.txt --progress-spinner off
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9
       # HIGH severity only. Bandit reports 5 medium / 31 low today — mostly
       # f-string SQL over hardcoded table names in migration backfills — so
       # gating at medium would fail on day one and teach everyone to ignore it.
