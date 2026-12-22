@@ -333,7 +333,7 @@ A source that does not compile against the dataset answers **422**, and `detail`
 | 401 | Missing or invalid API key |
 | 403 | The project is filed in a workspace and you are not a member of it, or your role there is too low for the call |
 | 404 | `Project not found` or `Dataset not found`. A dataset of another project or another organization answers the same |
-| 409 | Another dataset of the project already has that name, or the project is archived (reads still work on an archived project) |
+| 409 | Another dataset of the project already has that name, or the project is archived, which also refuses importing a file (reads still work on an archived project) |
 | 422 | The body does not match the schema, `data_json` has the wrong shape or is too large, the file cannot be parsed, the project has no JModel source, or the source does not compile against the dataset |
 | 429 | Rate limit exceeded (the solve endpoint) |
 | 503 | Solving is paused for maintenance (the solve endpoint, `Retry-After: 600`) |

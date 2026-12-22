@@ -41,7 +41,7 @@ from app.api.deps import (
     enforce_workspace_of,
     workspace_ids_open_to,
 )
-from app.api.v2._access import ARCHIVED_DETAIL
+from app.api.v2._access import ARCHIVED_DETAIL, ProjectUse, project_for
 from app.api.v2._channel import origin_or_channel
 from app.api.v2._render import render_or_422
 from app.api.v2.deps.solve_maintenance_gate import solve_maintenance_gate
@@ -941,7 +941,9 @@ def import_project_dataset(  # sync ON PURPOSE -> threadpool (ADR-009): parses t
     """
     from app.services import dataset_import_service  # noqa: PLC0415
 
-    _project_or_404(db, project_id, org, user, WorkspaceRole.EDITOR)
+    # Nothing is stored here, and it still counts as editing: the only thing to do
+    # with the preview is save it, and an archived model refuses that.
+    project_for(db, project_id, org, user, ProjectUse.EDIT, load_draft=False)
     # Read the already-spooled upload directly: Starlette buffers it before the
     # handler runs, and parsing up to 16 MB of dataset is CPU-bound work that has no
     # business on the event loop (ADR-009).

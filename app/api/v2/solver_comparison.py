@@ -32,6 +32,7 @@ from app.api.deps import (
     enforce_workspace_of,
     workspace_ids_open_to,
 )
+from app.api.v2._access import ProjectUse, project_for, version_of
 from app.domains.solver.queue_routing import COMPARISON_QUEUE
 from app.domains.solver.services.classify import classify
 from app.domains.solver.services.comparison_service import (
@@ -303,7 +304,7 @@ def cancel_comparison(
 def _resolve_problem(
     db: Session,
     org: Organization,
-    user: User | None,
+    user: User,
     payload: CreateComparisonRequest,
 ) -> tuple[OptimizationProblem, dict[str, str | None]]:
     """Return the problem to compare and where it came from.
@@ -323,28 +324,12 @@ def _resolve_problem(
             "display_name": payload.uploaded_filename or payload.problem.name,
         }
 
-    project = (
-        db.query(ModelProject)
-        .filter(
-            ModelProject.id == payload.project_id,
-            ModelProject.organization_id == org.id,
-        )
-        .first()
-    )
-    if project is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
-    # Comparing a model reads it and spends the organization's quota, so it is
-    # solver work inside the model's workspace. Without this, anybody in the
-    # organization could start a comparison on a model they cannot open.
-    enforce_workspace_of(db, project, user, org, WorkspaceRole.SOLVER)
+    # Comparing a model solves it, once per solver.
+    project = project_for(db, payload.project_id, org, user, ProjectUse.SOLVE)
 
     version_id: str | None = None
     if payload.version_id:
-        from app.services import model_project_service as svc  # noqa: PLC0415
-
-        version = svc.get_version_or_404(db, project.id, payload.version_id, org.id)
-        if version is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
+        version = version_of(db, project, payload.version_id)
         model_json = version.model_json
         version_id = version.id
     else:

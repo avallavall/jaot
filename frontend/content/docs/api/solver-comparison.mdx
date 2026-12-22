@@ -430,7 +430,9 @@ Same rule as a single comparison: the run in flight finishes, nothing after it s
 | 401 | -- | Missing or invalid API key |
 | 403 | `variable_limit_exceeded` | The compiled model is past this instance's variable cap |
 | 403 | `daily_solve_quota_exceeded` | The comparison needs more solves than the daily limit leaves |
+| 403 | -- | The model is filed in a workspace you are not a member of, or your role there is below `solver` (`viewer` to read a comparison) |
 | 404 | -- | Comparison, matrix, project, version or dataset not found in your organization |
+| 409 | -- | The model is archived. Comparisons already made stay readable |
 | 422 | `no_solver_can_run_this_model` | None of the named solvers can express the model. `reasons` names each one's reason. |
 | 422 | `model_cannot_be_compared` | The stored project model is not a problem this platform can solve. `problems` lists up to three reasons. |
 | 422 | `project_has_no_jmodel_source` | A matrix was asked for on a model with no JModel source |

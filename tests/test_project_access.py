@@ -16,12 +16,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from sqlalchemy.orm import Session
 
 from app.api.v2._access import ARCHIVED_DETAIL
+from app.domains.solver.tasks.comparison_tasks import run_solver_comparison
 from app.models import Organization, User
 from app.models.builder_document import ModelBuilderDocument
 from app.models.llm_conversation import LLMConversation
@@ -32,6 +34,7 @@ from app.services.auth.api_key_service import APIKeyService
 from app.services.platform_settings_service import PlatformSettingsService
 from app.shared.utils.datetime_helpers import utcnow
 from app.shared.utils.id_generator import generate_id
+from app.tasks.comparison_prepare import prepare_comparison_row
 from tests.conftest import _AuthClient
 from tests.test_explain_model_endpoint import _patched_client
 
@@ -592,3 +595,86 @@ class TestRepeatingASolveWithItsIdempotencyKey:
         again = self._solve(team, "solver")
         assert again.status_code == 200, again.text
         assert again.json()["execution_id"] == first.json()["execution_id"]
+
+
+# --------------------------------------------------------------------------- #
+# Archived: three of these went through, and execute and preview answered 404
+# --------------------------------------------------------------------------- #
+
+
+def _csv() -> dict[str, tuple[str, bytes, str]]:
+    return {"file": ("w.csv", b"i,value\na,2\nb,3\n", "text/csv")}
+
+
+#: door -> the role it takes, its URL, and the request for a given team.
+WORK = {
+    "execute": (
+        "solver",
+        "/api/v2/models/{project}/execute",
+        lambda team: {"json": {"input_data": {}}},
+    ),
+    "preview": (
+        "solver",
+        "/api/v2/models/{project}/preview",
+        lambda team: {"json": {"input_data": {}}},
+    ),
+    "comparison": (
+        "solver",
+        "/api/v2/solvers/compare",
+        lambda team: {"json": {"solver_names": ["scip"], "project_id": team.project.id}},
+    ),
+    "matrix": (
+        "solver",
+        "/api/v2/solvers/compare/batches",
+        lambda team: {
+            "json": {
+                "solver_names": ["scip"],
+                "project_id": team.project.id,
+                "dataset_ids": [team.dataset.id],
+            }
+        },
+    ),
+    "data file": (
+        "editor",
+        "/api/v2/projects/{project}/datasets/import",
+        lambda team: {"files": _csv()},
+    ),
+}
+
+
+@pytest.mark.parametrize("door", WORK)
+class TestWorkingOnAnArchivedModel:
+    @pytest.fixture(autouse=True)
+    def _queue_takes_the_task(self, monkeypatch):
+        """No worker listens here, and launching is what is under test."""
+        for task in (run_solver_comparison, prepare_comparison_row):
+            monkeypatch.setattr(
+                task, "apply_async", lambda *_a, **kw: SimpleNamespace(id=kw.get("task_id"))
+            )
+
+    @staticmethod
+    def _knock(team: Team, door: str, who: str | None = None):
+        role, url, request = WORK[door]
+        return team.as_(who or role).post(url.format(project=team.project.id), **request(team))
+
+    def test_it_is_refused(self, team, door):
+        team.project.status = "archived"
+        team.db.commit()
+        res = self._knock(team, door)
+        assert res.status_code == 409, res.text
+        assert res.json()["detail"] == ARCHIVED_DETAIL
+
+    def test_somebody_outside_the_workspace_is_not_told_it_is_archived(self, team, door):
+        team.project.status = "archived"
+        team.db.commit()
+        res = self._knock(team, door, "outsider")
+        _refused(res, "outsider", needs=WORK[door][0])
+
+    def test_the_same_request_goes_through_while_it_is_active(self, team, door):
+        res = self._knock(team, door)
+        if door == "preview":
+            # The model of this team has no input form, and saying so is the answer.
+            assert res.status_code == 422, res.text
+            assert "not generator-backed" in res.json()["detail"]
+        else:
+            assert res.status_code in (200, 202), res.text

@@ -272,6 +272,8 @@ Execute one of your model projects — `model_id` is the project's ID (e.g. a ma
 
 With `async_mode: false` (the default) the endpoint waits for the result and returns the execution, or answers **202** with a task envelope when the solve takes longer. With `async_mode: true` it returns the envelope at once: `id` and `execution_id` (the execution), `task_id`, `poll_url` (`GET /api/v2/models/async/{task_id}`) and `ws_url`. For solving a project's draft or a committed version directly, prefer `POST /api/v2/projects/{project_id}/solve` (see [Models](/docs/api/models)); it also supports `solution_filter=nonzero` for a compact solution.
 
+A model filed in a workspace needs the `solver` role there (**403** otherwise), one that is not in your organization answers **404**, and an archived one **409**. `POST /api/v2/models/{model_id}/preview`, which renders the problem without solving it, answers the same.
+
 ---
 
 ## Real-Time Status Updates

@@ -43,6 +43,7 @@ from app.api.deps import (
     enforce_workspace_of,
     workspace_ids_open_to,
 )
+from app.api.v2._access import ProjectUse, dataset_of, project_for, version_of
 from app.domains.dsl import JModelData, JModelError, compile_jmodel, line_and_column
 from app.domains.solver.queue_routing import COMPARISON_QUEUE
 from app.domains.solver.services.classify import classify
@@ -68,7 +69,6 @@ from app.schemas.solver_comparison import (
     ComparisonTerms,
     CreateComparisonBatchRequest,
 )
-from app.services import model_project_service as project_svc
 from app.services.audit_service import log_action
 from app.services.platform_settings_service import PlatformSettingsService as PSS
 from app.services.solve_orchestrator import validate_problem
@@ -128,9 +128,10 @@ def create_batch(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="No solver names given."
         )
 
-    project = _project_or_404(db, payload.project_id, org, user)
-    source, version_id = _source_of(db, project, org, payload.version_id)
-    datasets = _datasets_or_404(db, project, org, payload.dataset_ids)
+    project = project_for(db, payload.project_id, org, user, ProjectUse.SOLVE)
+    source, version_id = _source_of(db, project, payload.version_id)
+    # In the order asked for, duplicates dropped.
+    datasets = [dataset_of(db, project, wanted) for wanted in dict.fromkeys(payload.dataset_ids)]
 
     # One compile answers for every row: which solvers can express the model is
     # a property of the SOURCE — the variable types and the shape of every
@@ -353,27 +354,8 @@ def cancel_batch(
 # ──────────────────────────────────────────────────────────────
 
 
-def _project_or_404(
-    db: Session,
-    project_id: str,
-    org: Organization,
-    user: User | None,
-    role: WorkspaceRole = WorkspaceRole.SOLVER,
-) -> ModelProject:
-    """The org's project, behind its workspace. Building a matrix is solver work."""
-    project = (
-        db.query(ModelProject)
-        .filter(ModelProject.id == project_id, ModelProject.organization_id == org.id)
-        .first()
-    )
-    if project is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
-    enforce_workspace_of(db, project, user, org, role)
-    return project
-
-
 def _source_of(
-    db: Session, project: ModelProject, org: Organization, version_id: str | None
+    db: Session, project: ModelProject, version_id: str | None
 ) -> tuple[str, str | None]:
     """The JModel source to compile, and the version it came from.
 
@@ -381,10 +363,7 @@ def _source_of(
     to swap, so every row would be the same problem under a different name.
     """
     if version_id:
-        version = project_svc.get_version_or_404(db, project.id, version_id, org.id)
-        if version is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
-        source = version.dsl_source
+        source = version_of(db, project, version_id).dsl_source
     else:
         source = project.draft_dsl_source
 
@@ -401,23 +380,6 @@ def _source_of(
             },
         )
     return source, (version_id or None)
-
-
-def _datasets_or_404(
-    db: Session, project: ModelProject, org: Organization, dataset_ids: list[str]
-) -> list[ModelProjectDataset]:
-    """The named datasets, in the order asked for, duplicates dropped."""
-    seen: set[str] = set()
-    datasets: list[ModelProjectDataset] = []
-    for dataset_id in dataset_ids:
-        if dataset_id in seen:
-            continue
-        seen.add(dataset_id)
-        dataset = project_svc.get_dataset_or_404(db, dataset_id, org.id, project_id=project.id)
-        if dataset is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
-        datasets.append(dataset)
-    return datasets
 
 
 def _check_model(

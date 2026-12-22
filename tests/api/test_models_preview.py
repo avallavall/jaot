@@ -6,6 +6,7 @@ resolving a generator listing — P1.5 fusion) into an OptimizationProblem witho
 solving it.
 """
 
+from app.api.v2._access import ARCHIVED_DETAIL
 from app.models import (
     ModelProject,
     ModelProjectListing,
@@ -78,7 +79,7 @@ class TestPreviewModel:
         assert response.status_code == 404
 
     def test_preview_model_archived(self, authenticated_client, db_session, test_organization):
-        """Test previewing an archived model returns 404."""
+        """An archived model is refused with the reason, not hidden from its own organization."""
         model_id = _seed_budget_fork(
             db_session, test_organization.id, "inactive", fork_status="archived"
         )
@@ -87,7 +88,8 @@ class TestPreviewModel:
             f"/api/v2/models/{model_id}/preview",
             json={"input_data": {}},
         )
-        assert response.status_code == 404
+        assert response.status_code == 409
+        assert response.json()["detail"] == ARCHIVED_DETAIL
 
     def test_preview_other_org_returns_404(
         self, authenticated_client, db_session, test_organization

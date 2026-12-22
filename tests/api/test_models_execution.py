@@ -9,6 +9,7 @@ project solves its draft content directly. These tests verify:
 - Async cancel guard
 """
 
+from app.api.v2._access import ARCHIVED_DETAIL
 from app.models import (
     ExecutionStatus,
     ModelExecution,
@@ -166,7 +167,7 @@ class TestExecuteModel:
         assert "no content" in response.json()["detail"]
 
     def test_execute_archived_model(self, authenticated_client, db_session, test_organization):
-        """Test cannot execute an archived model — endpoint returns 404."""
+        """An archived model is refused with the reason, not hidden from its own organization."""
         project = ModelProject(
             id="test_archived_exec_model",
             organization_id=test_organization.id,
@@ -180,8 +181,8 @@ class TestExecuteModel:
         response = authenticated_client.post(
             "/api/v2/models/test_archived_exec_model/execute", json={"input_data": {}}
         )
-        # Endpoint contract: archived model returns 404 (filter excludes it)
-        assert response.status_code == 404
+        assert response.status_code == 409
+        assert response.json()["detail"] == ARCHIVED_DETAIL
 
 
 class TestExecutionHistory:

@@ -17,7 +17,7 @@ from app.api.deps import (
     enforce_workspace_of,
     workspace_ids_open_to,
 )
-from app.api.v2._access import execution_or_404
+from app.api.v2._access import ProjectUse, execution_or_404, project_for
 from app.api.v2._render import render_or_422
 from app.api.v2._run_list import (
     LIKE_ESCAPE,
@@ -77,33 +77,6 @@ class PreviewRequest(BaseModel):
     input_data: dict[str, Any]
 
 
-def _project_or_404(
-    db: Session,
-    model_id: str,
-    org: Organization,
-    user: User | None,
-    role: WorkspaceRole = WorkspaceRole.VIEWER,
-) -> ModelProject:
-    """The org's active ModelProject, behind its workspace, or 404/403.
-
-    404 keeps the identical detail cross-org (anti-oracle); 403 inside the
-    organization says why, the way every other walled route does.
-    """
-    project = (
-        db.query(ModelProject)
-        .filter(
-            ModelProject.id == model_id,
-            ModelProject.organization_id == org.id,
-            ModelProject.status == "active",
-        )
-        .first()
-    )
-    if not project:
-        raise HTTPException(status_code=404, detail="Model not found or inactive")
-    enforce_workspace_of(db, project, user, org, role)
-    return project
-
-
 def _resolve_generator_template(db: Session, project: ModelProject) -> dict[str, Any] | None:
     """The generator template a project executes through, if any.
 
@@ -145,7 +118,7 @@ def preview_model(
     template_engine: TemplateEngine = Depends(get_template_engine),
 ) -> OptimizationProblem:
     """Render a generator-backed model and return the OptimizationProblem without solving."""
-    project = _project_or_404(db, model_id, org, current_user, WorkspaceRole.SOLVER)
+    project = project_for(db, model_id, org, current_user, ProjectUse.SOLVE)
 
     template = _resolve_generator_template(db, project)
     if template is None:
@@ -203,7 +176,7 @@ def execute_model(
     202 + the async envelope (poll ``poll_url``). Sync ``def`` on purpose —
     the blocking wait belongs in the threadpool, never on the event loop.
     """
-    project = _project_or_404(db, model_id, org, current_user, WorkspaceRole.SOLVER)
+    project = project_for(db, model_id, org, current_user, ProjectUse.SOLVE)
 
     org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
 
