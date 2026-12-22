@@ -390,7 +390,7 @@ RequireSolver = Annotated[WorkspaceMember, Depends(require_workspace_role(Worksp
 RequireViewer = Annotated[WorkspaceMember, Depends(require_workspace_role(WorkspaceRole.VIEWER))]
 
 
-# Optional workspace role dependencies (for solve and builder endpoints)
+# Optional workspace role dependencies (for solve and project endpoints)
 
 
 def optional_workspace_role(minimum_role: WorkspaceRole) -> Callable[..., WorkspaceMember | None]:
@@ -433,7 +433,7 @@ def optional_workspace_role(minimum_role: WorkspaceRole) -> Callable[..., Worksp
     return _dep
 
 
-# Pre-built optional aliases — use in solve/builder endpoints that accept an
+# Pre-built optional aliases — use in solve/project endpoints that accept an
 # optional workspace_id query parameter for workspace-scoped operations.
 #
 # When workspace_id is absent: resolves to None (org-level, no role check).

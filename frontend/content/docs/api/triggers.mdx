@@ -10,7 +10,7 @@ Triggers let you fire optimization solves via HTTP requests, authenticated with 
 
 ## Overview
 
-A trigger puts one pinned version of a model behind an HTTP endpoint. The model is either a studio model project with a committed version (`model_project_id` + `model_project_version_id`) or a visual-builder document with a version (`document_id` + `version_id`). When fired, it queues an async solve using the pinned version's model definition, optionally with override data for variable inputs.
+A trigger puts one pinned version of a model behind an HTTP endpoint. The model is a studio model project, and the version is one you have committed. When fired, it queues an async solve using the pinned version's model definition, optionally with override data for variable inputs.
 
 **Key concepts:**
 - **Per-trigger secret authentication** -- each trigger has its own secret, independent of your API key
@@ -36,19 +36,15 @@ Creates an HTTP event trigger pinned to a specific model version. The plaintext 
 |-------|------|----------|-------------|
 | `name` | string | Yes | Human-readable trigger name |
 | `description` | string | No | Optional description |
-| `model_project_id` | string | One pair | Studio model project to solve |
-| `model_project_version_id` | string | One pair | Pinned committed version of that project (`mpv_...`) |
-| `document_id` | string | One pair | Builder document to solve |
-| `version_id` | string | One pair | Pinned version of that document (`ver_...`) |
+| `model_project_id` | string | Yes | Studio model project to solve |
+| `model_project_version_id` | string | Yes | Pinned committed version of that project (`mpv_...`) |
 | `override_schema` | array | No | Fields that can be overridden at fire time. Leave it out to accept any key |
 | `solver_name` | string | No | Solver every run uses (`auto`, `scip`, `highs`, `cbc`, `glpk`, `jaos`). Leave it out to use the solver the pinned version names. An unknown name is refused with 422 |
 | `webhook_url` | string | Yes | Public URL that receives the run events. An address that resolves to a private, loopback or link-local address is refused with 422 (`trigger.webhook_url_unreachable`) |
 | `webhook_secret` | string | No | Secret for webhook signature verification |
 | `workspace_id` | string | No | Workspace to file the trigger in. Leave it out when the model is filed in one |
 
-Send exactly one of the two pairs: `model_project_id` + `model_project_version_id`, or `document_id` + `version_id`. Both pairs, neither, or a pair with an id of the other one answers 422.
-
-When the model is filed in a workspace, creating a trigger for it needs the `editor` role there (403 otherwise), and the trigger is filed in the same workspace: sending a different `workspace_id` answers 422. For a model filed in none, and for a builder document, `workspace_id` can name any workspace where you are an `editor`. An archived model takes no new trigger (409).
+When the model is filed in a workspace, creating a trigger for it needs the `editor` role there (403 otherwise), and the trigger is filed in the same workspace: sending a different `workspace_id` answers 422. For a model filed in none, `workspace_id` can name any workspace where you are an `editor`. An archived model takes no new trigger (409).
 
 Each entry of `override_schema` has:
 
@@ -71,8 +67,8 @@ response = requests.post(
     json={
         "name": "Daily warehouse restock",
         "description": "Runs every morning to optimize warehouse restocking",
-        "document_id": "bld_abc123",
-        "version_id": "ver_def456",
+        "model_project_id": "mp_abc123",
+        "model_project_version_id": "mpv_def456",
         "override_schema": [
             {
                 "name": "time_limit",
@@ -98,8 +94,8 @@ curl -X POST https://jaot.io/api/v2/triggers/ \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Daily warehouse restock",
-    "document_id": "bld_abc123",
-    "version_id": "ver_def456",
+    "model_project_id": "mp_abc123",
+    "model_project_version_id": "mpv_def456",
     "webhook_url": "https://your-app.com/webhooks/jaot"
   }'
 ```
@@ -113,8 +109,8 @@ const response = await fetch("https://jaot.io/api/v2/triggers/", {
   },
   body: JSON.stringify({
     name: "Daily warehouse restock",
-    document_id: "bld_abc123",
-    version_id: "ver_def456",
+    model_project_id: "mp_abc123",
+    model_project_version_id: "mpv_def456",
     webhook_url: "https://your-app.com/webhooks/jaot",
   }),
 });
@@ -133,11 +129,11 @@ console.log("Save this secret:", trigger.trigger_secret);
   "created_by": "usr_3a9f21c4",
   "name": "Daily warehouse restock",
   "description": "Runs every morning to optimize warehouse restocking",
-  "source": "document",
-  "document_id": "bld_abc123",
-  "version_id": "ver_def456",
-  "model_project_id": null,
-  "model_project_version_id": null,
+  "source": "project",
+  "document_id": null,
+  "version_id": null,
+  "model_project_id": "mp_abc123",
+  "model_project_version_id": "mpv_def456",
   "model_name": "Warehouse restock",
   "has_active_schedule": false,
   "trigger_secret": "a3f8b2c1d4e5f67890abcdef12345678...",
@@ -164,9 +160,9 @@ console.log("Save this secret:", trigger.trigger_secret);
 }
 ```
 
-`trigger_secret` is 64 hexadecimal characters. `source` is `project` or `document`, after the pair the trigger was created with. `trigger_secret_prefix` and `webhook_secret_prefix` are masked hints, never the secrets.
+`trigger_secret` is 64 hexadecimal characters. `source` is `project`; a trigger created on the old visual builder says `document` and carries `document_id` and `version_id` instead. `trigger_secret_prefix` and `webhook_secret_prefix` are masked hints, never the secrets.
 
-> **Tip:** Pin a specific model version to ensure trigger results are reproducible. If the pinned version of a builder document is unnamed, it is automatically promoted to a named version to protect it from the retention pruning policy. See the [Versions](/docs/api/versions) page for version management details.
+> **Tip:** Pin a specific model version to ensure trigger results are reproducible. See the [Versions](/docs/api/versions) page for version management details.
 
 ---
 
@@ -184,7 +180,6 @@ Returns all triggers for your organization, newest first.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `document_id` | string | Filter by builder document |
 | `workspace_id` | string | Only the triggers of this workspace |
 
 <CodeTabs>
@@ -192,7 +187,7 @@ Returns all triggers for your organization, newest first.
 response = requests.get(
     "https://jaot.io/api/v2/triggers/",
     headers={"Authorization": "Bearer ok_live_..."},
-    params={"document_id": "bld_abc123"}
+    params={"workspace_id": "wks_abc123"}
 )
 
 triggers = response.json()
@@ -201,13 +196,13 @@ for t in triggers:
 ```
 
 ```bash
-curl "https://jaot.io/api/v2/triggers/?document_id=bld_abc123" \
+curl "https://jaot.io/api/v2/triggers/?workspace_id=wks_abc123" \
   -H "Authorization: Bearer ok_live_..."
 ```
 
 ```javascript
 const response = await fetch(
-  "https://jaot.io/api/v2/triggers/?document_id=bld_abc123",
+  "https://jaot.io/api/v2/triggers/?workspace_id=wks_abc123",
   { headers: { "Authorization": "Bearer ok_live_..." } }
 );
 
@@ -225,9 +220,9 @@ triggers.forEach((t) => {
   {
     "id": "trg_a1b2c3d4",
     "name": "Daily warehouse restock",
-    "source": "document",
-    "document_id": "bld_abc123",
-    "version_id": "ver_def456",
+    "source": "project",
+    "model_project_id": "mp_abc123",
+    "model_project_version_id": "mpv_def456",
     "trigger_secret_prefix": "5d41402a...",
     "solver_name": null,
     "webhook_url": "https://your-app.com/webhooks/jaot",

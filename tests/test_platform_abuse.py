@@ -47,7 +47,6 @@ CRITICAL_ENDPOINTS = [
     ("POST", "/api/v2/auth/login/email"),
     ("POST", "/api/v2/auth/forgot-password"),
     ("POST", "/api/v2/credits/withdrawals"),
-    ("POST", "/api/v2/builder/save"),
     ("PUT", "/api/v2/models/catalog/{id}/sections"),
     ("POST", "/api/v2/admin/credits/adjust"),
     ("POST", "/api/v2/triggers"),
@@ -213,8 +212,6 @@ def _build_body_for_endpoint(method, path, payload):
         return {"email": payload}
     if "/credits/withdrawals" in path:
         return {"amount": 10, "method": payload, "description": payload}
-    if "/builder/save" in path:
-        return {"name": payload, "data": {}}
     if "/catalog/" in path and "/sections" in path:
         return {"sections": [{"title": payload, "content": payload}]}
     if "/admin/credits/adjust" in path:

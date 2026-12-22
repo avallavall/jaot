@@ -147,8 +147,8 @@ erDiagram
 
 ## Critical points
 
-- **ModelBuilderDocument + ModelVersion**: the document is mutable, versions (table `model_version_snapshots`) are immutable snapshots.
-- **A trigger points at one model**: a builder document (`document_id` + `version_id`) or a studio project (`model_project_id` + `model_project_version_id`).
+- **ModelBuilderDocument + ModelVersion** (table `model_version_snapshots`): what the retired visual builder stored. The rows stay and nothing creates new ones.
+- **A trigger points at one model**: a studio project (`model_project_id` + `model_project_version_id`). One made while the visual builder existed points at a builder document (`document_id` + `version_id`) and still fires.
 - **SolveTrigger.version_id / model_project_version_id**: FKs with RESTRICT. A version cannot be deleted while a trigger pins it.
 - **TriggerSchedule**: 1:1 with SolveTrigger (`trigger_id` is unique). Celery Beat keeps its own schedule tables (`sqlalchemy-celery-beat`); `beat_task_id` links the schedule to its `PeriodicTask` row.
 - **LLMConversation**: org-scoped + user-scoped. Expires after 24h by default (`LLM_CONVERSATION_TTL_HOURS` in PSS).

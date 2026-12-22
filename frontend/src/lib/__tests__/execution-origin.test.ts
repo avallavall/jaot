@@ -166,16 +166,16 @@ describe("resolveOriginKey", () => {
 });
 
 describe("executionOriginHref", () => {
-  it("routes the visual builder to its document", () => {
-    expect(executionOriginHref("visual_builder", "bld_1")).toBe("/builder/bld_1");
-  });
+  it.each(["visual_builder", "ai_builder"])(
+    "links a run of the old builder (%s) nowhere: no page opens its document",
+    (origin) => {
+      expect(executionOriginHref(origin, "bld_1", "builder_document")).toBeNull();
+      expect(executionOriginHref(origin, "bld_1")).toBeNull();
+    },
+  );
 
-  it("routes the AI builder to the chat view of its document", () => {
-    expect(executionOriginHref("ai_builder", "bld_2")).toBe("/builder/bld_2/chat");
-  });
-
-  it("routes a template run to the template form", () => {
-    expect(executionOriginHref("template", "mcat_9")).toBe("/builder/templates/mcat_9");
+  it("routes a template run to the templates of the studio", () => {
+    expect(executionOriginHref("template", "mcat_9")).toBe("/studio/templates");
   });
 
   it("routes a marketplace run to its project workspace (P1.5 fusion)", () => {

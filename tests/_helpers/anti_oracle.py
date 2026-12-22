@@ -47,7 +47,7 @@ def _default_nonexistent_id(cross_tenant_resource_id: str) -> str:
 
     The convention is ``<prefix>_does_not_exist_anywhere`` where
     ``prefix`` is the first underscore-segment of ``cross_tenant_resource_id``
-    (e.g. ``"bld_abc"`` -> ``"bld_does_not_exist_anywhere"``).
+    (e.g. ``"mp_abc"`` -> ``"mp_does_not_exist_anywhere"``).
 
     For ids without an underscore separator (very rare; legacy raw
     UUIDs), the full id is used as the prefix.
@@ -77,7 +77,7 @@ def assert_cross_tenant_404_anti_oracle(
         client_as_other_org: A TestClient / authenticated client already
             authenticated as a user from the *other* organisation.
         endpoint_template: The URL template containing a single ``{id}``
-            placeholder (e.g. ``"/api/v2/builder/{id}"``).
+            placeholder (e.g. ``"/api/v2/projects/{id}"``).
         cross_tenant_resource_id: The id of a resource owned by another
             org. The request is expected to 404 because the caller's org
             does not own it.

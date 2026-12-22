@@ -12,16 +12,16 @@ This module must not import ``model_project_service``: that one imports the
 JModel compiler, and the solver domain reaches this module through
 ``solve_pipeline``, so the domains would stop being independent of each other.
 
-**Runs and builder documents.** Every org-scoped query must filter by
+**Runs.** Every org-scoped query must filter by
 ``organization_id`` — a missing filter is a cross-tenant leak, not a bug in the usual
 sense. That filter was being re-typed by hand at four call sites across the execution
 and analysis endpoints: correct at all four, but correct by vigilance rather than by
 construction (backend audit F-09).
 
-One function for each, used by every caller, so the filter cannot be forgotten by
-the next endpoint added.
+One function, used by every caller, so the filter cannot be forgotten by the next
+endpoint added.
 
-The one for runs lived under ``routes/models/`` while those were its only callers. The explainer
+It lived under ``routes/models/`` while those were its only callers. The explainer
 and solve endpoints were re-typing the same lookup from a different package, so it
 moved up to the layer they share rather than being imported across packages by its
 private name (D-19).
@@ -39,7 +39,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, defer
 
 from app.api.deps import check_workspace_role, enforce_model_workspace
-from app.models import ModelBuilderDocument, ModelExecution
+from app.models import ModelExecution
 from app.models.model_project import ModelProject, ModelProjectDataset, ModelProjectVersion
 from app.models.organization import Organization
 from app.models.user import User
@@ -215,28 +215,3 @@ def execution_or_404(
         )
     enforce_model_workspace(db, execution, user, org)
     return execution
-
-
-def builder_document_or_404(db: Session, document_id: str, org_id: str) -> ModelBuilderDocument:
-    """Load an active builder document owned by ``org_id``, or raise 404.
-
-    Same story as :func:`execution_or_404`: it lived as a private helper in
-    ``builder.py``, which ``versions.py`` was already importing by its private
-    name while ``projects.py`` and ``triggers.py`` re-typed the three filters
-    instead (``is_active`` among them — the one easiest to forget, and the one
-    that would resurrect a deleted document).
-    """
-    doc = (
-        db.query(ModelBuilderDocument)
-        .filter(
-            ModelBuilderDocument.id == document_id,
-            ModelBuilderDocument.organization_id == org_id,
-            ModelBuilderDocument.is_active.is_(True),
-        )
-        .first()
-    )
-    if not doc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Builder document not found"
-        )
-    return doc

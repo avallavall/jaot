@@ -5,20 +5,18 @@ import { api } from "@/lib/api";
 import type {
   Variable,
   Constraint,
-  BuilderDocumentListItem,
   TemplateSummary,
   ProjectListItem,
   OptimizationProblem,
 } from "@/lib/types";
-import type { VariableNodeData, ConstraintNodeData } from "@/lib/builder/types";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/contexts/AuthContext";
-import { Import, Search, X, FileCode, Box, LayoutTemplate } from "lucide-react";
+import { Import, Search, X, Box, LayoutTemplate } from "lucide-react";
 import { useDateFormat } from "@/hooks/useDateFormat";
 
-type TabId = "builder" | "models" | "templates";
+type TabId = "models" | "templates";
 
 interface ImportSourcePanelProps {
   onImport: (variables: Variable[], constraints: Constraint[], sourceName: string) => void;
@@ -60,16 +58,11 @@ export function ImportSourcePanel({ onImport, importedFrom, onClear }: ImportSou
   const { day } = useDateFormat();
   const { activeWorkspaceId } = useAuth();
 
-  // Open on the models the user actually has. Builder documents are the
-  // pre-fusion entity — the studio has been the home of model work since P1.5,
-  // so opening there greeted most people with "No builder documents found"
-  // while their models sat one tab over.
   const [activeTab, setActiveTab] = useState<TabId>("models");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
 
   // Data for each tab
-  const [builderDocs, setBuilderDocs] = useState<BuilderDocumentListItem[]>([]);
   const [models, setModels] = useState<ProjectListItem[]>([]);
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
   const loadedTabs = useRef(new Set<TabId>());
@@ -84,10 +77,7 @@ export function ImportSourcePanel({ onImport, importedFrom, onClear }: ImportSou
 
     async function load() {
       try {
-        if (activeTab === "builder") {
-          const docs = await api.listBuilderDocuments(activeWorkspaceId ?? undefined);
-          if (!cancelled) setBuilderDocs(docs);
-        } else if (activeTab === "models") {
+        if (activeTab === "models") {
           // P1.5 fusion: "My Models" are ModelProjects.
           const res = await api.listProjects({ status: "active", limit: 100 });
           if (!cancelled) setModels(res);
@@ -106,15 +96,10 @@ export function ImportSourcePanel({ onImport, importedFrom, onClear }: ImportSou
 
     load();
     return () => { cancelled = true; };
-  }, [activeTab, activeWorkspaceId]);
+  }, [activeTab]);
 
   // Filter items by search
   const lowerSearch = search.toLowerCase();
-
-  const filteredBuilderDocs = useMemo(
-    () => builderDocs.filter((d) => d.name.toLowerCase().includes(lowerSearch)),
-    [builderDocs, lowerSearch],
-  );
 
   const filteredModels = useMemo(
     () => models.filter((m) => m.name.toLowerCase().includes(lowerSearch)),
@@ -130,62 +115,6 @@ export function ImportSourcePanel({ onImport, importedFrom, onClear }: ImportSou
   );
 
   // Import handlers
-  async function importFromBuilder(doc: BuilderDocumentListItem) {
-    setLoading(true);
-    try {
-      const full = await api.getBuilderDocument(doc.id, activeWorkspaceId ?? undefined);
-
-      // Try model_json first (compiled model)
-      const modelJson = full.model_json as OptimizationProblem | null;
-      if (modelJson?.variables && modelJson.variables.length > 0) {
-        onImport(modelJson.variables, modelJson.constraints ?? [], doc.name);
-        toast.success(t("importSuccess", { name: doc.name }));
-        return;
-      }
-
-      // Fall back to parsing canvas_json nodes
-      const canvas = full.canvas_json as {
-        nodes?: Array<{ type: string; data: VariableNodeData | ConstraintNodeData }>;
-      } | null;
-      if (!canvas?.nodes) {
-        toast.error(t("importFailed"));
-        return;
-      }
-
-      const variables: Variable[] = canvas.nodes
-        .filter((n) => n.type === "variable")
-        .map((n) => {
-          const d = n.data as VariableNodeData;
-          return {
-            name: d.name || "x",
-            type: d.type || "continuous",
-            ...(d.lower_bound != null && { lower_bound: Number(d.lower_bound) }),
-            ...(d.upper_bound != null && { upper_bound: Number(d.upper_bound) }),
-          };
-        });
-
-      const constraints: Constraint[] = canvas.nodes
-        .filter((n) => n.type === "constraint")
-        .flatMap((n) => {
-          const d = n.data as ConstraintNodeData;
-          if (!d.formula) return [];
-          return [{ expression: d.formula }];
-        });
-
-      if (variables.length === 0) {
-        toast.error(t("importFailed"));
-        return;
-      }
-
-      onImport(variables, constraints, doc.name);
-      toast.success(t("importSuccess", { name: doc.name }));
-    } catch {
-      toast.error(t("importFailed"));
-    } finally {
-      setLoading(false);
-    }
-  }
-
   async function importFromModel(model: ProjectListItem) {
     setLoading(true);
     try {
@@ -236,12 +165,9 @@ export function ImportSourcePanel({ onImport, importedFrom, onClear }: ImportSou
     );
   }
 
-  // Order follows where models actually live: the studio first, then templates,
-  // with the pre-fusion builder documents last.
   const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: "models", label: t("tabMyModels"), icon: <Box className="h-4 w-4" /> },
     { id: "templates", label: t("tabTemplates"), icon: <LayoutTemplate className="h-4 w-4" /> },
-    { id: "builder", label: t("tabBuilder"), icon: <FileCode className="h-4 w-4" /> },
   ];
 
   return (
@@ -286,24 +212,6 @@ export function ImportSourcePanel({ onImport, importedFrom, onClear }: ImportSou
       <div className="space-y-2 max-h-64 overflow-y-auto" data-testid="import-list">
         {tabLoading && (
           <p className="text-sm text-muted-foreground text-center py-4">{t("loadingItems")}</p>
-        )}
-
-        {!tabLoading && activeTab === "builder" && (
-          <>
-            {filteredBuilderDocs.length === 0 && (
-              <p className="text-sm text-muted-foreground text-center py-4">{t("noBuilderDocs")}</p>
-            )}
-            {filteredBuilderDocs.map((doc) => (
-              <ListItem
-                key={doc.id}
-                name={doc.name}
-                subtitle={day(doc.updated_at)}
-                onImport={() => importFromBuilder(doc)}
-                loading={loading}
-                t={t}
-              />
-            ))}
-          </>
         )}
 
         {!tabLoading && activeTab === "models" && (

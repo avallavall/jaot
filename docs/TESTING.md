@@ -21,7 +21,7 @@ from a clean checkout.
 
 | | |
 |---|---|
-| Backend tests | **6,301** collected across 287 files. That is 4,065 test functions — 1,224 written at module level and 2,841 as methods on test classes — plus what parametrization adds |
+| Backend tests | **6,188** collected across 283 files. That is 3,967 test functions — 1,222 written at module level and 2,745 as methods on test classes — plus what parametrization adds |
 | Line coverage (`app/`) | **87.6%**, enforced in CI at 78% over the whole suite |
 | API surface | 205 paths / 249 operations, counted from the OpenAPI schema |
 | Database in tests | real PostgreSQL — never mocked |
@@ -101,26 +101,24 @@ This replaced a `_SOLVER_KNOWN_ISSUES` set that only asserted "the solver did
 not crash". It grew silently and still named eleven templates that had been
 fixed months earlier.
 
-### `tests/test_template_form_contract.py` — does the studio send that card?
+### `tests/test_template_form_contract.py` — do the declared fields carry that card?
 
 A template describes its input three times: `example_input` is what the
-generators are tested against, `input_fields` is what the studio renders as a
-form, and `input_schema` is what the API docs show. Only the first is executed
-by any test, and the three drifted apart on 25 of 102 templates.
+generators are tested against, `input_fields` is what the API tells a client to
+ask for, and `input_schema` is what the API docs show. Only the first is executed
+by any other test, and the three drifted apart on 25 of 102 templates.
 
-That is not cosmetic. `handleLoadExample` and `collectCleanValues` in
-`frontend/src/components/builder/DynamicFormRenderer.tsx` both walk
-`inputFields`, not the example, so a key the example carries and the form has
-no field for is **dropped** between "Load example" and "Solve". Every one of
-the eight templates that had one changed answer: four failed outright, and four
-came back OPTIMAL with a different number. `mine_production_scheduling`
-returned 600000 where its own example means 445909, and said optimal both
-times.
+That is not cosmetic. A form built from `input_fields` sends those fields and
+nothing else, so a key the example carries and the fields do not declare is
+**dropped**. Every one of the eight templates that had one changed answer: four
+failed outright, and four came back OPTIMAL with a different number.
+`mine_production_scheduling` returned 600000 where its own example means 445909,
+and said optimal both times.
 
-The headline test rebuilds the model from exactly what the form would submit
+The headline test rebuilds the model from exactly what such a form would submit
 and requires it to be identical to the model the card describes. Five more
 rules catch the shapes that lead there, including a list of numbers with no
-declared item type, which the studio renders as text boxes.
+declared item type, which a form can only render as text boxes.
 
 ### `tests/test_template_translations.py` — does the card have text?
 

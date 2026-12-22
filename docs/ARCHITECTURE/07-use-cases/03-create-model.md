@@ -2,8 +2,8 @@
 
 > Creation flow in the studio (`/studio/new`): every model is a `ModelProject` with a mutable draft and commit-grade versions (`ModelProjectVersion`). The AI assistant writes into the draft; a commit freezes it; publishing pins a committed version.
 
-> **Note:** the older builder (`/builder`, `ModelBuilderDocument` + `ModelVersion`, routes
-> under `/api/v2/builder`) still exists. It is described at the end.
+> **Note:** the older builder is gone: `/builder` and everything under it redirect to the
+> studio, and its API was removed. What stays is described at the end.
 
 ## Diagram
 
@@ -100,8 +100,9 @@ sequenceDiagram
 - LLM conversation expires in 24h (configurable)
 
 ### The older builder
-- `POST /builder/` creates a `ModelBuilderDocument` (`bld_...`); `PUT /builder/{id}` updates it
-- `POST /builder/{id}/versions/` snapshots the canvas as an unnamed checkpoint (`ModelVersion`); `PATCH /builder/{id}/versions/{version_id}` gives it a name, and named versions are never pruned
+- Its documents (`ModelBuilderDocument`, `bld_...`) and their versions (`ModelVersion`) stay in the database. Nothing creates or edits them
+- A trigger pinned to one of those versions still lists and fires. New triggers take a studio model only
+- Its old runs stay in the execution list, without a link to the model
 
 ## Relevant Files
 
@@ -113,5 +114,4 @@ sequenceDiagram
 - `app/services/llm/prompt_templates.py` — LLM prompts
 - `app/services/rag/retriever.py:get_rag_context()`
 - `frontend/src/components/studio/store/useAutosave.ts` — draft autosave
-- `app/api/v2/builder.py`, `app/api/v2/versions.py` — the older builder documents and their versions
-- `app/models/builder_document.py:ModelBuilderDocument`, `app/models/model_version.py:ModelVersion`
+- `app/models/builder_document.py:ModelBuilderDocument`, `app/models/model_version.py:ModelVersion` — what is left of the older builder

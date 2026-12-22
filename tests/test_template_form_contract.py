@@ -1,26 +1,23 @@
-"""Does the studio form send the problem the card's example describes?
+"""Do the fields a template declares carry the problem its example describes?
 
 A template carries three descriptions of its own input, and only one of them is
 executed. ``example_input`` is what the generator is tested against.
-``input_fields`` is what the studio renders as a form. ``input_schema`` is what
-the API documentation shows. Nothing kept them in step, and they drifted:
-twenty-five of a hundred and two disagreed.
+``input_fields`` is what ``GET /solve/templates/{id}`` tells a client to ask for.
+``input_schema`` is what the API documentation shows. Nothing kept them in step,
+and they drifted: twenty-five of a hundred and two disagreed.
 
-The drift is not cosmetic, because of two lines in the studio. Both
-``handleLoadExample`` and ``collectCleanValues`` in
-``frontend/src/components/builder/DynamicFormRenderer.tsx`` walk
-``inputFields``, not the example. So a key the example carries and the form
-does not know about is dropped between "Load example" and "Solve". Measured on
-the eight templates that had one: four then failed outright, and four came back
-OPTIMAL with a different answer. ``mine_production_scheduling`` returned 600000
-where its own example means 445909, and said optimal both times.
+The drift is not cosmetic. A client that renders a form from ``input_fields``
+sends those fields and nothing else, so a key the example carries and the fields
+do not declare never reaches the generator. Our own form did exactly that until
+the studio replaced it. Measured on the eight templates that had one: four then
+failed outright, and four came back OPTIMAL with a different answer.
+``mine_production_scheduling`` returned 600000 where its own example means
+445909, and said optimal both times.
 
-The row editor has the same hole one level down. ``updateRow`` spreads the
-existing row, so editing a loaded example keeps a key the form cannot see, but
-``makeEmptyRow`` builds a new row from the declared item properties alone. A
-row the user ADDS is therefore missing every undeclared column. Measured on the
-ten array fields that had one: four raised, and six built a model anyway on
-silent defaults.
+A list of rows has the same hole one level down: a new row is built from the
+declared item properties alone, so it is missing every undeclared column.
+Measured on the ten array fields that had one: four raised, and six built a model
+anyway on silent defaults.
 
 Six rules here. The first is the one that catches meaning; the rest catch the
 shapes that lead to it.
@@ -42,31 +39,31 @@ def _field_names(template) -> set[str]:
 
 
 def _as_the_form_sends_it(template) -> dict:
-    """The payload the studio submits after "Load example", key for key."""
+    """The payload of a form with the example loaded, key for key."""
     names = _field_names(template)
     return {k: copy.deepcopy(v) for k, v in (template.example_input or {}).items() if k in names}
 
 
 @pytest.mark.parametrize("template", ALL_TEMPLATES, ids=[t.id for t in ALL_TEMPLATES])
 def test_the_form_submits_the_whole_example(template) -> None:
-    """Loading the example in the studio must build the model the card means."""
+    """Sending the declared fields of the example must build the model the card means."""
     generator = get_generator(template.generator_type)
     params = template.generator_params
 
     expected = fingerprint(generator.generate(copy.deepcopy(template.example_input), params))
     try:
         actual = fingerprint(generator.generate(_as_the_form_sends_it(template), params))
-    except Exception as exc:  # noqa: BLE001 - the studio would show this failure
+    except Exception as exc:  # noqa: BLE001 - the client would see this failure
         dropped = sorted(set(template.example_input) - _field_names(template))
         pytest.fail(
-            f"{template.id}: the studio drops {dropped} from the example, and the model then "
+            f"{template.id}: a form drops {dropped} from the example, and the model then "
             f"fails to build at all: {exc}"
         )
 
     assert actual == expected, (
-        f"{template.id}: the model the studio builds from its own example is not the model "
+        f"{template.id}: the model built from the declared fields is not the model "
         f"the card describes. The form has no field for "
-        f"{sorted(set(template.example_input) - _field_names(template))}, so the studio drops "
+        f"{sorted(set(template.example_input) - _field_names(template))}, so it drops "
         "those keys on submit and solves a different problem."
     )
 
@@ -119,7 +116,7 @@ def test_row_columns_match_the_rows_the_example_carries(template) -> None:
         carried = set().union(*(set(r) for r in rows if isinstance(r, dict)))
         assert not carried - declared, (
             f"{template.id}: rows of '{field.name}' carry {sorted(carried - declared)}, which "
-            "the form does not declare. The studio cannot show those columns, so a row the "
+            "the form does not declare. No form can show those columns, so a row the "
             "user adds will be missing them."
         )
         assert not declared - carried, (
@@ -132,8 +129,7 @@ def test_row_columns_match_the_rows_the_example_carries(template) -> None:
 def test_number_lists_are_declared_as_numbers(template) -> None:
     """A list of numbers with no declared item type renders as text boxes.
 
-    ``FormFieldRenderer`` reads ``field.items?.type ?? "string"``, so an
-    undeclared list gets text inputs: editing a value turns 120 into "120", and
+    With no type to go by, a form gives the list text inputs: editing a value turns 120 into "120", and
     adding one appends an empty string the generator then tries to do
     arithmetic on.
     """
@@ -148,11 +144,11 @@ def test_number_lists_are_declared_as_numbers(template) -> None:
         declared = (field.items or {}).get("type")
         assert declared in ("number", "integer"), (
             f"{template.id}: '{field.name}' holds numbers and declares items type "
-            f"{declared!r}, so the studio renders it as text boxes."
+            f"{declared!r}, so a form renders it as text boxes."
         )
 
 
 def test_every_template_has_a_form() -> None:
-    """A card with no fields renders an empty studio page."""
+    """A card with no fields gives a client nothing to ask for."""
     empty = [t.id for t in ALL_TEMPLATES if not t.input_fields]
     assert not empty, f"templates with no input_fields: {empty}"

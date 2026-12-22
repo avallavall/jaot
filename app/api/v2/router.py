@@ -5,7 +5,6 @@ from fastapi import APIRouter
 from app.api.v2 import (
     auth,
     author,
-    builder,
     community,
     contact,
     dsl,
@@ -76,9 +75,6 @@ api_v2_router.include_router(health.router, tags=["health"])
 
 # Notifications
 api_v2_router.include_router(notifications.router, tags=["notifications"])
-
-# Builder — visual model builder CRUD
-api_v2_router.include_router(builder.router, tags=["builder"])
 
 # Model Projects — first-class model entity (draft + commit-grade versions + solve)
 api_v2_router.include_router(projects.router, tags=["projects"])

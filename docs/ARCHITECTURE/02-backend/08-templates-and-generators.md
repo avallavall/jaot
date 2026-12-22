@@ -28,30 +28,22 @@ form called them required. `yaml_template_to_dict` now overwrites it with
 `build_input_schema(tmpl)` on every path. The YAML block is still required by
 `TemplateDefinition`, but nothing serves it.
 
-**A field's `default` is live.** `buildEmptyValues` in `DynamicFormRenderer.tsx`
-reads `field.default` for top-level scalars, the way `makeEmptyRow` has always
-read it for row columns. It did not, so all 35 declared defaults were inert: 25
-sat on required fields and made the form refuse to submit over a number the card
-had already supplied, and the rest were never sent, so the generator's own
-hardcoded default ran in place of the advertised one.
+The studio does not render these fields: it opens a template with its example
+already in the model. They are for the clients of the API, and a field's
+`default` is what such a client should fill in.
 
 `tests/test_template_form_contract.py` holds them together. Its headline test
-rebuilds the model from exactly what the studio form would submit and requires
-it to be byte-identical to the model built from `example_input`. Both
-`handleLoadExample` and `collectCleanValues` in `DynamicFormRenderer.tsx` walk
-`inputFields` and not the example, so a key with no field behind it is dropped
-between "Load example" and "Solve", and the model then answers a different
-question.
+rebuilds the model from exactly what a form made of `input_fields` would submit
+and requires it to be byte-identical to the model built from `example_input`. A
+key with no field behind it never reaches the generator, and the model then
+answers a different question.
 
-The same applies one level down, inside an array. `updateRow` spreads the
-existing row, so editing a loaded example keeps a column the form cannot see,
-but `makeEmptyRow` builds a new row from the declared `items.properties` alone.
-A row the user **adds** is therefore missing every undeclared column, so the
+The same applies one level down, inside an array. A new row is built from the
+declared `items.properties` alone, so it is missing every undeclared column: the
 declared columns must equal the union of the keys the example rows carry.
 
-A list of plain numbers must declare `items: {type: number}`. The renderer
-reads `field.items?.type ?? "string"`, so an undeclared list gets text inputs:
-editing a value turns 120 into `"120"`, and adding one appends an empty string.
+A list of plain numbers must declare `items: {type: number}`. Without it a form
+can only give text inputs: editing a value turns 120 into `"120"`, and adding one appends an empty string.
 
 ## `context_fields`
 
@@ -181,7 +173,7 @@ legitimately flat, each with a written reason.
 - `tests/test_template_model_quality.py` — every number reaches the model, the
   objective can tell two answers apart, 24 optima are pinned to a hand
   derivation, and the stated model size is exact.
-- `tests/test_template_form_contract.py` — the studio form submits the card's
+- `tests/test_template_form_contract.py` — a form made of `input_fields` submits the card's
   whole example.
 - `tests/test_template_translations.py` — every card has text in all five
   locales, and `en.json` matches the YAML word for word.

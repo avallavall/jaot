@@ -1,4 +1,4 @@
-"""Tests for workspace role enforcement on solve and builder endpoints.
+"""Tests for workspace role enforcement on solve endpoints.
 
 Verifies that:
   - POST /solve without workspace_id succeeds (org-level, no role check)
@@ -6,8 +6,6 @@ Verifies that:
   - POST /solve?workspace_id=X as viewer-role member returns 403
   - POST /solve?workspace_id=X as non-member returns 403
   - POST /solve?workspace_id=X as org owner succeeds (owner bypass)
-  - Builder endpoints enforce viewer/solver/editor roles via workspace_id
-  - Without workspace_id, builder endpoints fall through to org-level access
 
 For viewer tests we get 403 directly.
 """
@@ -180,109 +178,6 @@ class TestSolveEnforcement:
         assert resp.status_code == 200, f"Owner expected 200, got {resp.status_code}: {resp.text}"
 
 
-class TestBuilderEnforcement:
-    def _make_doc(self, client, mock_auth, user):
-        """Helper: create a builder document as the given user."""
-        mock_auth(user)
-        resp = client.post("/api/v2/builder/", json={"name": "Enforcement Doc"})
-        assert resp.status_code == 201, f"Doc creation failed: {resp.text}"
-        return resp.json()["id"]
-
-    def test_create_doc_without_workspace_id_succeeds(
-        self, client, db_session, mock_auth, enforcement_setup
-    ):
-        """POST /builder/ without workspace_id succeeds (org-level)."""
-        owner = enforcement_setup["owner"]
-        mock_auth(owner)
-        resp = client.post("/api/v2/builder/", json={"name": "Org Level Doc"})
-        assert resp.status_code == 201, resp.text
-
-    def test_create_doc_with_workspace_id_as_editor_succeeds(
-        self, client, db_session, mock_auth, enforcement_setup
-    ):
-        """POST /builder/?workspace_id=X as editor succeeds (editor >= solver)."""
-        editor = enforcement_setup["editor"]
-        ws = enforcement_setup["ws"]
-        mock_auth(editor)
-        resp = client.post(f"/api/v2/builder/?workspace_id={ws.id}", json={"name": "Editor Doc"})
-        assert resp.status_code == 201, resp.text
-
-    def test_create_doc_with_workspace_id_as_solver_succeeds(
-        self, client, db_session, mock_auth, enforcement_setup
-    ):
-        """POST /builder/?workspace_id=X as solver succeeds (solver can create models)."""
-        solver = enforcement_setup["solver"]
-        ws = enforcement_setup["ws"]
-        mock_auth(solver)
-        resp = client.post(f"/api/v2/builder/?workspace_id={ws.id}", json={"name": "Solver Doc"})
-        assert resp.status_code == 201, resp.text
-
-    def test_create_doc_with_workspace_id_as_viewer_returns_403(
-        self, client, db_session, mock_auth, enforcement_setup
-    ):
-        """POST /builder/?workspace_id=X as viewer returns 403."""
-        viewer = enforcement_setup["viewer"]
-        ws = enforcement_setup["ws"]
-        mock_auth(viewer)
-        resp = client.post(f"/api/v2/builder/?workspace_id={ws.id}", json={"name": "Viewer Doc"})
-        assert resp.status_code == 403, f"Expected 403, got {resp.status_code}: {resp.text}"
-
-    def test_list_docs_with_workspace_id_as_viewer_succeeds(
-        self, client, db_session, mock_auth, enforcement_setup
-    ):
-        """GET /builder/?workspace_id=X as viewer succeeds (viewer+ for reads)."""
-        viewer = enforcement_setup["viewer"]
-        ws = enforcement_setup["ws"]
-        mock_auth(viewer)
-        resp = client.get(f"/api/v2/builder/?workspace_id={ws.id}")
-        assert resp.status_code == 200, resp.text
-
-    def test_update_doc_with_workspace_id_as_editor_succeeds(
-        self, client, db_session, mock_auth, enforcement_setup
-    ):
-        """PUT /builder/{id}?workspace_id=X as editor succeeds."""
-        owner = enforcement_setup["owner"]
-        ws = enforcement_setup["ws"]
-        doc_id = self._make_doc(client, mock_auth, owner)
-
-        editor = enforcement_setup["editor"]
-        mock_auth(editor)
-        resp = client.put(
-            f"/api/v2/builder/{doc_id}?workspace_id={ws.id}",
-            json={"name": "Updated by Editor"},
-        )
-        assert resp.status_code == 200, resp.text
-
-    def test_update_doc_with_workspace_id_as_viewer_returns_403(
-        self, client, db_session, mock_auth, enforcement_setup
-    ):
-        """PUT /builder/{id}?workspace_id=X as viewer returns 403."""
-        owner = enforcement_setup["owner"]
-        ws = enforcement_setup["ws"]
-        doc_id = self._make_doc(client, mock_auth, owner)
-
-        viewer = enforcement_setup["viewer"]
-        mock_auth(viewer)
-        resp = client.put(
-            f"/api/v2/builder/{doc_id}?workspace_id={ws.id}",
-            json={"name": "Hacked by Viewer"},
-        )
-        assert resp.status_code == 403, f"Expected 403, got {resp.status_code}: {resp.text}"
-
-    def test_delete_doc_with_workspace_id_as_viewer_returns_403(
-        self, client, db_session, mock_auth, enforcement_setup
-    ):
-        """DELETE /builder/{id}?workspace_id=X as viewer returns 403."""
-        owner = enforcement_setup["owner"]
-        ws = enforcement_setup["ws"]
-        doc_id = self._make_doc(client, mock_auth, owner)
-
-        viewer = enforcement_setup["viewer"]
-        mock_auth(viewer)
-        resp = client.delete(f"/api/v2/builder/{doc_id}?workspace_id={ws.id}")
-        assert resp.status_code == 403, f"Expected 403, got {resp.status_code}: {resp.text}"
-
-
 class TestTemplateSolveEnforcement:
     def test_template_solve_with_workspace_as_solver_passes(
         self, client, db_session, mock_auth, enforcement_setup
@@ -323,25 +218,6 @@ class TestOrgOwnerBypass:
         mock_auth(owner)
         resp = client.post(f"/api/v2/solve?workspace_id={ws.id}", json=_SIMPLE_PROBLEM)
         assert resp.status_code == 200, f"Owner expected 200, got {resp.status_code}: {resp.text}"
-
-    def test_owner_can_update_builder_docs_with_any_workspace_id(
-        self, client, db_session, mock_auth, enforcement_setup
-    ):
-        """Org owner can update builder docs in any workspace."""
-        owner = enforcement_setup["owner"]
-        ws = enforcement_setup["ws"]
-
-        mock_auth(owner)
-        resp = client.post("/api/v2/builder/", json={"name": "Owner Doc"})
-        assert resp.status_code == 201
-        doc_id = resp.json()["id"]
-
-        # Update with workspace_id
-        resp = client.put(
-            f"/api/v2/builder/{doc_id}?workspace_id={ws.id}",
-            json={"name": "Owner Updated"},
-        )
-        assert resp.status_code == 200, f"Owner got {resp.status_code}: {resp.text}"
 
 
 class TestTheRoleFollowsTheProjectNotTheQueryString:

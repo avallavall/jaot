@@ -15,7 +15,6 @@ export default function robots(): MetadataRoute.Robots {
           // DIFFERENT prefix (/docs/api/*) and are NOT affected by this rule.
           "/api/",
           "/admin/",
-          "/builder/",
           "/solve/",
           "/triggers/",
           "/workspace/",
@@ -41,7 +40,6 @@ export default function robots(): MetadataRoute.Robots {
           // /notifications top-level route exists — those surfaces are nested
           // under /workspace/ and /admin/, already covered by the prefix entries above.)
           "/*/admin/",
-          "/*/builder/",
           "/*/solve/",
           "/*/triggers/",
           "/*/workspace/",

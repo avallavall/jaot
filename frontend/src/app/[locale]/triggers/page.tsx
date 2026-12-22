@@ -67,7 +67,7 @@ export default function TriggersPage() {
       // The list says which triggers are scheduled. Asking the schedule
       // endpoint once per row cost one request per trigger, and each 404 —
       // the normal answer for an unscheduled one — logged a console error.
-      const data = await api.triggers.list(undefined, activeWorkspaceId ?? undefined);
+      const data = await api.triggers.list(activeWorkspaceId ?? undefined);
       setTriggers(data);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("loadError"));

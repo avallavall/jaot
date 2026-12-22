@@ -1,4 +1,7 @@
-"""ModelVersion — point-in-time snapshot of a builder document's canvas."""
+"""ModelVersion — snapshot of a document of the old visual builder.
+
+Nothing creates these any more. The rows stay, and so do the triggers pinned to one.
+"""
 
 from datetime import datetime
 from typing import Any

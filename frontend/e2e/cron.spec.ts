@@ -1,6 +1,13 @@
 import path from "path";
 import { test, expect } from "@playwright/test";
 import { TriggersPage } from "./pages/triggers.page";
+import { interceptGuidanceApi } from "./helpers/dismiss-wizard";
+import {
+  commitVersion,
+  createBlankProject,
+  deleteProject,
+  seedDraft,
+} from "./helpers/studio-project";
 
 /**
  * Cron Scheduling E2E Tests (Phase 67-03 → promoted to real backend, Phase 11).
@@ -9,13 +16,13 @@ import { TriggersPage } from "./pages/triggers.page";
  * real Docker backend — no page.route().fulfill() calls.
  *
  * Seed chain (beforeAll):
- *   POST /api/v2/builder/                          → builder document
- *   POST /api/v2/builder/{doc_id}/versions/        → version checkpoint
- *   POST /api/v2/triggers                          → trigger (uses doc_id + version_id)
+ *   the studio launcher                            → model project
+ *   PUT draft + POST commit                        → a version of it
+ *   POST /api/v2/triggers                          → trigger (pins that version)
  *
  * Cleanup chain (afterAll):
  *   DELETE /api/v2/triggers/{trigger_id}
- *   DELETE /api/v2/builder/{doc_id}               → cascades version
+ *   DELETE /api/v2/projects/{project_id}
  *
  * Auth: chromium project storageState (user.json from global.setup.ts).
  * Run history: new trigger has 0 runs — tests assert empty state (no seeding endpoint).
@@ -24,7 +31,7 @@ import { TriggersPage } from "./pages/triggers.page";
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
 
 let createdTriggerId: string | null = null;
-let createdDocumentId: string | null = null;
+let createdProjectId: string | null = null;
 
 /** Wait for Next.js hydration */
 async function waitForHydration(page: import("@playwright/test").Page) {
@@ -40,29 +47,13 @@ test.describe("Cron Scheduling E2E", () => {
     const page = await context.newPage();
 
     try {
-      // Step 1: Create a builder document
-      const docResp = await page.request.post(`${BASE_URL}/api/v2/builder/`, {
-        data: { name: "e2e-cron-test-doc" },
-      });
-      if (!docResp.ok()) {
-        await context.close();
-        return;
-      }
-      const doc = (await docResp.json()) as { id: string };
-      createdDocumentId = doc.id;
+      // Step 1: a model in the studio, with a version a trigger can pin
+      await interceptGuidanceApi(page);
+      createdProjectId = await createBlankProject(page);
+      await seedDraft(page, createdProjectId);
+      const versionId = await commitVersion(page, createdProjectId);
 
-      // Step 2: Create a version checkpoint
-      const versionResp = await page.request.post(
-        `${BASE_URL}/api/v2/builder/${createdDocumentId}/versions/`,
-        { data: { canvas_json: {} } },
-      );
-      if (!versionResp.ok()) {
-        await context.close();
-        return;
-      }
-      const version = (await versionResp.json()) as { id: string };
-
-      // Step 3: Create a trigger
+      // Step 2: Create a trigger
       // Trailing slash matters: the canonical route is POST /triggers/ and the
       // FastAPI slash-redirect points at the Docker-internal hostname (http://api:8001),
       // which is unresolvable from the host running Playwright
@@ -70,15 +61,12 @@ test.describe("Cron Scheduling E2E", () => {
         data: {
           name: "e2e-cron-schedule-test",
           description: "Created by cron.spec.ts — auto-deleted",
-          document_id: createdDocumentId,
-          version_id: version.id,
+          model_project_id: createdProjectId,
+          model_project_version_id: versionId,
           webhook_url: "https://example.com/e2e-webhook",
         },
       });
-      if (!triggerResp.ok()) {
-        await context.close();
-        return;
-      }
+      await expect(triggerResp, `trigger failed: ${triggerResp.status()}`).toBeOK();
       const trigger = (await triggerResp.json()) as { id: string };
       createdTriggerId = trigger.id;
     } finally {
@@ -87,7 +75,7 @@ test.describe("Cron Scheduling E2E", () => {
   });
 
   test.afterAll(async ({ browser }) => {
-    if (!createdTriggerId && !createdDocumentId) return;
+    if (!createdTriggerId && !createdProjectId) return;
 
     const context = await browser.newContext({
       storageState: path.join(__dirname, ".auth/user.json"),
@@ -99,9 +87,9 @@ test.describe("Cron Scheduling E2E", () => {
         await page.request.delete(`${BASE_URL}/api/v2/triggers/${createdTriggerId}`);
         createdTriggerId = null;
       }
-      if (createdDocumentId) {
-        await page.request.delete(`${BASE_URL}/api/v2/builder/${createdDocumentId}`);
-        createdDocumentId = null;
+      if (createdProjectId) {
+        await deleteProject(page, createdProjectId);
+        createdProjectId = null;
       }
     } finally {
       await context.close();

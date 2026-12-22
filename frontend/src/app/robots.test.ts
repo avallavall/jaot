@@ -33,7 +33,6 @@ describe("robots.ts (SC1 shape contract)", () => {
     // REQ baseline (D-01) — private API + app surfaces
     expect(disallow).toContain("/api/");
     expect(disallow).toContain("/admin/");
-    expect(disallow).toContain("/builder/");
     expect(disallow).toContain("/solve/");
     expect(disallow).toContain("/triggers/");
     expect(disallow).toContain("/workspace/");

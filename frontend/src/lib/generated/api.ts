@@ -1346,136 +1346,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/builder/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List builder documents for current organization
-         * @description Return all active builder documents for the current organization, newest first.
-         */
-        get: operations["list_documents_api_v2_builder__get"];
-        put?: never;
-        /**
-         * Create a new builder document
-         * @description Create a new visual model builder document for the current organization.
-         */
-        post: operations["create_document_api_v2_builder__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/builder/{document_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get a single builder document
-         * @description Return a builder document by ID (must belong to current organization).
-         */
-        get: operations["get_document_api_v2_builder__document_id__get"];
-        /**
-         * Update a builder document
-         * @description Partially update a builder document.  Only supplied fields are applied.
-         */
-        put: operations["update_document_api_v2_builder__document_id__put"];
-        post?: never;
-        /**
-         * Soft-delete a builder document
-         * @description Soft-delete a builder document by setting is_active=False.
-         */
-        delete: operations["delete_document_api_v2_builder__document_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/builder/{document_id}/versions/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List versions for a builder document
-         * @description Return version list for a document (newest first, no canvas_json).
-         */
-        get: operations["list_versions_api_v2_builder__document_id__versions__get"];
-        put?: never;
-        /**
-         * Create an unnamed version checkpoint
-         * @description Snapshot the current canvas as an unnamed checkpoint.
-         *
-         *     If the canvas is unchanged since the last checkpoint, the existing version
-         *     is returned (201 status, no duplicate row created).
-         */
-        post: operations["create_checkpoint_api_v2_builder__document_id__versions__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/builder/{document_id}/versions/{version_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get a single version with full canvas_json
-         * @description Return a single version including the full canvas_json snapshot.
-         */
-        get: operations["get_version_api_v2_builder__document_id__versions__version_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Promote a checkpoint to a named version
-         * @description Assign a name (and optional description) to an existing checkpoint.
-         *
-         *     Named versions are never pruned by the retention policy.
-         */
-        patch: operations["promote_version_api_v2_builder__document_id__versions__version_id__patch"];
-        trace?: never;
-    };
-    "/api/v2/builder/{document_id}/versions/{version_id}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Restore the document to a previous version
-         * @description Restore the document canvas to the target version.
-         *
-         *     Before applying the restore, the service auto-checkpoints the current
-         *     canvas so the user can undo the restore if needed.
-         *
-         *     Returns the ID of the safety checkpoint and the updated document.
-         */
-        post: operations["restore_version_api_v2_builder__document_id__versions__version_id__restore_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/community/discourse-sso": {
         parameters: {
             query?: never;
@@ -4238,8 +4108,6 @@ export interface paths {
         /**
          * List triggers for the current organization
          * @description Return all triggers for the current organization, newest first.
-         *
-         *     Optionally filter by document_id.
          */
         get: operations["list_triggers_api_v2_triggers__get"];
         put?: never;
@@ -4249,9 +4117,6 @@ export interface paths {
          *
          *     The plaintext trigger_secret is returned ONCE in this response.
          *     Store it securely — it will not be retrievable again.
-         *
-         *     If the pinned version is unnamed, it is automatically promoted to
-         *     a named version to protect it from the retention pruning policy.
          */
         post: operations["create_trigger_api_v2_triggers__post"];
         delete?: never;
@@ -4283,7 +4148,7 @@ export interface paths {
         head?: never;
         /**
          * Partially update a trigger
-         * @description Partially update a trigger. version_id is NOT updatable.
+         * @description Partially update a trigger. The model it fires is not updatable.
          */
         patch: operations["update_trigger_api_v2_triggers__trigger_id__patch"];
         trace?: never;
@@ -5706,90 +5571,6 @@ export interface components {
              */
             one_sided: number;
         };
-        /**
-         * BuilderDocumentCreate
-         * @description Request body for creating a new builder document.
-         */
-        BuilderDocumentCreate: {
-            /**
-             * Name
-             * @default Untitled Model
-             */
-            name: string;
-        };
-        /**
-         * BuilderDocumentListResponse
-         * @description Slim representation used in list endpoints (omits heavy JSON fields).
-         */
-        BuilderDocumentListResponse: {
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-        };
-        /**
-         * BuilderDocumentResponse
-         * @description Full representation of a builder document returned by GET/{id} and mutations.
-         */
-        BuilderDocumentResponse: {
-            /** Canvas Json */
-            canvas_json: {
-                [key: string]: unknown;
-            };
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Created By */
-            created_by: string | null;
-            /** Id */
-            id: string;
-            /** Is Active */
-            is_active: boolean;
-            /** Model Json */
-            model_json: {
-                [key: string]: unknown;
-            } | null;
-            /** Name */
-            name: string;
-            /** Organization Id */
-            organization_id: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-        };
-        /**
-         * BuilderDocumentUpdate
-         * @description Request body for partial update of a builder document.
-         *
-         *     All fields are optional; only provided fields are applied.
-         *     Use model.model_dump(exclude_unset=True) to get only the set fields.
-         */
-        BuilderDocumentUpdate: {
-            /** Canvas Json */
-            canvas_json?: {
-                [key: string]: unknown;
-            } | null;
-            /** Model Json */
-            model_json?: {
-                [key: string]: unknown;
-            } | null;
-            /** Name */
-            name?: string | null;
-        };
         /** BuilderSolves */
         BuilderSolves: {
             /** Avg Solve Time Ms */
@@ -6489,19 +6270,6 @@ export interface components {
             count: number;
             /** Country Code */
             country_code: string;
-        };
-        /**
-         * CreateCheckpointRequest
-         * @description Request body for creating an unnamed version checkpoint.
-         */
-        CreateCheckpointRequest: {
-            /**
-             * Canvas Json
-             * @description Current React Flow canvas state to snapshot
-             */
-            canvas_json: {
-                [key: string]: unknown;
-            };
         };
         /**
          * CreateComparisonBatchRequest
@@ -8656,73 +8424,6 @@ export interface components {
             warnings?: string[];
         };
         /**
-         * ModelVersionListItem
-         * @description Slim representation of a version used in list endpoints.
-         *
-         *     canvas_json is intentionally omitted to reduce payload size — potentially
-         *     hundreds of KB per version for large canvases.
-         */
-        ModelVersionListItem: {
-            /** Change Summary */
-            change_summary: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Document Id */
-            document_id: string;
-            /** Id */
-            id: string;
-            /** Is Named */
-            is_named: boolean;
-            /** Organization Id */
-            organization_id: string;
-            /** Sequence */
-            sequence: number;
-            /** Version Description */
-            version_description: string | null;
-            /** Version Name */
-            version_name: string | null;
-        };
-        /**
-         * ModelVersionResponse
-         * @description Full version representation including canvas_json and model_json.
-         *
-         *     Returned by single-version GET and by create/promote/restore operations.
-         */
-        ModelVersionResponse: {
-            /** Canvas Json */
-            canvas_json: {
-                [key: string]: unknown;
-            };
-            /** Change Summary */
-            change_summary: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Document Id */
-            document_id: string;
-            /** Id */
-            id: string;
-            /** Is Named */
-            is_named: boolean;
-            /** Model Json */
-            model_json?: {
-                [key: string]: unknown;
-            } | null;
-            /** Organization Id */
-            organization_id: string;
-            /** Sequence */
-            sequence: number;
-            /** Version Description */
-            version_description: string | null;
-            /** Version Name */
-            version_name: string | null;
-        };
-        /**
          * ModelVisibilityResponse
          * @description Outcome of flipping a listing's public visibility.
          */
@@ -10077,16 +9778,6 @@ export interface components {
             workspace_id?: string | null;
         };
         /**
-         * PromoteVersionRequest
-         * @description Request body for promoting an unnamed checkpoint to a named version.
-         */
-        PromoteVersionRequest: {
-            /** Version Description */
-            version_description?: string | null;
-            /** Version Name */
-            version_name: string;
-        };
-        /**
          * PublishModelRequest
          * @description Request to publish a model to the marketplace.
          */
@@ -10356,40 +10047,6 @@ export interface components {
             password: string;
             /** Token */
             token: string;
-        };
-        /**
-         * RestoreRequest
-         * @description Request body for restoring a previous version.
-         *
-         *     The caller must provide their current canvas state so the service can
-         *     create a safety checkpoint before applying the target version.
-         */
-        RestoreRequest: {
-            /**
-             * Current Canvas Json
-             * @description Current canvas state to checkpoint before restoring
-             */
-            current_canvas_json: {
-                [key: string]: unknown;
-            };
-        };
-        /**
-         * RestoreResponse
-         * @description Response after a successful restore operation.
-         */
-        RestoreResponse: {
-            /**
-             * Checkpoint Id
-             * @description ID of the safety checkpoint created from the pre-restore state
-             */
-            checkpoint_id: string;
-            /**
-             * Document
-             * @description Updated document with canvas_json set to the restored version
-             */
-            document: {
-                [key: string]: unknown;
-            };
         };
         /**
          * ReviewEligibilityResponse
@@ -11417,20 +11074,15 @@ export interface components {
              */
             description?: string | null;
             /**
-             * Document Id
-             * @description Builder document this trigger is attached to
-             */
-            document_id?: string | null;
-            /**
              * Model Project Id
-             * @description Studio model project this trigger is attached to
+             * @description Studio model this trigger is attached to
              */
-            model_project_id?: string | null;
+            model_project_id: string;
             /**
              * Model Project Version Id
-             * @description Pinned committed version of that project
+             * @description Pinned committed version of that model
              */
-            model_project_version_id?: string | null;
+            model_project_version_id: string;
             /**
              * Name
              * @description Trigger display name
@@ -11446,11 +11098,6 @@ export interface components {
              * @description Solver this trigger runs on ('auto', 'scip', 'highs', 'cbc', 'glpk', 'jaos'). Null keeps the solver the pinned version names. An override that sets solver_name still wins for that fire.
              */
             solver_name?: string | null;
-            /**
-             * Version Id
-             * @description Pinned model version snapshot ID
-             */
-            version_id?: string | null;
             /**
              * Webhook Secret
              * @description Secret for signing outbound webhook payloads
@@ -11730,7 +11377,7 @@ export interface components {
          * TriggerUpdate
          * @description Request body for partially updating a SolveTrigger.
          *
-         *     version_id is intentionally excluded — it is locked at creation time.
+         *     The pinned version is intentionally excluded — it is locked at creation time.
          */
         TriggerUpdate: {
             /** Description */
@@ -12352,10 +11999,6 @@ export type BodyUploadAttachmentApiV2LlmConversationsConversationIdAttachmentsPo
 export type BodyUploadLogoApiV2ModelsCatalogModelIdLogoPost = components['schemas']['Body_upload_logo_api_v2_models_catalog__model_id__logo_post'];
 export type BodyUploadScreenshotApiV2ModelsCatalogModelIdScreenshotsPost = components['schemas']['Body_upload_screenshot_api_v2_models_catalog__model_id__screenshots_post'];
 export type BoundProfile = components['schemas']['BoundProfile'];
-export type BuilderDocumentCreate = components['schemas']['BuilderDocumentCreate'];
-export type BuilderDocumentListResponse = components['schemas']['BuilderDocumentListResponse'];
-export type BuilderDocumentResponse = components['schemas']['BuilderDocumentResponse'];
-export type BuilderDocumentUpdate = components['schemas']['BuilderDocumentUpdate'];
 export type BuilderSolves = components['schemas']['BuilderSolves'];
 export type CatalogModelSchemaResponse = components['schemas']['CatalogModelSchemaResponse'];
 export type CategoryStat = components['schemas']['CategoryStat'];
@@ -12388,7 +12031,6 @@ export type ContactResponse = components['schemas']['ContactResponse'];
 export type ConversationResponse = components['schemas']['ConversationResponse'];
 export type ConversionFunnelStep = components['schemas']['ConversionFunnelStep'];
 export type CountryDistributionEntry = components['schemas']['CountryDistributionEntry'];
-export type CreateCheckpointRequest = components['schemas']['CreateCheckpointRequest'];
 export type CreateComparisonBatchRequest = components['schemas']['CreateComparisonBatchRequest'];
 export type CreateComparisonRequest = components['schemas']['CreateComparisonRequest'];
 export type CreateConversationRequest = components['schemas']['CreateConversationRequest'];
@@ -12493,8 +12135,6 @@ export type ModelExecutionResponse = components['schemas']['ModelExecutionRespon
 export type ModelHealth = components['schemas']['ModelHealth'];
 export type ModelPerformanceRow = components['schemas']['ModelPerformanceRow'];
 export type ModelStats = components['schemas']['ModelStats'];
-export type ModelVersionListItem = components['schemas']['ModelVersionListItem'];
-export type ModelVersionResponse = components['schemas']['ModelVersionResponse'];
 export type ModelVisibilityResponse = components['schemas']['ModelVisibilityResponse'];
 export type MultiObjectiveConfig = components['schemas']['MultiObjectiveConfig'];
 export type MultiObjectiveResult = components['schemas']['MultiObjectiveResult'];
@@ -12548,7 +12188,6 @@ export type ProjectExecutionItem = components['schemas']['ProjectExecutionItem']
 export type ProjectListItem = components['schemas']['ProjectListItem'];
 export type ProjectMetaUpdate = components['schemas']['ProjectMetaUpdate'];
 export type ProjectRead = components['schemas']['ProjectRead'];
-export type PromoteVersionRequest = components['schemas']['PromoteVersionRequest'];
 export type PublishModelRequest = components['schemas']['PublishModelRequest'];
 export type RatingCreate = components['schemas']['RatingCreate'];
 export type RatingResponse = components['schemas']['RatingResponse'];
@@ -12562,8 +12201,6 @@ export type ReportedReviewListResponse = components['schemas']['ReportedReviewLi
 export type ReportedReviewResponse = components['schemas']['ReportedReviewResponse'];
 export type ReportRequest = components['schemas']['ReportRequest'];
 export type ResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
-export type RestoreRequest = components['schemas']['RestoreRequest'];
-export type RestoreResponse = components['schemas']['RestoreResponse'];
 export type ReviewEligibilityResponse = components['schemas']['ReviewEligibilityResponse'];
 export type ReviewListResponse = components['schemas']['ReviewListResponse'];
 export type ReviewReportResponse = components['schemas']['ReviewReportResponse'];
@@ -14783,348 +14420,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VerificationRequestResponse"] | null;
-                };
-            };
-        };
-    };
-    list_documents_api_v2_builder__get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                skip?: number;
-                workspace_id?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuilderDocumentListResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_document_api_v2_builder__post: {
-        parameters: {
-            query?: {
-                workspace_id?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BuilderDocumentCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuilderDocumentResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_document_api_v2_builder__document_id__get: {
-        parameters: {
-            query?: {
-                workspace_id?: string | null;
-            };
-            header?: never;
-            path: {
-                document_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuilderDocumentResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_document_api_v2_builder__document_id__put: {
-        parameters: {
-            query?: {
-                workspace_id?: string | null;
-            };
-            header?: never;
-            path: {
-                document_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BuilderDocumentUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuilderDocumentResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_document_api_v2_builder__document_id__delete: {
-        parameters: {
-            query?: {
-                workspace_id?: string | null;
-            };
-            header?: never;
-            path: {
-                document_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_versions_api_v2_builder__document_id__versions__get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                skip?: number;
-            };
-            header?: never;
-            path: {
-                document_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelVersionListItem"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_checkpoint_api_v2_builder__document_id__versions__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                document_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateCheckpointRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelVersionResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_version_api_v2_builder__document_id__versions__version_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                document_id: string;
-                version_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelVersionResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    promote_version_api_v2_builder__document_id__versions__version_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                document_id: string;
-                version_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PromoteVersionRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModelVersionResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    restore_version_api_v2_builder__document_id__versions__version_id__restore_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                document_id: string;
-                version_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RestoreRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RestoreResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -19372,8 +18667,6 @@ export interface operations {
     list_triggers_api_v2_triggers__get: {
         parameters: {
             query?: {
-                /** @description Filter by document ID */
-                document_id?: string | null;
                 workspace_id?: string | null;
             };
             header?: never;

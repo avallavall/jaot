@@ -269,10 +269,13 @@ test("10 — Changing the text re-shows the banner after a previous dismissal", 
   await expect(page.getByRole("region", { name: /site announcement/i })).toHaveCount(0);
   // Admin updates text to version B
   await setBanner(request, { enabled: true, en: "Text version B — fresh content" });
-  await page.reload();
   const banner = page.getByRole("region", { name: /site announcement/i });
-  await expect(banner).toBeVisible();
-  await expect(banner).toContainText("Text version B");
+  // The web server shares one read of the banner for a second, so a reload this
+  // fast can still get version A, which this browser has dismissed.
+  await expect(async () => {
+    await page.reload();
+    await expect(banner).toContainText("Text version B", { timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
   await page.screenshot({
     path: path.join(SHOTS, "10-text-change-invalidates-dismiss.png"),
     fullPage: true,

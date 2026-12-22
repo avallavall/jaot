@@ -144,7 +144,7 @@ export function BuilderCanvas() {
   }, [nodesInitialized, nodes.length, fitView]);
 
   return (
-    <div className="flex-1" data-onboarding-target="canvas">
+    <div className="flex-1">
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <div className="h-full w-full" onContextMenu={handleContextMenu}>

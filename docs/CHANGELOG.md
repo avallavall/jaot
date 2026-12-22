@@ -51,6 +51,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Semantic Ve
 - **The formulas on the home page scroll with the keyboard.** On a narrow screen a long constraint scrolled sideways with a mouse or a finger only.
 
 ### Removed
+- **The old visual builder.** `/builder` and every address below it now lead to the studio, and its API (`/api/v2/builder`) is gone. The documents saved with it stay in the database, their runs can still be opened, and the triggers already attached to one keep firing.
+- **A new trigger takes a studio model only.** `model_project_id` and `model_project_version_id` are required, and the trigger list no longer filters by `document_id`.
 - **The daily check of the Hexaly licence,** which ran where the licence cannot be read. The Hexaly worker reports the days left by itself.
 - **Two unused columns of the users table**, `display_name` and `can_build_plugins`. Install 3.12.0 first and let it start: an older version still reads them. Take a backup before upgrading by hand (the deploy workflow takes one itself).
 

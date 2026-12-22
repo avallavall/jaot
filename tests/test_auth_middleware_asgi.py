@@ -156,9 +156,9 @@ class TestProtectedEndpoints:
         assert _is_public("/api/v2/admin/credits/adjust", "POST") is False
         assert _is_public("/api/v2/admin/users", "GET") is False
 
-    def test_builder_not_public(self):
-        assert _is_public("/api/v2/builder", "GET") is False
-        assert _is_public("/api/v2/builder/models", "GET") is False
+    def test_projects_not_public(self):
+        assert _is_public("/api/v2/projects", "GET") is False
+        assert _is_public("/api/v2/projects/mp_1/versions", "GET") is False
 
     def test_keys_not_public(self):
         assert _is_public("/api/v2/keys", "GET") is False
@@ -416,7 +416,7 @@ class TestAuthRejection:
         fake_api_key = SimpleNamespace(id="key_456")
 
         middleware = ASGIAuthMiddleware(dummy_app)
-        scope = _http_scope("/api/v2/builder", "GET")
+        scope = _http_scope("/api/v2/projects", "GET")
 
         with patch("app.shared.core.auth_middleware.SessionLocal") as mock_sl:
             mock_session = MagicMock()

@@ -9,9 +9,8 @@ Creates a complete demo environment with:
 - 8 execution records (5 completed, 2 failed, 1 timeout)
 - 5 marketplace reviews
 - 1 workspace with 3 members
-- 2 builder documents with canvas data
-- 1 solve trigger
-- Cleanup of leftover test documents ("AI-Generated Model", empty "Untitled Model") across all orgs
+- 2 studio models, each with a committed version
+- 3 triggers on those models
 
 Idempotent: safe to run multiple times. Checks for existing data before creating.
 
@@ -35,18 +34,18 @@ if str(PROJECT_ROOT) not in sys.path:
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.models import (  # noqa: E402
-    ModelBuilderDocument,
     ModelExecution,
     ModelProject,
     ModelProjectListing,
+    ModelProjectVersion,
     ModelReview,
-    ModelVersion,
     Organization,
     SolveTrigger,
     User,
     Workspace,
     WorkspaceMember,
 )
+from app.services import model_project_service as project_service  # noqa: E402
 from app.services.auth import APIKeyService  # noqa: E402
 from app.services.auth.password_service import PasswordService  # noqa: E402
 from app.shared.db import SessionLocal  # noqa: E402
@@ -251,8 +250,6 @@ def _adopt_marketplace_models(
         if not listing:
             print(f"  WARNING: Marketplace model {listing_id} not found, skipping")
             continue
-
-        listing.total_activations = (listing.total_activations or 0) + 1
 
         fork = ModelProject(
             id=generate_id("mp_"),
@@ -661,329 +658,73 @@ def _create_workspace(
     return workspace
 
 
-def _create_builder_documents(
+DEMO_STUDIO_MODELS = [
+    {
+        "name": "Portfolio Rebalancer",
+        "variables": [
+            {"name": "stocks", "type": "continuous", "lower_bound": 0, "upper_bound": 1},
+            {"name": "bonds", "type": "continuous", "lower_bound": 0, "upper_bound": 1},
+        ],
+        "objective": {"sense": "maximize", "expression": "0.08*stocks + 0.04*bonds"},
+        "constraints": [
+            {"name": "full_allocation", "expression": "stocks + bonds == 1"},
+            {"name": "risk_budget", "expression": "stocks <= 0.6"},
+        ],
+    },
+    {
+        "name": "Supply Chain Optimizer",
+        "variables": [
+            {"name": "production_a", "type": "continuous", "lower_bound": 0, "upper_bound": 100},
+            {"name": "production_b", "type": "continuous", "lower_bound": 0, "upper_bound": 80},
+            {"name": "warehouse", "type": "integer", "lower_bound": 0, "upper_bound": 200},
+        ],
+        "objective": {
+            "sense": "minimize",
+            "expression": "5*production_a + 8*production_b + 3*warehouse",
+        },
+        "constraints": [
+            {"name": "demand", "expression": "production_a + production_b >= 120"},
+            {
+                "name": "storage",
+                "expression": "warehouse - 0.5*production_a - 0.5*production_b >= 0",
+            },
+        ],
+    },
+]
+
+
+def _create_studio_models(
     db: Session,
     org: Organization,
     admin_user: User,
-) -> list[ModelBuilderDocument]:
-    """Create 2 builder documents with pre-built canvas data."""
-    docs: list[ModelBuilderDocument] = []
-
-    doc1_name = "Supply Chain Optimizer"
-    existing1 = (
-        db.query(ModelBuilderDocument)
-        .filter(
-            ModelBuilderDocument.organization_id == org.id,
-            ModelBuilderDocument.name == doc1_name,
+) -> dict[str, ModelProjectVersion]:
+    """Create the studio models, and return the first version of each by model name."""
+    versions: dict[str, ModelProjectVersion] = {}
+    for problem in DEMO_STUDIO_MODELS:
+        name = problem["name"]
+        project = (
+            db.query(ModelProject)
+            .filter(ModelProject.organization_id == org.id, ModelProject.name == name)
+            .first()
         )
-        .first()
-    )
-    if existing1:
-        docs.append(existing1)
-    else:
-        canvas1 = {
-            "nodes": [
-                {
-                    "id": "obj_1",
-                    "type": "objective",
-                    "position": {"x": 400, "y": 50},
-                    "data": {
-                        "name": "Minimize Cost",
-                        "sense": "minimize",
-                        "expression": "5*production_a + 8*production_b + 3*warehouse",
-                    },
-                },
-                {
-                    "id": "var_1",
-                    "type": "variable",
-                    "position": {"x": 100, "y": 200},
-                    "data": {
-                        "name": "production_a",
-                        "lower_bound": 0,
-                        "upper_bound": 100,
-                        "is_integer": False,
-                    },
-                },
-                {
-                    "id": "var_2",
-                    "type": "variable",
-                    "position": {"x": 400, "y": 200},
-                    "data": {
-                        "name": "production_b",
-                        "lower_bound": 0,
-                        "upper_bound": 80,
-                        "is_integer": False,
-                    },
-                },
-                {
-                    "id": "var_3",
-                    "type": "variable",
-                    "position": {"x": 700, "y": 200},
-                    "data": {
-                        "name": "warehouse",
-                        "lower_bound": 0,
-                        "upper_bound": 200,
-                        "is_integer": True,
-                    },
-                },
-                {
-                    "id": "con_1",
-                    "type": "constraint",
-                    "position": {"x": 250, "y": 400},
-                    "data": {
-                        "name": "Demand Satisfaction",
-                        "expression": "production_a + production_b >= 120",
-                    },
-                },
-                {
-                    "id": "con_2",
-                    "type": "constraint",
-                    "position": {"x": 550, "y": 400},
-                    "data": {
-                        "name": "Warehouse Capacity",
-                        "expression": "warehouse <= production_a + production_b",
-                    },
-                },
-            ],
-            "edges": [
-                {
-                    "id": "e1",
-                    "source": "var_1",
-                    "target": "obj_1",
-                    "type": "coefficient",
-                    "data": {"coefficient": 5.0},
-                },
-                {
-                    "id": "e2",
-                    "source": "var_2",
-                    "target": "obj_1",
-                    "type": "coefficient",
-                    "data": {"coefficient": 8.0},
-                },
-                {
-                    "id": "e3",
-                    "source": "var_3",
-                    "target": "obj_1",
-                    "type": "coefficient",
-                    "data": {"coefficient": 3.0},
-                },
-                {
-                    "id": "e4",
-                    "source": "var_1",
-                    "target": "con_1",
-                    "type": "constraint_link",
-                    "data": {"coefficient": 1.0},
-                },
-                {
-                    "id": "e5",
-                    "source": "var_2",
-                    "target": "con_1",
-                    "type": "constraint_link",
-                    "data": {"coefficient": 1.0},
-                },
-                {
-                    "id": "e6",
-                    "source": "var_3",
-                    "target": "con_2",
-                    "type": "constraint_link",
-                    "data": {"coefficient": 1.0},
-                },
-            ],
-            "viewport": {"x": 0, "y": 0, "zoom": 1},
-        }
-
-        doc1 = ModelBuilderDocument(
-            id=generate_id("bld_"),
-            organization_id=org.id,
-            created_by=admin_user.id,
-            name=doc1_name,
-            canvas_json=canvas1,
-            model_json=None,
-            is_active=True,
-        )
-        db.add(doc1)
-        db.flush()
-        docs.append(doc1)
-        print(f"  Created builder document: {doc1_name}")
-
-    doc2_name = "Portfolio Rebalancer"
-    existing2 = (
-        db.query(ModelBuilderDocument)
-        .filter(
-            ModelBuilderDocument.organization_id == org.id,
-            ModelBuilderDocument.name == doc2_name,
-        )
-        .first()
-    )
-    if existing2:
-        docs.append(existing2)
-    else:
-        canvas2 = {
-            "nodes": [
-                {
-                    "id": "obj_1",
-                    "type": "objective",
-                    "position": {"x": 300, "y": 50},
-                    "data": {
-                        "name": "Maximize Return",
-                        "sense": "maximize",
-                        "expression": "0.08*stocks + 0.04*bonds",
-                    },
-                },
-                {
-                    "id": "var_1",
-                    "type": "variable",
-                    "position": {"x": 150, "y": 200},
-                    "data": {
-                        "name": "stocks",
-                        "lower_bound": 0,
-                        "upper_bound": 1,
-                        "is_integer": False,
-                    },
-                },
-                {
-                    "id": "var_2",
-                    "type": "variable",
-                    "position": {"x": 450, "y": 200},
-                    "data": {
-                        "name": "bonds",
-                        "lower_bound": 0,
-                        "upper_bound": 1,
-                        "is_integer": False,
-                    },
-                },
-                {
-                    "id": "con_1",
-                    "type": "constraint",
-                    "position": {"x": 300, "y": 380},
-                    "data": {
-                        "name": "Full Allocation",
-                        "expression": "stocks + bonds = 1.0",
-                    },
-                },
-            ],
-            "edges": [
-                {
-                    "id": "e1",
-                    "source": "var_1",
-                    "target": "obj_1",
-                    "type": "coefficient",
-                    "data": {"coefficient": 0.08},
-                },
-                {
-                    "id": "e2",
-                    "source": "var_2",
-                    "target": "obj_1",
-                    "type": "coefficient",
-                    "data": {"coefficient": 0.04},
-                },
-                {
-                    "id": "e3",
-                    "source": "var_1",
-                    "target": "con_1",
-                    "type": "constraint_link",
-                    "data": {"coefficient": 1.0},
-                },
-                {
-                    "id": "e4",
-                    "source": "var_2",
-                    "target": "con_1",
-                    "type": "constraint_link",
-                    "data": {"coefficient": 1.0},
-                },
-            ],
-            "viewport": {"x": 0, "y": 0, "zoom": 1},
-        }
-
-        doc2 = ModelBuilderDocument(
-            id=generate_id("bld_"),
-            organization_id=org.id,
-            created_by=admin_user.id,
-            name=doc2_name,
-            canvas_json=canvas2,
-            model_json=None,
-            is_active=True,
-        )
-        db.add(doc2)
-        db.flush()
-        docs.append(doc2)
-        print(f"  Created builder document: {doc2_name}")
-
-    return docs
-
-
-def _is_empty_canvas(canvas: dict | None) -> bool:
-    """Return True if the canvas has no meaningful content (no nodes)."""
-    if not canvas:
-        return True
-    nodes = canvas.get("nodes")
-    if not nodes:
-        return True
-    return False
-
-
-def _cleanup_test_builder_documents(db: Session) -> int:
-    """Delete leftover test builder documents across ALL orgs.
-
-    Targets:
-    - Any document named 'AI-Generated Model' (created by the AI assistant page)
-    - Any document named 'Untitled Model' with an empty canvas (no nodes)
-
-    Safe: never deletes user-named documents or documents with real content.
-    Idempotent: harmless if nothing matches.
-    """
-    from sqlalchemy import or_
-
-    candidates = (
-        db.query(ModelBuilderDocument)
-        .filter(
-            or_(
-                ModelBuilderDocument.name == "AI-Generated Model",
-                ModelBuilderDocument.name == "Untitled Model",
+        if project is None:
+            project = project_service.create_seeded(
+                db,
+                org_id=org.id,
+                user_id=admin_user.id,
+                name=name,
+                problem_json=problem,
+                source_type="blank",
+                auto_commit_summary="First version",
             )
+            print(f"  Created studio model: {name}")
+        versions[name] = (
+            db.query(ModelProjectVersion)
+            .filter(ModelProjectVersion.model_project_id == project.id)
+            .order_by(ModelProjectVersion.sequence)
+            .first()
         )
-        .all()
-    )
-
-    org_stats: dict[str, dict[str, int]] = {}  # org_id -> {reason: count}
-    to_delete: list[ModelBuilderDocument] = []
-
-    for doc in candidates:
-        reason: str | None = None
-        if doc.name == "AI-Generated Model":
-            reason = "AI-Generated Model"
-        elif doc.name == "Untitled Model" and _is_empty_canvas(doc.canvas_json):
-            reason = "Untitled Model (empty)"
-
-        if reason:
-            to_delete.append(doc)
-            org_id = doc.organization_id
-            if org_id not in org_stats:
-                org_stats[org_id] = {}
-            org_stats[org_id][reason] = org_stats[org_id].get(reason, 0) + 1
-
-    org_names: dict[str, str] = {}
-    if org_stats:
-        org_ids = list(org_stats.keys())
-        orgs = db.query(Organization).filter(Organization.id.in_(org_ids)).all()
-        org_names = {o.id: o.name for o in orgs}
-
-    for doc in to_delete:
-        db.delete(doc)
-    if to_delete:
-        db.flush()
-
-    total = len(to_delete)
-    if total == 0:
-        print("  No leftover test documents found")
-    else:
-        print(f"  Deleted {total} leftover test document(s):")
-        for org_id, reasons in org_stats.items():
-            org_label = org_names.get(org_id, org_id)
-            for reason, count in reasons.items():
-                print(f"    - {org_label}: {count}x {reason}")
-
-    return total
+    return versions
 
 
 DEMO_TRIGGERS = [
@@ -994,7 +735,7 @@ DEMO_TRIGGERS = [
             "data warehouse and re-optimises the portfolio allocation to stay within "
             "the target risk budget. Results are posted to Slack via the webhook."
         ),
-        "doc_index": 0,
+        "model": "Portfolio Rebalancer",
         "webhook_url": "https://hooks.slack.com/services/T0XXX/B0XXX/portfolio-alerts",
         "is_enabled": True,
     },
@@ -1005,7 +746,7 @@ DEMO_TRIGGERS = [
             "and supplier lead times, then re-solves the supply chain network to "
             "minimise logistics cost. The optimal plan is pushed to the ERP webhook."
         ),
-        "doc_index": 1,
+        "model": "Supply Chain Optimizer",
         "webhook_url": "https://erp.example.com/api/webhooks/supply-plan",
         "is_enabled": True,
     },
@@ -1016,7 +757,7 @@ DEMO_TRIGGERS = [
             "model with extreme market conditions. Disabled by default — enable and "
             "fire via API when needed."
         ),
-        "doc_index": 0,
+        "model": "Portfolio Rebalancer",
         "webhook_url": "https://monitoring.example.com/webhooks/stress-results",
         "is_enabled": False,
     },
@@ -1027,14 +768,10 @@ def _create_triggers(
     db: Session,
     org: Organization,
     admin_user: User,
-    builder_docs: list[ModelBuilderDocument],
+    versions: dict[str, ModelProjectVersion],
 ) -> None:
-    """Create representative triggers linked to builder documents."""
+    """Create representative triggers on the studio models."""
     for spec in DEMO_TRIGGERS:
-        if spec["doc_index"] >= len(builder_docs):
-            print(f"  WARNING: Not enough builder docs for trigger '{spec['name']}'")
-            continue
-
         existing = (
             db.query(SolveTrigger)
             .filter(
@@ -1047,22 +784,7 @@ def _create_triggers(
             print(f"  Trigger '{spec['name']}' already exists")
             continue
 
-        document = builder_docs[spec["doc_index"]]
-
-        # Triggers require a pinned version snapshot.
-        version = ModelVersion(
-            id=generate_id("ver_"),
-            document_id=document.id,
-            organization_id=org.id,
-            canvas_json=document.canvas_json,
-            model_json=document.model_json,
-            change_summary=f"Version for trigger: {spec['name']}",
-            is_named=True,
-            version_name="v1.0",
-            sequence=1,
-        )
-        db.add(version)
-        db.flush()
+        version = versions[spec["model"]]
 
         secret_plaintext = secrets.token_hex(32)
         secret_hash = hashlib.sha256(secret_plaintext.encode()).hexdigest()
@@ -1073,8 +795,8 @@ def _create_triggers(
             created_by=admin_user.id,
             name=spec["name"],
             description=spec["description"],
-            document_id=document.id,
-            version_id=version.id,
+            model_project_id=version.model_project_id,
+            model_project_version_id=version.id,
             trigger_secret=secret_hash,
             webhook_url=spec["webhook_url"],
             is_enabled=spec["is_enabled"],
@@ -1094,12 +816,12 @@ def seed_demo() -> None:
         print("\nJAOT demo seed - showcase environment")
         print("=" * 52)
 
-        print("\n[1/10] Organization")
+        print("\n[1/9] Organization")
         org, org_created = _get_or_create_org(db)
         if not org_created:
             print(f"  Organization '{org.name}' already exists ({org.id})")
 
-        print("\n[2/10] Users")
+        print("\n[2/9] Users")
         users: list[User] = []
         for user_spec in DEMO_USERS:
             user, _ = _get_or_create_user(
@@ -1114,29 +836,26 @@ def seed_demo() -> None:
 
         admin_user = users[0]
 
-        print("\n[3/10] API Key")
+        print("\n[3/9] API Key")
         api_key_plaintext = _ensure_api_key(db, admin_user, org)
 
-        print("\n[4/10] Catalog Model Activation")
+        print("\n[4/9] Catalog Model Activation")
         org_models = _adopt_marketplace_models(db, org, DEMO_CATALOG_IDS)
 
-        print("\n[5/10] Execution Records")
+        print("\n[5/9] Execution Records")
         _build_execution_records(db, org, org_models, admin_user)
 
-        print("\n[6/10] Marketplace Reviews")
+        print("\n[6/9] Marketplace Reviews")
         _create_reviews(db, org, users, DEMO_CATALOG_IDS)
 
-        print("\n[7/10] Workspace")
+        print("\n[7/9] Workspace")
         _create_workspace(db, org, users)
 
-        print("\n[8/10] Builder Documents")
-        builder_docs = _create_builder_documents(db, org, admin_user)
+        print("\n[8/9] Studio Models")
+        versions = _create_studio_models(db, org, admin_user)
 
-        print("\n[9/10] Cleanup")
-        _cleanup_test_builder_documents(db)
-
-        print("\n[10/10] Triggers")
-        _create_triggers(db, org, admin_user, builder_docs)
+        print("\n[9/9] Triggers")
+        _create_triggers(db, org, admin_user, versions)
 
         db.commit()
 

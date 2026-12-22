@@ -54,7 +54,7 @@ export function NodePalette() {
   const hasObjective = nodes.some((n) => n.type === "objective");
 
   return (
-    <div className="w-48 border-r bg-background flex flex-col py-3 shrink-0" data-onboarding-target="palette">
+    <div className="w-48 border-r bg-background flex flex-col py-3 shrink-0">
       <div className="px-3 mb-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {t("palette.title")}

@@ -54,16 +54,16 @@ def test_pass_identical_404_details():
     # Must not raise
     assert_cross_tenant_404_anti_oracle(
         client,
-        endpoint_template="/api/v2/builder/{id}",
-        cross_tenant_resource_id="bld_real_in_other_org",
-        nonexistent_id="bld_does_not_exist_anywhere",
+        endpoint_template="/api/v2/projects/{id}",
+        cross_tenant_resource_id="mp_real_in_other_org",
+        nonexistent_id="mp_does_not_exist_anywhere",
     )
 
     assert client.get.call_count == 2
     paths = [call.args[0] for call in client.get.call_args_list]
     assert paths == [
-        "/api/v2/builder/bld_real_in_other_org",
-        "/api/v2/builder/bld_does_not_exist_anywhere",
+        "/api/v2/projects/mp_real_in_other_org",
+        "/api/v2/projects/mp_does_not_exist_anywhere",
     ]
 
 
@@ -80,9 +80,9 @@ def test_fail_cross_tenant_not_404():
     with pytest.raises(AssertionError, match="cross-tenant GET .* must 404"):
         assert_cross_tenant_404_anti_oracle(
             client,
-            endpoint_template="/api/v2/builder/{id}",
-            cross_tenant_resource_id="bld_real_in_other_org",
-            nonexistent_id="bld_does_not_exist_anywhere",
+            endpoint_template="/api/v2/projects/{id}",
+            cross_tenant_resource_id="mp_real_in_other_org",
+            nonexistent_id="mp_does_not_exist_anywhere",
         )
 
 
@@ -100,9 +100,9 @@ def test_fail_nonexistent_not_404():
     with pytest.raises(AssertionError, match="nonexistent GET .* must 404"):
         assert_cross_tenant_404_anti_oracle(
             client,
-            endpoint_template="/api/v2/builder/{id}",
-            cross_tenant_resource_id="bld_real_in_other_org",
-            nonexistent_id="bld_does_not_exist_anywhere",
+            endpoint_template="/api/v2/projects/{id}",
+            cross_tenant_resource_id="mp_real_in_other_org",
+            nonexistent_id="mp_does_not_exist_anywhere",
         )
 
 
@@ -119,9 +119,9 @@ def test_fail_details_differ():
     with pytest.raises(AssertionError, match="Anti-oracle violation"):
         assert_cross_tenant_404_anti_oracle(
             client,
-            endpoint_template="/api/v2/builder/{id}",
-            cross_tenant_resource_id="bld_real_in_other_org",
-            nonexistent_id="bld_does_not_exist_anywhere",
+            endpoint_template="/api/v2/projects/{id}",
+            cross_tenant_resource_id="mp_real_in_other_org",
+            nonexistent_id="mp_does_not_exist_anywhere",
         )
 
 
@@ -220,8 +220,8 @@ def test_write_variant_rejects_unknown_method():
         assert_cross_tenant_404_anti_oracle_write(
             client,
             method="get",  # not a write method
-            endpoint_template="/api/v2/builder/{id}",
-            cross_tenant_resource_id="bld_x",
+            endpoint_template="/api/v2/projects/{id}",
+            cross_tenant_resource_id="mp_x",
         )
 
 

@@ -1,7 +1,7 @@
 """ModelProject service — create, draft, commit, restore, diff, list, archive.
 
-All functions take a SQLAlchemy Session and have no FastAPI context (same pattern
-as ``version_service.py``). Every query filters ``organization_id`` for tenancy.
+All functions take a SQLAlchemy Session and have no FastAPI context.
+Every query filters ``organization_id`` for tenancy.
 """
 
 import hashlib

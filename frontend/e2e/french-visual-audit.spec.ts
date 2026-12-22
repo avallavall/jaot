@@ -416,66 +416,15 @@ test("Group 3: Solve pages (FR)", async ({ page }) => {
 });
 
 /* ------------------------------------------------------------------ */
-/* Group 4: Builder (demo critical! + visual editor)                   */
+/* Group 4: Studio (demo critical!)                                    */
 /* ------------------------------------------------------------------ */
 
-test("Group 4: Builder pages (FR)", async ({ page }) => {
+test("Group 4: Studio pages (FR)", async ({ page }) => {
   await loginAsAdmin(page);
 
-  await auditPage(page, "/builder", "builder", "Builder Home", "01-home.png");
-
-  const documentId = await extractFirstId(
-    page,
-    "/builder",
-    /\/builder\/([a-f0-9-]+)(?!\/(ai-assistant|templates))/
-  );
-
-  if (documentId) {
-    await auditPage(
-      page,
-      `/builder/${documentId}`,
-      "builder",
-      "Visual Editor",
-      "02-visual-editor.png"
-    );
-    await auditPage(
-      page,
-      `/builder/${documentId}/chat`,
-      "builder",
-      "Editor Chat",
-      "03-editor-chat.png"
-    );
-  }
-
-  await auditPage(
-    page,
-    "/builder/ai-assistant",
-    "builder",
-    "AI Assistant",
-    "04-ai-assistant.png"
-  );
-  await auditPage(
-    page,
-    "/builder/templates",
-    "builder",
-    "Templates",
-    "05-templates.png"
-  );
-
-  const templateId = await extractFirstId(
-    page,
-    "/builder/templates",
-    /\/builder\/templates\/([a-f0-9-]+)/
-  );
-  if (templateId) {
-    await auditPage(
-      page,
-      `/builder/templates/${templateId}`,
-      "builder",
-      "Template Detail",
-      "06-template-detail.png"
-    );
-  }
+  await auditPage(page, "/studio", "studio", "My Models", "01-home.png");
+  await auditPage(page, "/studio/new", "studio", "Launcher", "02-launcher.png");
+  await auditPage(page, "/studio/templates", "studio", "Templates", "03-templates.png");
 });
 
 /* ------------------------------------------------------------------ */

@@ -140,29 +140,6 @@ def test_delete_admin_users_returns_404_for_nonexistent_id(admin_client):
     assert resp.status_code == 404
 
 
-def test_delete_builder_document_returns_404_for_nonexistent_id(authenticated_client):
-    """SC3 (cell #15, owner=PLAN_05): DELETE /api/v2/builder/{document_id} -> 404.
-
-    Reclassified from 422 to 404: ``delete_document`` (app/api/v2/builder.py:175)
-    takes only a path id and no Pydantic-validated body.
-    """
-    resp = authenticated_client.delete("/api/v2/builder/doc_does_not_exist")
-    assert resp.status_code == 404
-
-
-def test_patch_builder_version_returns_422_for_malformed_body(authenticated_client):
-    """SC3 (cell #16, owner=PLAN_05): PATCH builder version -> 422.
-
-    ``update_version`` at app/api/v2/versions.py:123 accepts a body schema.
-    A malformed body (wrong field type) triggers Pydantic 422.
-    """
-    resp = authenticated_client.patch(
-        "/api/v2/builder/doc_does_not_exist/versions/ver_does_not_exist",
-        json={"name": 12345},
-    )
-    assert resp.status_code == 422
-
-
 def test_delete_keys_returns_404_for_nonexistent_id(authenticated_client):
     """SC3 (cell #17, owner=PLAN_05): DELETE /api/v2/keys/{key_id} -> 404.
 

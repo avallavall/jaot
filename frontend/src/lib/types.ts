@@ -58,15 +58,6 @@ export type {
 } from "./generated/api";
 
 export type {
-  BuilderDocumentUpdate,
-} from "./generated/api";
-
-export type {
-  ModelVersionListItem,
-  ModelVersionResponse as ModelVersion,
-} from "./generated/api";
-
-export type {
   OverrideFieldSchema as OverrideField,
   ScheduleCreateRequest,
   ScheduleUpdateRequest,
@@ -958,25 +949,6 @@ export interface ModelStats {
   content_hash: string;
 }
 
-export interface BuilderDocument {
-  id: string;
-  organization_id: string;
-  created_by: string | null;
-  name: string;
-  canvas_json: Record<string, unknown>;
-  model_json: Record<string, unknown> | null;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface BuilderDocumentListItem {
-  id: string;
-  name: string;
-  created_at: string;
-  updated_at: string;
-}
-
 export interface AdminStats {
   organizations: { total: number; active: number };
   users: { total: number; active: number };
@@ -1082,17 +1054,9 @@ export interface TriggerRun {
 export interface CreateTriggerRequest {
   name: string;
   description?: string;
-  /**
-   * A trigger fires one model, pinned to one immutable version. Send EITHER the
-   * builder pair (document_id + version_id) or the studio pair
-   * (model_project_id + model_project_version_id) — the server rejects both and
-   * neither. New triggers use the studio pair; the builder pair remains only for
-   * the ones created before the studio could be automated at all.
-   */
-  document_id?: string;
-  version_id?: string;
-  model_project_id?: string;
-  model_project_version_id?: string;
+  /** A trigger fires one model, pinned to one of its committed versions. */
+  model_project_id: string;
+  model_project_version_id: string;
   override_schema?: _OverrideField[];
   solver_name?: string | null;
   webhook_url: string;

@@ -3,11 +3,9 @@
 // SolveResultsDrawer — Displays optimization results after solve
 // Uses a right-side panel (Dialog-based sheet pattern)
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { SolveResult } from "@/lib/types";
-import { SensitivityTab } from "@/components/solve/SensitivityTab";
 import { SolverDisclaimer } from "@/components/legal/SolverDisclaimer";
-import { HelpTooltip } from "@/components/ui/help-tooltip";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { ArrowRight } from "lucide-react";
@@ -17,10 +15,9 @@ interface SolveResultsDrawerProps {
   result: SolveResult | null;
   isOpen: boolean;
   onClose: () => void;
-  /** When set (the studio), the drawer is a lightweight summary that links out
-   * to the full execution-detail page instead of cramming the whole variable
-   * table and sensitivity into a 24rem sheet (A5). Omitted elsewhere → full view. */
-  executionId?: string | null;
+  /** The saved run. Null until the server has answered with its id: the summary
+   * then shows without the link to the full results. */
+  executionId: string | null;
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -65,11 +62,7 @@ function StatusExplanation({ status }: { status: string }) {
 
 export function SolveResultsDrawer({ result, isOpen, onClose, executionId }: SolveResultsDrawerProps) {
   const t = useTranslations("builder");
-  const tExplorer = useTranslations("solve.explorer");
-  const tHelp = useTranslations("solve.helpTooltips");
   const drawerRef = useRef<HTMLDivElement>(null);
-  // Default ON (owner ask 2026-07-16): the assignment table hides zero rows.
-  const [nonZeroOnly, setNonZeroOnly] = useState(true);
 
   // Close on Escape key
   useEffect(() => {
@@ -80,16 +73,10 @@ export function SolveResultsDrawer({ result, isOpen, onClose, executionId }: Sol
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  const shownVariables = useMemo(() => {
-    const all = result?.variables ?? [];
-    return nonZeroOnly ? all.filter((v) => Math.abs(Number(v.value)) > 1e-9) : all;
-  }, [result, nonZeroOnly]);
-
   if (!isOpen || !result) return null;
 
   const allVariables = result.variables ?? [];
   const hasVariables = allVariables.length > 0;
-  const zerosHidden = allVariables.length - shownVariables.length;
   const nonZeroCount = allVariables.filter((v) => Math.abs(Number(v.value)) > 1e-9).length;
   // A run stopped by its time limit can hold a plan, and the explanation above
   // says "the result shown is the best solution found so far". Gating on
@@ -153,10 +140,8 @@ export function SolveResultsDrawer({ result, isOpen, onClose, executionId }: Sol
             </div>
           )}
 
-          {/* Studio (executionId set): a lightweight summary that links to the full
-              execution-detail page — status + objective + a variable count + CTA —
-              instead of cramming hundreds of rows and the sensitivity table into a
-              narrow sheet (A5). The heavy blocks below are gated to the full view. */}
+          {/* A summary that links to the page of the run, instead of cramming
+              hundreds of rows and the sensitivity table into a narrow sheet. */}
           {executionId && isSuccess && (
             <div className="space-y-3">
               {hasVariables && (
@@ -172,57 +157,6 @@ export function SolveResultsDrawer({ result, isOpen, onClose, executionId }: Sol
                 {t("results.viewFullResults")}
                 <ArrowRight className="h-4 w-4" />
               </Link>
-            </div>
-          )}
-
-          {!executionId && isSuccess && hasVariables && (
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
-                  {t("results.variableAssignments")}
-                </p>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={nonZeroOnly}
-                    onChange={(e) => setNonZeroOnly(e.target.checked)}
-                    className="accent-primary w-3.5 h-3.5"
-                    data-testid="drawer-nonzero-toggle"
-                  />
-                  <span className="text-xs text-muted-foreground normal-case whitespace-nowrap">
-                    {tExplorer("nonZeroOnly")}
-                  </span>
-                </label>
-              </div>
-              <div className="border rounded-md overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-muted/50">
-                      <th className="text-left px-3 py-2 font-medium text-muted-foreground">{t("results.variable")}</th>
-                      <th className="text-right px-3 py-2 font-medium text-muted-foreground">{t("results.value")}</th>
-                      <th className="text-right px-3 py-2 font-medium text-muted-foreground">{t("results.type")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shownVariables.map((v, i) => (
-                      <tr key={v.name} className={i % 2 === 0 ? "" : "bg-muted/20"}>
-                        <td className="px-3 py-2 font-mono font-medium">{v.name}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">
-                          {typeof v.value === "number" ? v.value.toFixed(4) : String(v.value)}
-                        </td>
-                        <td className="px-3 py-2 text-right">
-                          <span className="text-xs text-muted-foreground">{v.type}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {zerosHidden > 0 && (
-                <p className="text-xs text-muted-foreground mt-1.5">
-                  {tExplorer("zerosHiddenNote", { count: zerosHidden })}
-                </p>
-              )}
             </div>
           )}
 
@@ -252,27 +186,6 @@ export function SolveResultsDrawer({ result, isOpen, onClose, executionId }: Sol
             <div className="p-3 bg-[var(--status-error-bg)] border border-[var(--status-error-border)] rounded-md">
               <p className="text-xs font-medium text-[var(--status-error-text)] mb-1">{t("results.errorDetails")}</p>
               <p className="text-xs text-[var(--status-error-text)] font-mono break-all">{result.error_message}</p>
-            </div>
-          )}
-
-          {!executionId && (
-            <div className="space-y-2">
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium flex items-center gap-1.5">
-                {t("results.sensitivityAnalysis")}
-                <HelpTooltip content={tHelp("sensitivityAnalysis")} side="right" size={13} />
-              </p>
-              {result.sensitivity ? (
-                <SensitivityTab sensitivity={result.sensitivity} />
-              ) : (
-                <div className="p-3 bg-muted/50 rounded-lg border border-dashed">
-                  <p className="text-sm text-muted-foreground">
-                    {t("results.sensitivityUnavailable")}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {t("results.sensitivityNote")}
-                  </p>
-                </div>
-              )}
             </div>
           )}
 

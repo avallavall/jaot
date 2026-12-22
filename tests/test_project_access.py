@@ -25,10 +25,8 @@ from sqlalchemy.orm import Session
 from app.api.v2._access import ARCHIVED_DETAIL
 from app.domains.solver.tasks.comparison_tasks import run_solver_comparison
 from app.models import Organization, User
-from app.models.builder_document import ModelBuilderDocument
 from app.models.llm_conversation import LLMConversation
 from app.models.model_project import ModelProject, ModelProjectDataset, ModelProjectVersion
-from app.models.model_version import ModelVersion
 from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
 from app.services.auth.api_key_service import APIKeyService
 from app.services.platform_settings_service import PlatformSettingsService
@@ -386,40 +384,8 @@ class TestTheWorkspaceOfATrigger:
         return other
 
     @staticmethod
-    def _builder_document(team: Team) -> dict[str, str]:
-        now = utcnow()
-        document = ModelBuilderDocument(
-            id=generate_id("bld_"),
-            organization_id=team.org.id,
-            created_by=team.people["owner"].id,
-            name="Drawn on the canvas",
-            canvas_json={"nodes": [], "edges": []},
-            model_json=MODEL,
-            is_active=True,
-            created_at=now,
-            updated_at=now,
-        )
-        team.db.add(document)
-        team.db.flush()
-        version = ModelVersion(
-            id=generate_id("ver_"),
-            document_id=document.id,
-            organization_id=team.org.id,
-            canvas_json={"nodes": [], "edges": []},
-            change_summary="Initial version",
-            is_named=True,
-            version_name="v1",
-            sequence=1,
-            created_at=now,
-        )
-        team.db.add(version)
-        team.db.commit()
-        return {"document_id": document.id, "version_id": version.id}
-
-    def _open_model(self, team: Team, source: str) -> dict[str, str]:
+    def _open_model(team: Team) -> dict[str, str]:
         """A model the whole organization can open, as the body of a trigger names it."""
-        if source == "document":
-            return self._builder_document(team)
         project = _project(team.db, team.org, None)
         version = _version(team.db, project, 1)
         team.db.commit()
@@ -466,46 +432,22 @@ class TestTheWorkspaceOfATrigger:
         assert res.status_code == 422, res.text
         assert team.as_("owner").get("/api/v2/triggers/").json() == []
 
-    @pytest.mark.parametrize("source", ["project", "document"])
-    @pytest.mark.parametrize("stray", ["the model", "its version"])
-    def test_an_id_of_a_second_model_is_refused(self, team, source, stray):
-        """Only one of the two would be checked, and the other one could be what fires.
-
-        A builder document of your own plus the id of a version you cannot open
-        made a trigger that solved that version, in any organization.
-        """
-        other = self._builder_document(team) if source == "project" else self._filed_model(team)
-        stray_id = dict([list(other.items())[0 if stray == "the model" else 1]])
-        res = self._create(team, "outsider", self._open_model(team, source), **stray_id)
-        assert res.status_code == 422, res.text
-        assert team.as_("owner").get("/api/v2/triggers/").json() == []
-
-    @pytest.mark.parametrize("source", ["project", "document"])
-    def test_a_model_in_none_can_be_fired_from_one(self, team, source):
-        res = self._create(
-            team, "editor", self._open_model(team, source), workspace_id=team.workspace.id
-        )
+    def test_a_model_in_none_can_be_fired_from_one(self, team):
+        res = self._create(team, "editor", self._open_model(team), workspace_id=team.workspace.id)
         assert res.status_code == 201, res.text
         assert res.json()["workspace_id"] == team.workspace.id
 
-    @pytest.mark.parametrize("source", ["project", "document"])
     @pytest.mark.parametrize("who", ["outsider", "viewer", "solver"])
-    def test_filing_a_trigger_in_a_workspace_takes_an_editor_of_it(self, team, source, who):
-        res = self._create(
-            team, who, self._open_model(team, source), workspace_id=team.workspace.id
-        )
+    def test_filing_a_trigger_in_a_workspace_takes_an_editor_of_it(self, team, who):
+        res = self._create(team, who, self._open_model(team), workspace_id=team.workspace.id)
         _refused(res, who, needs="editor")
 
-    @pytest.mark.parametrize("source", ["project", "document"])
-    def test_one_the_organization_does_not_have_is_not_found(self, team, source):
-        res = self._create(
-            team, "owner", self._open_model(team, source), workspace_id="wks_somebody_else"
-        )
+    def test_one_the_organization_does_not_have_is_not_found(self, team):
+        res = self._create(team, "owner", self._open_model(team), workspace_id="wks_somebody_else")
         assert res.status_code == 404, res.text
 
-    @pytest.mark.parametrize("source", ["project", "document"])
-    def test_a_model_in_none_leaves_its_trigger_in_none(self, team, source):
-        res = self._create(team, "outsider", self._open_model(team, source))
+    def test_a_model_in_none_leaves_its_trigger_in_none(self, team):
+        res = self._create(team, "outsider", self._open_model(team))
         assert res.status_code == 201, res.text
         assert res.json()["workspace_id"] is None
 

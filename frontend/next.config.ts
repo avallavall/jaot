@@ -41,6 +41,25 @@ const nextConfig: NextConfig = {
     config.resolve.alias["@content"] = path.resolve(process.cwd(), "content");
     return config;
   },
+  // The old visual builder. Its addresses live on in bookmarks and in saved
+  // runs, so each one opens the studio page that took its place. The template
+  // ones carried the catalog id, `official_knapsack`; the gallery finds a card by
+  // the id without the prefix.
+  async redirects() {
+    return ["", "/:locale(en|es|ca|fr|de)"].flatMap((source) => {
+      const target = source && "/:locale";
+      return [
+        ["/builder/templates/official_:id", "/studio/templates?q=:id"],
+        ["/builder/templates/:id", "/studio/templates?q=:id"],
+        ["/builder/templates", "/studio/templates"],
+        ["/builder/:path*", "/studio"],
+      ].map(([from, to]) => ({
+        source: `${source}${from}`,
+        destination: `${target}${to}`,
+        permanent: true,
+      }));
+    });
+  },
   async rewrites() {
     const apiUrl =
       process.env.API_PROXY_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001";

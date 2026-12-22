@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { seedBuilderDocument, deleteBuilderDocument } from "./helpers/builder";
+import { createBlankProject, deleteProject } from "./helpers/studio-project";
+import { interceptGuidanceApi } from "./helpers/dismiss-wizard";
 
 /**
  * E2E tests for the auto-generating Breadcrumbs component.
@@ -9,7 +10,7 @@ import { seedBuilderDocument, deleteBuilderDocument } from "./helpers/builder";
  * mocking. See plan 11-05 (P11-REFACTOR-10).
  *
  * Covers visibility (hidden on top-level, shown on nested), navigation,
- * ARIA accessibility, and builder canvas regression.
+ * ARIA accessibility, and the studio workspace, which fills the screen.
  */
 
 test.describe("Breadcrumbs Visibility", () => {
@@ -160,36 +161,25 @@ test.describe("Breadcrumbs Accessibility", () => {
   });
 });
 
-test.describe("Builder Canvas Regression", () => {
-  test("no breadcrumbs on /builder (top-level, sidebar layout)", async ({ page }) => {
-    await page.goto("/builder");
-    await page.waitForSelector("aside", { timeout: 15_000 });
-    const breadcrumbNav = page.locator('nav[aria-label="Breadcrumb"]');
-    await expect(breadcrumbNav).not.toBeVisible();
-  });
-
-  test("breadcrumbs visible on /builder/templates (nested, sidebar layout)", async ({ page }) => {
-    await page.goto("/builder/templates");
+test.describe("Studio pages", () => {
+  test("breadcrumbs visible on /studio/templates (nested, sidebar layout)", async ({ page }) => {
+    await page.goto("/studio/templates");
     await page.waitForSelector("aside", { timeout: 15_000 });
     const breadcrumbNav = page.locator('nav[aria-label="Breadcrumb"]');
     await expect(breadcrumbNav).toBeVisible();
-    await expect(breadcrumbNav.getByText("Builder")).toBeVisible();
+    await expect(breadcrumbNav.getByText("Studio")).toBeVisible();
     await expect(breadcrumbNav.getByText("Templates")).toBeVisible();
   });
 
-  test("/builder/<doc_id> is full-screen canvas (no sidebar)", async ({ page }) => {
-    const { id: docId } = await seedBuilderDocument(page, "E2E breadcrumbs canvas regression");
+  test("a model opens full-screen, with no breadcrumbs over the canvas", async ({ page }) => {
+    await interceptGuidanceApi(page);
+    const projectId = await createBlankProject(page);
 
     try {
-      await page.goto(`/builder/${docId}`);
-      const sidebar = page.locator("aside");
-      await expect(sidebar).not.toBeVisible({ timeout: 10_000 });
-
-      // WorkspaceBreadcrumb escape route stays visible on canvas pages; the new Breadcrumbs does not.
-      const mainContent = page.locator("#main-content");
-      await expect(mainContent).toBeVisible();
+      await expect(page.getByTestId("studio-name-input")).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('nav[aria-label="Breadcrumb"]')).toHaveCount(0);
     } finally {
-      await deleteBuilderDocument(page, docId);
+      await deleteProject(page, projectId);
     }
   });
 });

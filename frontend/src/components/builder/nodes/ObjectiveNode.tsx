@@ -46,7 +46,6 @@ export function ObjectiveNode({ id, data, selected }: NodeProps<Node<ObjectiveNo
 
   return (
     <div
-      data-onboarding-target="objective"
       className={`
         min-w-44 border border-t-[3px] bg-[var(--node-objective-bg)] shadow-sm px-3 py-2 transition-colors
         ${selected ? "border-[var(--node-objective-selected)]" : "border-[var(--node-objective)]"}

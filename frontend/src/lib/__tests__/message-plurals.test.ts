@@ -29,11 +29,6 @@ const COUNTED: Record<string, [one: Values, many: Values]> = {
   ],
   "common.filters.filtersActive": [{ count: 1 }, { count: 2 }],
   "public.exactAnalysis.units": [{ count: 1 }, { count: 1200 }],
-  "builder.list.daysAgo": [{ count: 1 }, { count: 2 }],
-  "builder.list.importSuccess": [{ count: 1 }, { count: 2 }],
-  "builder.toolbar.importSuccess": [{ count: 1 }, { count: 2 }],
-  "builder.templates.solves": [{ count: 1 }, { count: 2 }],
-  "builder.llm.formulation.subjectTo": [{ count: 1 }, { count: 2 }],
   "builder.llm.attachment.chars": [{ count: 1 }, { count: 4096 }],
   "builder.llm.attachment.estimatedTokens": [{ count: 1 }, { count: 4096 }],
   "admin.settings.settingsCount": [{ count: 1 }, { count: 2 }],
@@ -93,8 +88,8 @@ describe.each(Object.keys(LOCALES) as (keyof typeof LOCALES)[])("counts in %s", 
 });
 
 it("says it right in English and Spanish", () => {
-  expect(format("en", "builder.list.daysAgo", { count: 1 })).toBe("1 day ago");
-  expect(format("es", "builder.list.daysAgo", { count: 1 })).toBe("hace 1 día");
+  expect(format("en", "common.filters.filtersActive", { count: 1 })).toBe("1 filter active");
+  expect(format("es", "common.filters.filtersActive", { count: 1 })).toBe("1 filtro activo");
   expect(format("es", "solve.execution.exactAnalysis.bindingSummary", { binding: 1, total: 3 })).toBe(
     "1 de 3 restricciones es activa en esta solución (sin holgura).",
   );

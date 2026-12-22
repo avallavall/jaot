@@ -127,21 +127,6 @@ test.describe("Accessibility - Authenticated Pages", () => {
     await interceptGuidanceApi(page);
   });
 
-  test("builder page has no critical or serious a11y violations", async ({
-    page,
-  }) => {
-    await page.goto("/builder");
-    await page.waitForLoadState("domcontentloaded");
-
-    // Wait for the main content to render (heading or main area)
-    await page
-      .getByRole("heading")
-      .first()
-      .waitFor({ state: "visible", timeout: 15_000 });
-
-    await assertAccessible(page);
-  });
-
   test("studio page has no critical or serious a11y violations", async ({
     page,
   }) => {

@@ -86,3 +86,17 @@ export async function seedDraft(page: Page, projectId: string): Promise<void> {
   });
   await expect(put, `seed draft failed: ${put.status()}`).toBeOK();
 }
+
+/** Commit the seeded draft; returns the id of the version. Triggers pin one. */
+export async function commitVersion(page: Page, projectId: string): Promise<string> {
+  const resp = await page.request.post(`/api/v2/projects/${projectId}/commit`, {
+    data: { summary: "Seeded by an E2E spec" },
+  });
+  await expect(resp, `commit failed: ${resp.status()}`).toBeOK();
+  return ((await resp.json()) as { id: string }).id;
+}
+
+/** Best-effort teardown. A failed delete is not a failure of the test. */
+export async function deleteProject(page: Page, projectId: string): Promise<void> {
+  await page.request.delete(`/api/v2/projects/${projectId}`).catch(() => {});
+}

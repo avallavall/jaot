@@ -1,7 +1,8 @@
-"""Tests for version-pinned trigger solving (SCHED-02).
+"""Triggers pinned to a version of a document of the old visual builder (SCHED-02).
 
-Verifies that ModelVersion snapshots model_json at checkpoint time and that
-trigger_solve_task uses version.model_json instead of querying the document.
+The builder is gone and no new one can be made. The ones an installation already
+has still fire: trigger_solve_task solves the model of the pinned version, not
+what the document says today.
 """
 
 from unittest.mock import MagicMock, patch
@@ -10,7 +11,6 @@ import pytest
 
 from app.models.builder_document import ModelBuilderDocument
 from app.models.model_version import ModelVersion
-from app.services import version_service
 from app.shared.utils.datetime_helpers import utcnow
 from app.shared.utils.id_generator import generate_id
 
@@ -87,44 +87,6 @@ class TestModelVersionModelJson:
         db_session.refresh(version)
 
         assert version.model_json is None
-
-
-class TestCheckpointStoresModelJson:
-    """create_checkpoint() stores model_json when passed."""
-
-    def test_create_checkpoint_stores_model_json(self, db_session, test_document):
-        """create_checkpoint() should store model_json when passed."""
-        model_json = {"variables": [{"name": "y"}]}
-        version = version_service.create_checkpoint(
-            db=db_session,
-            document=test_document,
-            canvas_json={"nodes": [{"id": "n2", "data": {"label": "Y"}}], "edges": []},
-            prev_canvas_json=None,
-            model_json=model_json,
-        )
-        assert version.model_json == model_json
-
-    def test_create_checkpoint_model_json_none_when_not_passed(self, db_session, test_document):
-        """create_checkpoint() stores model_json=None when not passed (backward compat)."""
-        version = version_service.create_checkpoint(
-            db=db_session,
-            document=test_document,
-            canvas_json={"nodes": [{"id": "n3", "data": {"label": "Z"}}], "edges": []},
-            prev_canvas_json=None,
-        )
-        assert version.model_json is None
-
-    def test_checkpoint_model_json_matches_document(self, db_session, test_document):
-        """model_json value matches the document's model_json at checkpoint time."""
-        doc_model_json = test_document.model_json
-        version = version_service.create_checkpoint(
-            db=db_session,
-            document=test_document,
-            canvas_json={"nodes": [{"id": "n4", "data": {"label": "W"}}], "edges": []},
-            prev_canvas_json=None,
-            model_json=doc_model_json,
-        )
-        assert version.model_json == doc_model_json
 
 
 class TestTriggerSolveUsesVersionModelJson:
@@ -381,54 +343,3 @@ class TestTriggerSolveFallback:
 
             # Should contain canvas data as fallback
             assert "canvas" in captured_base["value"]
-
-
-class TestVersionResponseIncludesModelJson:
-    """Version API response includes model_json field."""
-
-    def test_get_version_includes_model_json(
-        self, authenticated_client, db_session, test_organization, test_document
-    ):
-        """GET /api/v2/builder/{doc_id}/versions/{ver_id} response includes model_json."""
-        version = ModelVersion(
-            id=generate_id("ver_"),
-            document_id=test_document.id,
-            organization_id=test_organization.id,
-            canvas_json={"nodes": [], "edges": []},
-            change_summary="with model_json",
-            is_named=False,
-            sequence=1,
-            model_json={"variables": [{"name": "x"}]},
-            created_at=utcnow(),
-        )
-        db_session.add(version)
-        db_session.commit()
-
-        resp = authenticated_client.get(f"/api/v2/builder/{test_document.id}/versions/{version.id}")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert "model_json" in data
-        assert data["model_json"] == {"variables": [{"name": "x"}]}
-
-    def test_get_version_model_json_null_when_absent(
-        self, authenticated_client, db_session, test_organization, test_document
-    ):
-        """model_json is null in response when version has no model_json."""
-        version = ModelVersion(
-            id=generate_id("ver_"),
-            document_id=test_document.id,
-            organization_id=test_organization.id,
-            canvas_json={"nodes": [], "edges": []},
-            change_summary="no model_json",
-            is_named=False,
-            sequence=2,
-            created_at=utcnow(),
-        )
-        db_session.add(version)
-        db_session.commit()
-
-        resp = authenticated_client.get(f"/api/v2/builder/{test_document.id}/versions/{version.id}")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert "model_json" in data
-        assert data["model_json"] is None

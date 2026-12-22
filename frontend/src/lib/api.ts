@@ -35,11 +35,6 @@ import type {
   AdminListResponse,
   InputField,
   TemplateSummary,
-  BuilderDocument,
-  BuilderDocumentListItem,
-  BuilderDocumentUpdate,
-  ModelVersion,
-  ModelVersionListItem,
   ProjectRead,
   ProjectListItem,
   ProjectExecutionItem,
@@ -143,11 +138,6 @@ export type {
   AdminListResponse,
   InputField,
   TemplateSummary,
-  BuilderDocument,
-  BuilderDocumentListItem,
-  BuilderDocumentUpdate,
-  ModelVersion,
-  ModelVersionListItem,
   ProjectRead,
   ProjectListItem,
   ProjectExecutionItem,
@@ -925,12 +915,6 @@ export const api = {
   // P1.5 fusion: the legacy my-models CRUD is retired — the single model entity
   // is the ModelProject (listProjects/getProject/updateProject/archiveProject).
 
-  getCatalog(
-    params?: QueryParams,
-  ): Promise<PaginatedResponse<ModelCatalogItem>> {
-    return request("/api/v2/models/catalog", { params });
-  },
-
   getCatalogModel(modelId: string): Promise<ModelCatalogItem> {
     return request(`/api/v2/models/catalog/${modelId}`);
   },
@@ -1519,55 +1503,6 @@ export const api = {
     });
   },
 
-  createBuilderDocument(
-    name?: string,
-    workspaceId?: string,
-    signal?: AbortSignal,
-  ): Promise<BuilderDocument> {
-    return request("/api/v2/builder/", {
-      method: "POST",
-      body: JSON.stringify({ name: name ?? "Untitled Model" }),
-      params: workspaceId ? { workspace_id: workspaceId } : undefined,
-      signal,
-    });
-  },
-
-  listBuilderDocuments(
-    workspaceId?: string,
-  ): Promise<BuilderDocumentListItem[]> {
-    return request("/api/v2/builder/", {
-      params: workspaceId ? { workspace_id: workspaceId } : undefined,
-    });
-  },
-
-  getBuilderDocument(
-    id: string,
-    workspaceId?: string,
-  ): Promise<BuilderDocument> {
-    return request(`/api/v2/builder/${id}`, {
-      params: workspaceId ? { workspace_id: workspaceId } : undefined,
-    });
-  },
-
-  updateBuilderDocument(
-    id: string,
-    data: BuilderDocumentUpdate,
-    workspaceId?: string,
-  ): Promise<BuilderDocument> {
-    return request(`/api/v2/builder/${id}`, {
-      method: "PUT",
-      body: JSON.stringify(data),
-      params: workspaceId ? { workspace_id: workspaceId } : undefined,
-    });
-  },
-
-  deleteBuilderDocument(id: string, workspaceId?: string): Promise<void> {
-    return request(`/api/v2/builder/${id}`, {
-      method: "DELETE",
-      params: workspaceId ? { workspace_id: workspaceId } : undefined,
-    });
-  },
-
   // ── ModelProject (first-class model entity; P1e) ────────────────────────
   createProject(
     body: {
@@ -1892,23 +1827,6 @@ export const api = {
     });
   },
 
-  getTemplate(templateId: string): Promise<Record<string, unknown>> {
-    return request(`/api/v2/solve/templates/${templateId}`);
-  },
-
-  solveTemplate(
-    templateId: string,
-    input: Record<string, unknown>,
-    workspaceId?: string,
-  ): Promise<SolveResult> {
-    return request(`/api/v2/solve/templates/${templateId}/solve`, {
-      method: "POST",
-      body: JSON.stringify(input),
-      params: workspaceId ? { workspace_id: workspaceId } : undefined,
-      resolveAsync: true,
-    });
-  },
-
   previewModel(
     modelId: string,
     inputData: Record<string, unknown>,
@@ -1929,85 +1847,11 @@ export const api = {
     });
   },
 
-  listVersions(
-    documentId: string,
-    params?: { limit?: number; skip?: number },
-    workspaceId?: string,
-  ): Promise<ModelVersionListItem[]> {
-    // Trailing slash matches the backend collection route (@router.get("/")).
-    // Without it FastAPI issues a 307 redirect that downgrades https→http behind
-    // the proxy, which browsers block as mixed content. See createVersion below.
-    return request(`/api/v2/builder/${documentId}/versions/`, {
-      params: {
-        ...params,
-        ...(workspaceId ? { workspace_id: workspaceId } : {}),
-      },
-    });
-  },
-
-  getVersion(
-    documentId: string,
-    versionId: string,
-    workspaceId?: string,
-  ): Promise<ModelVersion> {
-    return request(`/api/v2/builder/${documentId}/versions/${versionId}`, {
-      params: workspaceId ? { workspace_id: workspaceId } : undefined,
-    });
-  },
-
-  createVersion(
-    documentId: string,
-    data: { canvas_json: Record<string, unknown> },
-    workspaceId?: string,
-  ): Promise<ModelVersion> {
-    // Trailing slash matches the backend collection route (@router.post("/")) to
-    // avoid the 307 redirect that downgrades https→http (mixed content) in prod.
-    return request(`/api/v2/builder/${documentId}/versions/`, {
-      method: "POST",
-      body: JSON.stringify(data),
-      params: workspaceId ? { workspace_id: workspaceId } : undefined,
-    });
-  },
-
-  promoteVersion(
-    documentId: string,
-    versionId: string,
-    data: { version_name: string; version_description?: string },
-    workspaceId?: string,
-  ): Promise<ModelVersion> {
-    return request(`/api/v2/builder/${documentId}/versions/${versionId}`, {
-      method: "PATCH",
-      body: JSON.stringify(data),
-      params: workspaceId ? { workspace_id: workspaceId } : undefined,
-    });
-  },
-
-  restoreVersion(
-    documentId: string,
-    versionId: string,
-    data: { current_canvas_json: Record<string, unknown> },
-    workspaceId?: string,
-  ): Promise<{ checkpoint_id: string; document: BuilderDocument }> {
-    return request(
-      `/api/v2/builder/${documentId}/versions/${versionId}/restore`,
-      {
-        method: "POST",
-        body: JSON.stringify(data),
-        params: workspaceId ? { workspace_id: workspaceId } : undefined,
-      },
-    );
-  },
-
   triggers: {
-    list: (
-      documentId?: string,
-      workspaceId?: string,
-    ): Promise<SolveTrigger[]> => {
-      const params: QueryParams = {};
-      if (documentId) params.document_id = documentId;
-      if (workspaceId) params.workspace_id = workspaceId;
-      return request<SolveTrigger[]>("/api/v2/triggers/", { params });
-    },
+    list: (workspaceId?: string): Promise<SolveTrigger[]> =>
+      request<SolveTrigger[]>("/api/v2/triggers/", {
+        params: workspaceId ? { workspace_id: workspaceId } : undefined,
+      }),
     get: (triggerId: string, workspaceId?: string): Promise<SolveTrigger> =>
       request<SolveTrigger>(`/api/v2/triggers/${triggerId}`, {
         params: workspaceId ? { workspace_id: workspaceId } : undefined,
@@ -2273,41 +2117,6 @@ export const api = {
         fetch(url, {
           headers: { ...localeHeader(), ...authHeaders() },
           credentials: "include",
-        });
-
-      let res = await doFetch();
-
-      if (res.status === 401) {
-        await refreshOrEndSession();
-        res = await doFetch();
-      }
-
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        const detail =
-          typeof body.detail === "string" ? body.detail : undefined;
-        throw new ApiError(
-          res.status,
-          detail || `Export failed (${res.status})`,
-          detail,
-        );
-      }
-
-      return res.blob();
-    },
-
-    /** Export a MODEL (no solve needed) in a standard format. fmt: mps|lp|cip|json. */
-    async exportModel(
-      problem: OptimizationProblem,
-      fmt: string,
-    ): Promise<Blob> {
-      const url = buildUrl(`/api/v2/solve/export/model/${fmt}`);
-      const doFetch = async (): Promise<Response> =>
-        fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...localeHeader(), ...authHeaders() },
-          credentials: "include",
-          body: JSON.stringify(problem),
         });
 
       let res = await doFetch();

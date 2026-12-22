@@ -23,22 +23,22 @@ const result = {
   ],
 } as unknown as SolveResult;
 
-describe("SolveResultsDrawer — A5 studio slim view vs full view", () => {
-  it("links to the full execution page (no crammed table) when executionId is set", () => {
+describe("SolveResultsDrawer — a summary that links to the run's own page", () => {
+  it("counts the variables with a value and links to the full results", () => {
     render(
       <SolveResultsDrawer result={result} isOpen onClose={() => {}} executionId="exe_abc123" />,
     );
     const cta = screen.getByTestId("drawer-view-full-results");
-    expect(cta).toBeInTheDocument();
     expect(cta.getAttribute("href")).toContain("/solve/executions/exe_abc123");
-    // the heavy full variable table + its non-zero toggle are NOT crammed in here
-    expect(screen.queryByTestId("drawer-nonzero-toggle")).not.toBeInTheDocument();
+    expect(screen.getByText(/variablesAssignedSummary/)).toBeInTheDocument();
+    // Hundreds of rows do not fit a narrow sheet: the table lives on that page.
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
-  it("keeps the full inline table when no executionId is provided (builder / template)", () => {
-    render(<SolveResultsDrawer result={result} isOpen onClose={() => {}} />);
+  it("shows the objective and no link while the run has no id", () => {
+    render(<SolveResultsDrawer result={result} isOpen onClose={() => {}} executionId={null} />);
+    expect(screen.getByText("17.0000")).toBeInTheDocument();
     expect(screen.queryByTestId("drawer-view-full-results")).not.toBeInTheDocument();
-    expect(screen.getByTestId("drawer-nonzero-toggle")).toBeInTheDocument();
   });
 });
 

@@ -76,6 +76,14 @@ export default function StudioTemplatesPage() {
   const [creatingId, setCreatingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
+  // `?q=` opens the gallery on one card: the guides link each template this way.
+  // Read after mount, so the server and the first render agree on an empty box.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (q) setQuery(q);
+  }, []);
+
   useEffect(() => {
     api
       .listTemplates()

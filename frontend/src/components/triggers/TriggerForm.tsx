@@ -50,9 +50,6 @@ export function TriggerForm({ onSuccess, workspaceId }: TriggerFormProps) {
   const [webhookSecret, setWebhookSecret] = useState("");
   const [overrideSchema, setOverrideSchema] = useState<OverrideField[]>([]);
 
-  // Studio projects, not builder documents: the studio is where models are built
-  // since the P1.5 fusion, and it never creates a builder document — so a form
-  // that listed those could not automate anything anyone had made.
   const [projects, setProjects] = useState<ProjectListItem[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [versions, setVersions] = useState<ProjectVersionSummary[]>([]);

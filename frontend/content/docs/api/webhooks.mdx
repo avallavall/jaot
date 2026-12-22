@@ -39,8 +39,8 @@ response = requests.post(
     headers={"Authorization": "Bearer ok_live_..."},
     json={
         "name": "Inventory optimizer with webhook",
-        "document_id": "bld_abc123",
-        "version_id": "ver_def456",
+        "model_project_id": "mp_abc123",
+        "model_project_version_id": "mpv_def456",
         "webhook_url": "https://your-app.com/webhooks/jaot",
         "webhook_secret": "whsec_your_signing_secret_here"
     }
@@ -57,8 +57,8 @@ curl -X POST https://jaot.io/api/v2/triggers/ \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Inventory optimizer with webhook",
-    "document_id": "bld_abc123",
-    "version_id": "ver_def456",
+    "model_project_id": "mp_abc123",
+    "model_project_version_id": "mpv_def456",
     "webhook_url": "https://your-app.com/webhooks/jaot",
     "webhook_secret": "whsec_your_signing_secret_here"
   }'
@@ -73,8 +73,8 @@ const response = await fetch("https://jaot.io/api/v2/triggers/", {
   },
   body: JSON.stringify({
     name: "Inventory optimizer with webhook",
-    document_id: "bld_abc123",
-    version_id: "ver_def456",
+    model_project_id: "mp_abc123",
+    model_project_version_id: "mpv_def456",
     webhook_url: "https://your-app.com/webhooks/jaot",
     webhook_secret: "whsec_your_signing_secret_here"
   })

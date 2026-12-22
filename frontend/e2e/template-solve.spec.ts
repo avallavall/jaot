@@ -2,44 +2,34 @@ import { test, expect, type Page } from "@playwright/test";
 import { interceptGuidanceApi } from "./helpers/dismiss-wizard";
 
 /**
- * Does the real studio form solve the card it renders?
+ * Does a card of the gallery solve once it is in the studio?
  *
- * `tests/test_template_form_contract.py` proves that the payload the form
- * WOULD submit builds the model the card describes. It does that by reading
- * `input_fields` and filtering `example_input` in Python. It cannot prove that
- * the form actually renders those fields, that the API accepts what the form
- * sends, or that the solver comes back optimal.
- *
- * These templates each had `input_fields` changed. Before that change the
- * studio dropped part of the example on submit and four of them failed
- * outright while four returned a different answer and still said OPTIMAL. This
- * spec drives the real page for each one: load the example, press Solve, and
- * require an OPTIMAL result with no console error and no 5xx.
+ * `tests/test_template_solve.py` proves that the generator behind each template
+ * builds a model with a solution. It cannot prove that the gallery offers the
+ * card, that "Use" fills a project with that model, or that the studio solves it
+ * with no console error and no 5xx. These are templates whose generator was
+ * rewritten, one per kind of change.
  */
 
 const NAV_TIMEOUT = 20_000;
 const SOLVE_TIMEOUT = 60_000;
 
-/** Cards whose form fields changed, one per kind of change. */
 const TEMPLATES = [
-  // a top-level key the form had no field for, so it was dropped on submit
   "property_portfolio",
   "mine_production_scheduling",
   "wastewater_treatment_allocation",
-  // the form asked for fields under names the example does not use
   "drug_distribution",
   "inventory_optimization",
   "emission_reduction_planning",
-  // rows carried a column the form did not declare
   "warehouse_slotting",
   "public_facility_location",
-  // a generator written from scratch for this card
   "train_timetabling",
   "tournament_scheduling",
   "job_shop_scheduling",
 ] as const;
 
-async function openTemplate(page: Page, templateId: string) {
+/** What the browser or the server complained about while the page was open. */
+function watchForProblems(page: Page): string[] {
   const problems: string[] = [];
   page.on("console", (msg) => {
     if (msg.type() === "error") problems.push(`console: ${msg.text().slice(0, 200)}`);
@@ -48,16 +38,10 @@ async function openTemplate(page: Page, templateId: string) {
   page.on("response", (res) => {
     if (res.status() >= 500) problems.push(`${res.status()} ${res.url()}`);
   });
-
-  await page.goto(`/builder/templates/official_${templateId}`);
-  const form = page.locator("form");
-  await expect(form, `${templateId}: the form never rendered`).toBeVisible({
-    timeout: NAV_TIMEOUT,
-  });
-  return { form, problems };
+  return problems;
 }
 
-test.describe("Template form solves in the browser", () => {
+test.describe("A template solves in the studio", () => {
   test.beforeEach(async ({ page }) => {
     await interceptGuidanceApi(page);
     await page.addInitScript(() => {
@@ -69,45 +53,29 @@ test.describe("Template form solves in the browser", () => {
   });
 
   for (const templateId of TEMPLATES) {
-    test(`${templateId}: load example and solve returns optimal`, async ({ page }) => {
-      const { form, problems } = await openTemplate(page, templateId);
+    test(`${templateId}: use it from the gallery and solve it`, async ({ page }) => {
+      const problems = watchForProblems(page);
+      await page.goto("/studio/templates");
+      await page.getByTestId("studio-templates-search").fill(templateId);
+      await page.getByTestId(`use-template-${templateId}`).click();
+      await page.waitForURL(/\/studio\/mp_[A-Za-z0-9]+\/build/, { timeout: NAV_TIMEOUT });
 
-      await form.getByRole("button", { name: /load example/i }).click();
+      await page.getByTestId("studio-tab-solve").click();
+      const run = page.getByTestId("studio-solve-run");
+      await expect(run).toBeEnabled({ timeout: NAV_TIMEOUT });
+      await run.click();
       await expect(
-        form.getByRole("button", { name: /reload example/i }),
-        `${templateId}: the example did not load`,
+        page.getByTestId("studio-solve-done"),
+        `${templateId}: the solve did not finish`,
+      ).toBeVisible({ timeout: SOLVE_TIMEOUT });
+
+      const drawer = page.getByRole("dialog");
+      if (!(await drawer.isVisible())) await page.getByTestId("studio-solve-done").click();
+      await expect(
+        drawer.getByText("OPTIMAL", { exact: true }),
+        `${templateId}: the solve was not optimal`,
       ).toBeVisible({ timeout: 10_000 });
-
-      // A required field the example does not fill blocks the submit, which is
-      // the failure the form contract exists to prevent. Say so plainly.
-      // Match role=alert, not .text-destructive: the required-field asterisk and
-      // the remove-row button carry that class too.
-      await form.getByRole("button", { name: /^solve/i }).click();
-      const validationErrors = form.locator("[role='alert']");
-      if (await validationErrors.first().isVisible().catch(() => false)) {
-        const messages = await validationErrors.allTextContents();
-        throw new Error(
-          `${templateId}: the form rejected its own example: ${messages.join(" | ")}`,
-        );
-      }
-
-      const drawer = page.locator('[role="dialog"][aria-modal="true"]');
-      await expect(drawer, `${templateId}: no results drawer`).toBeVisible({
-        timeout: SOLVE_TIMEOUT,
-      });
-
-      const optimal = drawer.locator("span").filter({ hasText: /^\s*OPTIMAL\s*$/i });
-      await expect(optimal.first(), `${templateId}: the solve was not optimal`).toBeVisible({
-        timeout: 10_000,
-      });
-
-      // An objective the card can show means the model had one worth reporting.
-      const objective = drawer.locator(".tabular-nums.font-bold").first();
-      await expect(objective, `${templateId}: no objective value shown`).toBeVisible();
-      expect(
-        (await objective.textContent())?.trim(),
-        `${templateId}: the objective is not a number`,
-      ).toMatch(/[\d.]/);
+      await expect(drawer.locator(".tabular-nums.font-bold").first()).toHaveText(/\d/);
 
       expect(problems, `${templateId} hit browser or server errors`).toEqual([]);
     });

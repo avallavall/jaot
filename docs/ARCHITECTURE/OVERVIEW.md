@@ -58,7 +58,6 @@ URL, because that is what a client calls.
 | `projects/` | `projects.py` | ModelProject (studio): versions, stats, datasets, solve, publish, from-template / from-marketplace |
 | `llm/` | `llm.py` | AI formulation assistant (SSE streaming) |
 | `dsl/` | `dsl.py` | JModel compile, derive, mathematical-notation view |
-| `builder/` | `builder.py`, `versions.py` | Visual model builder documents and their versions (`builder/{id}/versions`) |
 | `triggers/` | `triggers.py`, `schedules.py` | Automated solve triggers, and the cron schedule attached to each (`triggers/{id}/schedule`) |
 | `schedules/validate` | `schedules.py` | Validate a cron expression |
 | `author/` | `author.py` | Author analytics (views, adoption of published models) |
@@ -104,9 +103,7 @@ Three surfaces sit **outside** `/api/v2/`, mounted at the application root:
 | `/solve/favorites` | Favorite marketplace models |
 | `/solve/import` | File import (MPS/LP/CIP/JSON) |
 | `/solve/multi-objective` | Multi-objective optimization |
-| `/builder` | Visual model builder (canvas substrate) |
-| `/builder/ai-assistant` | AI formulation assistant |
-| `/builder/templates` | Template gallery |
+| `/builder` and below | Redirects to the studio (the retired visual builder) |
 | `/marketplace` | Model marketplace (listings; one action: "Use in studio") |
 | `/marketplace/{modelId}` | Marketplace listing detail and reviews |
 | `/marketplace/authors/{orgId}` | Public author profile |

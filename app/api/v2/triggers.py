@@ -33,7 +33,6 @@ from app.api.deps import (
 )
 from app.api.v2._access import (
     ProjectUse,
-    builder_document_or_404,
     project_for,
     version_of,
 )
@@ -49,7 +48,6 @@ from app.api.v2._run_list import (
 from app.models.audit_log import AuditAction
 from app.models.builder_document import ModelBuilderDocument
 from app.models.model_project import ModelProject
-from app.models.model_version import ModelVersion
 from app.models.optimization_model import ModelExecution
 from app.models.organization import Organization
 from app.models.trigger import SolveTrigger, TriggerRun, TriggerSchedule
@@ -211,17 +209,16 @@ def _workspace_of_new_trigger(
     db: DBSession,
     org: Organization,
     user: User,
-    project: ModelProject | None,
+    project: ModelProject,
     asked: str | None,
 ) -> str | None:
     """The workspace a new trigger is filed in.
 
     A model filed in a workspace files its triggers there too: a trigger shows
-    the results of its model, so it cannot be open to more people. A builder
-    document has no workspace, and a project may have none. Those accept the one
-    the caller asks for, if they are an editor of it.
+    the results of its model, so it cannot be open to more people. A model filed
+    in none accepts the one the caller asks for, if they are an editor of it.
     """
-    if project is not None and project.workspace_id:
+    if project.workspace_id:
         if asked and asked != project.workspace_id:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -340,57 +337,12 @@ def create_trigger(
 
     The plaintext trigger_secret is returned ONCE in this response.
     Store it securely — it will not be retrievable again.
-
-    If the pinned version is unnamed, it is automatically promoted to
-    a named version to protect it from the retention pruning policy.
     """
-    # A studio project pins a committed ModelProjectVersion; a builder document
-    # pins a version snapshot. The schema guarantees exactly one pair arrived, so
-    # each branch only has to prove the pair is this org's and that it holds.
-    project = (
-        project_for(db, body.model_project_id, org, user, ProjectUse.EDIT, load_draft=False)
-        if body.model_project_id
-        else None
-    )
+    project = project_for(db, body.model_project_id, org, user, ProjectUse.EDIT, load_draft=False)
     workspace_id = _workspace_of_new_trigger(db, org, user, project, body.workspace_id)
     # Only what was checked here is stored: the version is what fires, and nobody
     # asks again whose it is.
-    if project is not None:
-        pinned = {
-            "model_project_id": project.id,
-            "model_project_version_id": version_of(db, project, body.model_project_version_id).id,
-        }
-    else:
-        doc = builder_document_or_404(db, body.document_id, org.id)
-
-        # Verify the version belongs to the document
-        version = (
-            db.query(ModelVersion)
-            .filter(
-                ModelVersion.id == body.version_id,
-                ModelVersion.document_id == body.document_id,
-                ModelVersion.organization_id == org.id,
-            )
-            .first()
-        )
-        if not version:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Model version not found",
-            )
-
-        # Auto-promote unnamed versions to named to protect from pruning
-        if not version.is_named:
-            version.is_named = True
-            version.version_name = f"Pinned for trigger: {body.name}"
-            db.flush()
-
-        # Backfill model_json if version was created before the model_json column existed
-        if version.model_json is None and doc.model_json is not None:
-            version.model_json = doc.model_json
-            db.flush()
-
-        pinned = {"document_id": doc.id, "version_id": version.id}
+    version = version_of(db, project, body.model_project_version_id)
 
     plaintext_secret = secrets.token_hex(32)
     secret_hash = _hash_secret(plaintext_secret)
@@ -411,7 +363,8 @@ def create_trigger(
         created_by=user.id,
         name=body.name,
         description=body.description,
-        **pinned,
+        model_project_id=project.id,
+        model_project_version_id=version.id,
         trigger_secret=secret_hash,
         override_schema=override_schema_data,
         solver_name=body.solver_name,
@@ -453,13 +406,9 @@ def list_triggers(
     db: DBSession,
     user: CurrentUser,
     org: CurrentOrg,
-    document_id: str | None = Query(default=None, description="Filter by document ID"),
     _ws: OptionalRequireViewer = None,
 ) -> list[dict[str, Any]]:
-    """Return all triggers for the current organization, newest first.
-
-    Optionally filter by document_id.
-    """
+    """Return all triggers for the current organization, newest first."""
     query = db.query(SolveTrigger).filter(SolveTrigger.organization_id == org.id)
     # A list cannot ask the wall one row at a time, so it drops every trigger
     # filed in a workspace this caller is not in. Without this the list named
@@ -472,8 +421,6 @@ def list_triggers(
                 SolveTrigger.workspace_id.in_(open_ids) if open_ids else false(),
             )
         )
-    if document_id:
-        query = query.filter(SolveTrigger.document_id == document_id)
 
     triggers = query.order_by(desc(SolveTrigger.created_at)).all()
     names = _model_names(db, triggers)
@@ -515,14 +462,11 @@ def update_trigger(
     org: CurrentOrg,
     _ws: OptionalRequireEditor = None,
 ) -> dict[str, Any]:
-    """Partially update a trigger. version_id is NOT updatable."""
+    """Partially update a trigger. The model it fires is not updatable."""
     trigger = _get_trigger_or_404(db, trigger_id, org, user, WorkspaceRole.EDITOR)
 
     updates = body.model_dump(exclude_unset=True)
     for field, value in updates.items():
-        if field == "version_id":
-            # Silently skip — version_id is immutable after creation
-            continue
         if field == "webhook_url" and value is not None:
             value = str(value)
             _reject_undeliverable_webhook(value)

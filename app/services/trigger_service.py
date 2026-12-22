@@ -1,7 +1,7 @@
 """TriggerService — core fire logic, override validation and merging.
 
 All functions accept a SQLAlchemy Session directly and have no FastAPI
-context, following the same pattern as version_service.py.
+context.
 """
 
 import logging
@@ -348,8 +348,8 @@ def pinned_model_json(db: Session, trigger: SolveTrigger) -> dict[str, Any] | No
     than solving something the trigger did not ask for.
 
     A studio project pins a committed ``ModelProjectVersion``, which always
-    carries ``model_json``. A builder document pins a version snapshot, which may
-    not: those predate the column, so that path keeps its two fallbacks (the
+    carries ``model_json``. A document of the old visual builder pins a version
+    snapshot, which may not: those predate the column, so that path keeps its two fallbacks (the
     document's own JSON, then the canvas as context).
     """
     if trigger.trigger_source == "project":

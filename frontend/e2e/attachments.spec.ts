@@ -1,79 +1,42 @@
 import path from "path";
 import { test, expect } from "@playwright/test";
+import { interceptGuidanceApi } from "./helpers/dismiss-wizard";
+import { createBlankProject, deleteProject } from "./helpers/studio-project";
 
 /**
- * Document Attachment E2E Tests (Phase 67 → promoted to real backend, Phase 11).
+ * Files attached in the studio's Assistant: upload one (PDF, CSV, TXT), see its
+ * chip, remove it, send a message with it. Real backend, nothing mocked.
  *
- * Tests the user journey: upload a file (PDF, CSV, TXT), see the attachment chip,
- * send a message and observe the UI response.
+ * The answer of the model is not asserted: it needs a real Anthropic key.
  *
- * All page.route().fulfill() calls removed — real Docker backend only.
- * The SSE_RESPONSE mock has been removed: browser-level page.route() never
- * intercepted the server-side Anthropic worker call (RESEARCH.md §Open Question 3).
- * LLM streaming content assertions are scope-reduced: only UI transitions are
- * asserted, not specific LLM response text that requires a real Anthropic API key.
- *
- * Seed (beforeAll): POST /api/v2/builder/ → builder document
- * Cleanup (afterAll): DELETE /api/v2/builder/{doc_id}
- *
- * Note: the chat page requires the llm_assistant plan feature. If the test org does
- * not have this feature, the page shows an error and upload tests fail at the
- * textarea visibility check — this correctly surfaces a real backend issue.
+ * The assistant needs the llm_assistant plan feature. Without it the page shows
+ * an error and these tests fail on the textarea, which is a real problem to see.
  */
-
-const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
 
 // A real minimal one-page PDF (fixtures/report.pdf): the backend parses PDFs with
 // pypdf and rejects anything without >=10 chars of extractable text, so a fake
 // "Buffer.from('fake pdf content')" upload is (correctly) refused with no chip.
 const PDF_FIXTURE = path.join(__dirname, "fixtures", "report.pdf");
 
-let createdDocumentId: string | null = null;
+const NAV = 20_000;
 
 test.describe("Document Attachment E2E", () => {
-  test.beforeAll(async ({ browser }) => {
-    const context = await browser.newContext({
-      storageState: path.join(__dirname, ".auth/user.json"),
-    });
-    const page = await context.newPage();
+  let projectId: string;
 
-    try {
-      const resp = await page.request.post(`${BASE_URL}/api/v2/builder/`, {
-        data: { name: "e2e-attachments-test-doc" },
-      });
-      if (resp.ok()) {
-        const doc = (await resp.json()) as { id: string };
-        createdDocumentId = doc.id;
-      }
-    } finally {
-      await context.close();
-    }
+  test.beforeEach(async ({ page }) => {
+    await interceptGuidanceApi(page);
+    projectId = await createBlankProject(page);
+    await page.goto(`/studio/${projectId}/build?lens=assistant`);
+    await expect(page.getByTestId("studio-assistant").locator("textarea")).toBeVisible({
+      timeout: NAV,
+    });
   });
 
-  test.afterAll(async ({ browser }) => {
-    if (!createdDocumentId) return;
-
-    const context = await browser.newContext({
-      storageState: path.join(__dirname, ".auth/user.json"),
-    });
-    const page = await context.newPage();
-
-    try {
-      await page.request.delete(`${BASE_URL}/api/v2/builder/${createdDocumentId}`);
-      createdDocumentId = null;
-    } finally {
-      await context.close();
-    }
+  test.afterEach(async ({ page }) => {
+    await deleteProject(page, projectId);
   });
 
   test("uploads PDF and shows attachment chip", async ({ page }) => {
-    test.skip(!createdDocumentId, "Document seeding failed in beforeAll");
-
-    await page.goto(`/builder/${createdDocumentId}/chat`);
-
-    const textarea = page.locator("textarea");
-    await expect(textarea).toBeVisible({ timeout: 10_000 });
-
     const fileInput = page.locator('input[type="file"]');
     await fileInput.setInputFiles(PDF_FIXTURE);
 
@@ -82,13 +45,6 @@ test.describe("Document Attachment E2E", () => {
   });
 
   test("uploads CSV and shows attachment chip", async ({ page }) => {
-    test.skip(!createdDocumentId, "Document seeding failed in beforeAll");
-
-    await page.goto(`/builder/${createdDocumentId}/chat`);
-
-    const textarea = page.locator("textarea");
-    await expect(textarea).toBeVisible({ timeout: 10_000 });
-
     const fileInput = page.locator('input[type="file"]');
     await fileInput.setInputFiles({
       name: "data.csv",
@@ -100,13 +56,6 @@ test.describe("Document Attachment E2E", () => {
   });
 
   test("uploads TXT and shows attachment chip", async ({ page }) => {
-    test.skip(!createdDocumentId, "Document seeding failed in beforeAll");
-
-    await page.goto(`/builder/${createdDocumentId}/chat`);
-
-    const textarea = page.locator("textarea");
-    await expect(textarea).toBeVisible({ timeout: 10_000 });
-
     const fileInput = page.locator('input[type="file"]');
     await fileInput.setInputFiles({
       name: "notes.txt",
@@ -118,18 +67,12 @@ test.describe("Document Attachment E2E", () => {
   });
 
   test("sends message with attachment and receives streamed LLM response", async ({ page }) => {
-    test.skip(!createdDocumentId, "Document seeding failed in beforeAll");
-
-    await page.goto(`/builder/${createdDocumentId}/chat`);
-
-    const textarea = page.locator("textarea");
-    await expect(textarea).toBeVisible({ timeout: 10_000 });
-
     const fileInput = page.locator('input[type="file"]');
     await fileInput.setInputFiles(PDF_FIXTURE);
 
     await expect(page.getByText("report.pdf")).toBeVisible({ timeout: 10_000 });
 
+    const textarea = page.getByTestId("studio-assistant").locator("textarea");
     await textarea.fill("Formulate an optimization problem based on this data");
     await textarea.press("Enter");
 
@@ -149,13 +92,6 @@ test.describe("Document Attachment E2E", () => {
   });
 
   test("can remove attachment before sending", async ({ page }) => {
-    test.skip(!createdDocumentId, "Document seeding failed in beforeAll");
-
-    await page.goto(`/builder/${createdDocumentId}/chat`);
-
-    const textarea = page.locator("textarea");
-    await expect(textarea).toBeVisible({ timeout: 10_000 });
-
     const fileInput = page.locator('input[type="file"]');
     await fileInput.setInputFiles(PDF_FIXTURE);
 

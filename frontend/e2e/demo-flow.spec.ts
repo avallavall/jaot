@@ -36,50 +36,26 @@ test.describe("Demo Flow — Hexaly Executive Demo", () => {
   // (The old "Act I: pricing page" test is gone — SaaS pricing was removed with
   // the OSS pivot and money left the platform entirely with ADR-008.)
 
-  // Act II: AI Assistant (authenticated)
-  test("Act II: AI Assistant page loads with chat interface", async ({ page }) => {
-    await page.goto("/builder/ai-assistant");
+  // Act II: the studio, with every way to start a model
+  test("Act II: the studio launcher offers the assistant, a file and a template", async ({
+    page,
+  }) => {
+    await page.goto("/studio/new");
 
-    // Should have the chat/AI interface visible
-    // The AI assistant page may redirect or show a conversation list
-    await expect(page).toHaveURL(/\/builder/, { timeout: NAV_TIMEOUT });
-
-    const content = page.locator("#main-content");
-    await expect(content).toBeVisible({ timeout: NAV_TIMEOUT });
-
-    // Should show heading or chat area
-    const heading = page.getByRole("heading").first();
-    await expect(heading).toBeVisible({ timeout: NAV_TIMEOUT });
+    for (const tile of ["ai", "import", "template", "blank"]) {
+      await expect(page.getByTestId(`launcher-tile-${tile}`)).toBeEnabled({
+        timeout: NAV_TIMEOUT,
+      });
+    }
   });
 
-  // Act III: Builder
-  test("Act III: Builder loads with action buttons", async ({ page }) => {
-    await page.goto("/builder");
+  // Act III: the templates
+  test("Act III: the template gallery has cards to use", async ({ page }) => {
+    await page.goto("/studio/templates");
 
-    const heading = page.getByRole("heading", { level: 1 });
-    await expect(heading).toBeVisible({ timeout: NAV_TIMEOUT });
-
-    // All three builder actions should be visible
-    const newModelButton = page.getByRole("button", { name: /new model/i });
-    const importButton = page.getByRole("button", { name: /import/i });
-    const templatesButton = page.getByRole("button", { name: /template/i });
-
-    await expect(newModelButton).toBeVisible({ timeout: 10_000 });
-    await expect(importButton).toBeVisible();
-    await expect(templatesButton).toBeVisible();
-  });
-
-  test("Act III: Builder templates page has template cards", async ({ page }) => {
-    await page.goto("/builder/templates");
-
-    await expect(page).toHaveURL(/\/builder\/templates/);
-
-    // Should show template cards or content
-    const content = page.locator("#main-content");
-    await expect(content).toBeVisible({ timeout: NAV_TIMEOUT });
-
-    const heading = page.getByRole("heading").first();
-    await expect(heading).toBeVisible();
+    await expect(page.locator('[data-testid^="use-template-"]').first()).toBeVisible({
+      timeout: NAV_TIMEOUT,
+    });
   });
 
   // Act IV: Marketplace Browse & Model Detail

@@ -549,60 +549,6 @@ class TestCrossTenantLLMConversation:
         assert data["items"] == []
 
 
-class TestCrossTenantBuilderDocument:
-    """Org B cannot access Org A's builder documents."""
-
-    def test_cross_tenant_builder_document(
-        self,
-        app,
-        client,
-        db_session,
-        mock_auth,
-        test_user,
-        test_user_2,
-        test_organization,
-        test_organization_2,
-    ):
-        """GET /api/v2/builder/documents/{id} returns 404 for cross-tenant access."""
-        # Create builder document for org_a
-        mock_auth(test_user)
-        doc = _create_builder_document(db_session, test_organization, test_user)
-        db_session.commit()
-
-        # Switch to org_b user
-        mock_auth(test_user_2)
-
-        # Attempt to access org_a's document
-        response = client.get(f"/api/v2/builder/{doc.id}")
-        assert response.status_code == 404
-
-    def test_cross_tenant_builder_list_isolation(
-        self,
-        app,
-        client,
-        db_session,
-        mock_auth,
-        test_user,
-        test_user_2,
-        test_organization,
-        test_organization_2,
-    ):
-        """GET /api/v2/builder/ returns only the requesting org's documents."""
-        # Create builder document for org_a
-        mock_auth(test_user)
-        _create_builder_document(db_session, test_organization, test_user)
-        db_session.commit()
-
-        # Switch to org_b user
-        mock_auth(test_user_2)
-
-        # Org B should see empty document list (builder returns a plain list)
-        response = client.get("/api/v2/builder/")
-        assert response.status_code == 200
-        data = response.json()
-        assert data == []
-
-
 class TestCrossTenantTrigger:
     """Org B cannot access Org A's triggers."""
 

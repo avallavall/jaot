@@ -153,15 +153,14 @@ class TestCreateTrigger:
         test_user: User,
     ):
         """POST /triggers returns 201 with trigger_secret in response."""
-        doc = _create_doc(db_session, test_organization, test_user)
-        ver = _create_version(db_session, doc)
+        project, version = _create_studio_project(db_session, test_organization)
 
         response = authenticated_client.post(
             _triggers_url("/"),
             json={
                 "name": "My Trigger",
-                "document_id": doc.id,
-                "version_id": ver.id,
+                "model_project_id": project.id,
+                "model_project_version_id": version.id,
                 "webhook_url": "https://example.com/hook",
             },
         )
@@ -181,15 +180,14 @@ class TestCreateTrigger:
         test_user: User,
     ):
         """Trigger secret stored in DB is the SHA-256 hash, not the plaintext."""
-        doc = _create_doc(db_session, test_organization, test_user)
-        ver = _create_version(db_session, doc)
+        project, version = _create_studio_project(db_session, test_organization)
 
         response = authenticated_client.post(
             _triggers_url("/"),
             json={
                 "name": "Hash Test",
-                "document_id": doc.id,
-                "version_id": ver.id,
+                "model_project_id": project.id,
+                "model_project_version_id": version.id,
                 "webhook_url": "https://example.com/hook",
             },
         )
@@ -217,20 +215,19 @@ class TestCreateTrigger:
         )
         assert response.status_code == 422
 
-    def test_create_trigger_invalid_document(
+    def test_create_trigger_invalid_model(
         self,
         authenticated_client: TestClient,
         db_session: Session,
         test_organization: Organization,
-        test_user: User,
     ):
-        """Non-existent document_id returns 404."""
+        """A model that does not exist returns 404."""
         response = authenticated_client.post(
             _triggers_url("/"),
             json={
-                "name": "Bad Doc",
-                "document_id": "bld_doesnotexist",
-                "version_id": "ver_doesnotexist",
+                "name": "Bad model",
+                "model_project_id": "mp_doesnotexist",
+                "model_project_version_id": "mpv_doesnotexist",
                 "webhook_url": "https://example.com/hook",
             },
         )
@@ -241,50 +238,42 @@ class TestCreateTrigger:
         authenticated_client: TestClient,
         db_session: Session,
         test_organization: Organization,
-        test_user: User,
     ):
-        """Non-existent version_id (but valid document) returns 404."""
-        doc = _create_doc(db_session, test_organization, test_user)
+        """A version that does not exist, of a model that does, returns 404."""
+        project, _ = _create_studio_project(db_session, test_organization)
         response = authenticated_client.post(
             _triggers_url("/"),
             json={
                 "name": "Bad Version",
-                "document_id": doc.id,
-                "version_id": "ver_doesnotexist",
+                "model_project_id": project.id,
+                "model_project_version_id": "mpv_doesnotexist",
                 "webhook_url": "https://example.com/hook",
             },
         )
         assert response.status_code == 404
 
-    def test_create_trigger_auto_names_unnamed_version(
+    def test_a_document_of_the_old_builder_takes_no_new_trigger(
         self,
         authenticated_client: TestClient,
         db_session: Session,
         test_organization: Organization,
         test_user: User,
     ):
-        """Creating a trigger with an unnamed version auto-promotes it to named."""
+        """The ones made while the visual builder existed still fire. No new ones."""
         doc = _create_doc(db_session, test_organization, test_user)
-        # Explicitly create an unnamed version
-        ver = _create_version(db_session, doc, is_named=False)
-        assert not ver.is_named
+        ver = _create_version(db_session, doc)
 
         response = authenticated_client.post(
             _triggers_url("/"),
             json={
-                "name": "Trigger With Unnamed Ver",
+                "name": "On a document",
                 "document_id": doc.id,
                 "version_id": ver.id,
                 "webhook_url": "https://example.com/hook",
             },
         )
-        assert response.status_code == 201
-
-        # Version should now be named
-        db_session.expire(ver)
-        ver_refreshed = db_session.get(ModelVersion, ver.id)
-        assert ver_refreshed.is_named is True
-        assert "Pinned for trigger" in (ver_refreshed.version_name or "")
+        assert response.status_code == 422
+        assert db_session.query(SolveTrigger).count() == 0
 
 
 class TestListTriggers:
@@ -306,27 +295,6 @@ class TestListTriggers:
         names = [t["name"] for t in response.json()]
         assert "T1" in names
         assert "T2" in names
-
-    def test_list_triggers_filter_by_document(
-        self,
-        authenticated_client: TestClient,
-        db_session: Session,
-        test_organization: Organization,
-        test_user: User,
-    ):
-        """GET /triggers?document_id= filters correctly."""
-        doc1 = _create_doc(db_session, test_organization, test_user, name="Doc1")
-        doc2 = _create_doc(db_session, test_organization, test_user, name="Doc2")
-        ver1 = _create_version(db_session, doc1)
-        ver2 = _create_version(db_session, doc2)
-        _create_trigger(db_session, test_organization, test_user, doc1, ver1, name="Trig-Doc1")
-        _create_trigger(db_session, test_organization, test_user, doc2, ver2, name="Trig-Doc2")
-
-        response = authenticated_client.get(_triggers_url(f"/?document_id={doc1.id}"))
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data) == 1
-        assert data[0]["name"] == "Trig-Doc1"
 
 
 class TestGetTrigger:
@@ -380,7 +348,7 @@ class TestUpdateTrigger:
         test_organization: Organization,
         test_user: User,
     ):
-        """PATCH with version_id is silently ignored — version_id is immutable."""
+        """PATCH does not take the version: it is locked when the trigger is made."""
         doc = _create_doc(db_session, test_organization, test_user)
         ver = _create_version(db_session, doc)
         trigger, _ = _create_trigger(db_session, test_organization, test_user, doc, ver)
@@ -1002,8 +970,8 @@ class TestTriggersOnStudioModels:
     `document_id` was a NOT NULL foreign key to `model_builder_documents` and the
     studio never creates one, so nothing anyone built since the P1.5 fusion — when
     the studio became the one place models are built — could be automated at all.
-    The trigger form listed builder documents and the empty state linked to
-    /builder, an area already taken out of the menu.
+    The trigger form listed builder documents and the empty state linked to the
+    old visual builder, which is gone.
     """
 
     def test_a_studio_project_can_be_triggered(
@@ -1085,16 +1053,17 @@ class TestTriggersOnStudioModels:
 
         assert _pinned_model_json(db_session, trigger) is None
 
-    def test_both_sources_at_once_is_refused(
+    def test_the_id_of_a_document_version_is_never_what_fires(
         self,
         authenticated_client: TestClient,
         db_session: Session,
         test_organization: Organization,
-        test_user: User,
+        test_organization_2: Organization,
+        test_user_2: User,
     ):
-        """Ambiguity is refused rather than resolved by a precedence rule the
-        caller never saw and would learn about from the solve."""
-        doc = _create_doc(db_session, test_organization, test_user)
+        """A version of another organization, slipped in beside a model of your own,
+        used to be stored unchecked, and it was what the trigger solved."""
+        doc = _create_doc(db_session, test_organization_2, test_user_2)
         ver = _create_version(db_session, doc)
         project, version = _create_studio_project(db_session, test_organization)
 
@@ -1109,7 +1078,10 @@ class TestTriggersOnStudioModels:
                 "webhook_url": "https://example.com/hook",
             },
         )
-        assert response.status_code == 422
+        assert response.status_code == 201, response.text
+        stored = db_session.query(SolveTrigger).filter_by(id=response.json()["id"]).one()
+        assert (stored.document_id, stored.version_id) == (None, None)
+        assert stored.trigger_source == "project"
 
     def test_another_orgs_project_is_a_404(
         self,
@@ -1170,15 +1142,14 @@ class TestWebhookAddressIsCheckedAtTheDoor:
         test_organization: Organization,
         test_user: User,
     ):
-        doc = _create_doc(db_session, test_organization, test_user)
-        ver = _create_version(db_session, doc)
+        project, version = _create_studio_project(db_session, test_organization)
 
         response = authenticated_client.post(
             _triggers_url("/"),
             json={
                 "name": "LAN hook",
-                "document_id": doc.id,
-                "version_id": ver.id,
+                "model_project_id": project.id,
+                "model_project_version_id": version.id,
                 # A literal address, so the check never depends on DNS.
                 "webhook_url": "http://192.168.18.113:8080/hook",
             },
@@ -1197,15 +1168,14 @@ class TestWebhookAddressIsCheckedAtTheDoor:
         test_organization: Organization,
         test_user: User,
     ):
-        doc = _create_doc(db_session, test_organization, test_user)
-        ver = _create_version(db_session, doc)
+        project, version = _create_studio_project(db_session, test_organization)
 
         response = authenticated_client.post(
             _triggers_url("/"),
             json={
                 "name": "The API itself",
-                "document_id": doc.id,
-                "version_id": ver.id,
+                "model_project_id": project.id,
+                "model_project_version_id": version.id,
                 "webhook_url": "http://127.0.0.1:8001/api/v2/admin/settings/values",
             },
         )

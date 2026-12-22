@@ -173,77 +173,11 @@ test("16 — execution history page", async ({ page }) => {
   await screenshot(page, "16-execution-history");
 });
 
-// ===== 17. BUILDER HOME =====
-test("17 — builder home with saved models", async ({ page }) => {
-  await page.goto("/builder");
+// ===== 17. STUDIO TEMPLATES =====
+test("17 — studio templates gallery", async ({ page }) => {
+  await page.goto("/studio/templates");
   await waitForContent(page);
-  await screenshot(page, "17-builder-home");
-});
-
-// ===== 18. BUILDER CANVAS =====
-test("18 — builder canvas with toolbar", async ({ page }) => {
-  await page.goto("/builder/bld_c2c0fa9fef2e6188?workspace_id=wks_c747e44b6ba36076");
-  await waitForContent(page);
-  await page.waitForTimeout(3_000);
-  await screenshot(page, "18-builder-canvas");
-});
-
-// ===== 19. BUILDER VERSION HISTORY (THE BUG) =====
-test("19 — builder version history dropdown", async ({ page }) => {
-  await page.goto("/builder/bld_c2c0fa9fef2e6188?workspace_id=wks_c747e44b6ba36076");
-  await waitForContent(page);
-  await page.waitForTimeout(3_000);
-
-  // Try to find the History button
-  const strategies = [
-    () => page.getByRole("button", { name: /history|historial/i }).first(),
-    () => page.locator("button").filter({ hasText: /history|historial/i }).first(),
-  ];
-
-  let found = false;
-  for (const getBtn of strategies) {
-    const btn = getBtn();
-    if (await btn.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await btn.click();
-      await page.waitForTimeout(2_000);
-      await screenshot(page, "19-version-history-open");
-      found = true;
-
-      const dropdown = page.locator('[role="menu"], [data-radix-popper-content-wrapper]');
-      if (await dropdown.isVisible({ timeout: 2_000 }).catch(() => false)) {
-        await screenshot(page, "19b-version-dropdown-content");
-      }
-      break;
-    }
-  }
-
-  if (!found) {
-    await screenshot(page, "19-version-history-toolbar-debug");
-    // Log visible buttons
-    const buttons = page.locator("button");
-    const btnCount = await buttons.count();
-    const btnTexts: string[] = [];
-    for (let i = 0; i < Math.min(btnCount, 20); i++) {
-      const txt = await buttons.nth(i).textContent().catch(() => "");
-      if (txt?.trim()) btnTexts.push(txt.trim());
-    }
-    console.log("Visible buttons:", btnTexts);
-  }
-});
-
-// ===== 20. BUILDER SAVE INDICATOR =====
-test("20 — builder save indicator", async ({ page }) => {
-  await page.goto("/builder/bld_c2c0fa9fef2e6188?workspace_id=wks_c747e44b6ba36076");
-  await waitForContent(page);
-  await page.waitForTimeout(3_000);
-  await screenshot(page, "20-builder-toolbar");
-});
-
-// ===== 21. BUILDER TEMPLATES =====
-test("21 — builder templates gallery", async ({ page }) => {
-  await page.goto("/builder/templates");
-  await waitForContent(page);
-  await screenshot(page, "21-builder-templates");
+  await screenshot(page, "17-studio-templates");
 });
 
 // ===== 22. TRIGGERS LIST =====
