@@ -4,11 +4,12 @@
     python scripts/ci_test_parts.py --check parts --of 4   # did the parts run every file once?
     python scripts/ci_test_parts.py --record a.xml b.xml   # new durations, from JUnit reports
 
-The files are shared by how long they take, not by how many there are: ten of the 285
+The files are shared by how long they take, not by how many there are: ten of the 283
 take more than a third of the time. The durations are in ``ci_test_durations.json``
 and only affect the balance. The files themselves come from the disk, so a new one is in
 a part without anybody adding it anywhere, and one missing from the JSON counts as the
-median.
+median. Record them from the JUnit reports of a CI run (each part uploads its own): on
+another computer the files take other times, and the parts come out uneven.
 """
 
 from __future__ import annotations
