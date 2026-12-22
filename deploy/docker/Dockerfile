@@ -49,9 +49,8 @@ COPY --chown=jaot:jaot run.py .
 # travel with any distributed image.
 COPY --chown=jaot:jaot LICENSE NOTICE THIRD_PARTY_LICENSES ./
 COPY --chown=jaot:jaot scripts/ ./scripts/
-# Operator helper scripts (e.g. replay-daily-task.sh). The deploy runbook
-# invokes these as `docker exec jaot_prod_api bash /opt/jaot/deploy/scripts/...`,
-# so ship them at that exact path to keep container + runbook consistent (IN-03).
+# Operator helper scripts (fire_queue_backlog_test.py), run with `docker exec` at the
+# same path they have on the host.
 COPY --chown=jaot:jaot deploy/scripts/ /opt/jaot/deploy/scripts/
 COPY --chown=jaot:jaot infra/alembic/ ./infra/alembic/
 COPY --chown=jaot:jaot infra/alembic.ini ./infra/alembic.ini

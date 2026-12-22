@@ -29,7 +29,7 @@ flowchart LR
     U --> O["Rollback strategy:<br/>the previous image, NOT the previous schema.<br/>Data comes back from the pre-migrate backup"]
 ```
 
-## Current Migration Structure (94 total, single head)
+## Current Migration Structure (99 total, single head)
 
 ```
 infra/alembic/versions/
@@ -45,7 +45,12 @@ infra/alembic/versions/
 ├── 20261111_llm_models_v5_5.py
 ├── 20261129_drop_onboarding_emails.py
 ├── 20261201_exec_solver_index.py
-└── 20261202_email_change_nonce.py      ← Latest (head)
+├── 20261202_email_change_nonce.py
+├── 20261216_retired_user_columns.py
+├── 20261217_drop_retired_user_columns.py
+├── 20261218_encrypt_platform_secrets.py
+├── 20261222_trigger_workspace.py
+└── 20261222_drop_hexaly_beat.py        ← Latest (head)
 ```
 
 > Ask the tool rather than this list, which ages: `alembic -c infra/alembic.ini heads`
@@ -57,27 +62,24 @@ infra/alembic/versions/
 
 ### Last 5 Migrations
 
-1. **20261202_email_change_nonce.py**
-   - Adds `users.email_change_nonce`, the random value the latest email-change link
-     carries. Asking again writes a new one, so an older link stops working. One nullable
-     column, reversible
+1. **20261222_drop_hexaly_beat.py**
+   - Data only: deletes the row of the daily Hexaly licence sweep from Celery Beat's
+     schedule table. The older version puts it back when its Beat starts
 
-2. **20261201_exec_solver_index.py**
-   - Adds the index `ix_model_exec_org_solver_created` (`organization_id`, `solver_name`,
-     `created_at`) on `model_executions` for the executions list filtered to one solver.
-     Created `CONCURRENTLY`, so it takes no write lock
+2. **20261222_trigger_workspace.py**
+   - Data only: a saved trigger takes the workspace of the model it fires. Irreversible:
+     the old values are only in the backup
 
-3. **20261129_drop_onboarding_emails.py**
-   - Drops `users.onboarding_last_day` and deletes the `send-due-onboarding-emails` row
-     from Celery Beat's schedule table (ADR-010). Irreversible for the data
+3. **20261218_encrypt_platform_secrets.py**
+   - The upgrade changes nothing; the API encrypts the secrets of `platform_settings` when
+     it starts. The downgrade decrypts them (stop the API first)
 
-4. **20261111_llm_models_v5_5.py**
-   - Data only: moves `LLM_DEFAULT_MODEL` / `LLM_ADVANCED_MODEL` to Claude Sonnet 5.5 /
-     Opus 5.5 and merges their prices, only where the old value is still in place
+4. **20261217_drop_retired_user_columns.py**
+   - Drops `users.display_name` and `users.can_build_plugins`. The downgrade brings them
+     back empty
 
-5. **20260925_workspace_removals.py**
-   - Adds the `workspace_removals` table (an invite created before a removal is refused)
-     and relabels the audit rows of a join as `member_join`
+5. **20261216_retired_user_columns.py**
+   - Gives `users.can_build_plugins` a server default, so rows can be written without it
 
 ## Conventions + Rules
 

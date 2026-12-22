@@ -42,7 +42,9 @@ celery_app = Celery(
         "app.tasks.webhook_tasks",
         "app.tasks.trigger_tasks",
         "app.tasks.cron_tasks",
-        "app.tasks.hexaly_platform_license_expiry",  # Phase 7.4 / HEX-09 - platform license sweep
+        # Not a task module either: the worker that mounts the Hexaly licence reports
+        # the days it has left, and importing this is what registers it.
+        "app.tasks.hexaly_platform_license_expiry",
         "app.tasks.contact_tasks",  # Phase 9 — public contact-form SMTP delivery
         "app.tasks.execution_reaper",  # W1/F-01 — stale execution + trigger-run sweep
     ],
@@ -77,7 +79,7 @@ celery_app.conf.update(
     task_send_sent_event=True,
     # Solve tasks route dynamically at the producer call site via
     # resolve_queue(). Generic tasks (email, webhooks, contact,
-    # cron, hexaly-expiry) inherit task_default_queue='jaot_default' below
+    # cron) inherit task_default_queue='jaot_default' below
     # — the queue consumed by celery_worker_default per docker-compose
     # `-Q jaot_default`. Boot-time audit (worker_init signal, plan 10-02 +
     # CR-02 fix) refuses to start the worker if any task or beat entry
@@ -91,22 +93,13 @@ celery_app.conf.update(
     beat_schema=None,
 )
 
-_DAILY_SECONDS: int = 86400
 # W1/F-01 — reaper cadence. 15 min keeps the zombie window well under the
 # smallest reap threshold (EXECUTION_REAPER_PENDING_MAX_SECONDS, default 30 min).
 _REAPER_INTERVAL_SECONDS: int = 900
 
-# Beat schedule — Phase 7 solver license sweep (D-25) + execution reaper.
+# Beat schedule — execution reaper + unsent contact messages.
 # Static fallback -- also works alongside sqlalchemy_celery_beat DB-backed schedules.
 celery_app.conf.beat_schedule = {
-    # Phase 7.4 / D-07 / HEX-09 — daily sweep of /etc/jaot/hexaly.lic.
-    # Logs the days left. The alert does not depend on this run: the worker that
-    # gets it does not mount the licence, and the Hexaly worker reports its own.
-    "hexaly-platform-license-expiry-sweep": {
-        "task": "hexaly_platform_license_expiry_sweep",
-        "schedule": _DAILY_SECONDS,
-        "options": {"queue": _GENERIC_QUEUE},
-    },
     # W1/F-01 + D-36 — settle stale pending/running rows so history stops
     # claiming they are still going: ModelExecutions, and the TriggerRuns whose
     # 'pending' blocks their own cron schedule (app/tasks/execution_reaper.py).

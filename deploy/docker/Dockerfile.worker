@@ -41,10 +41,8 @@ COPY --chown=jaot:jaot app/ ./app/
 # (Apache-2.0) and other third-party binaries, so Apache-2.0 §4 attribution must
 # travel with any distributed image.
 COPY --chown=jaot:jaot LICENSE NOTICE THIRD_PARTY_LICENSES ./
-# Operator helper scripts (e.g. replay-daily-task.sh). The deploy runbook
-# invokes these via `docker exec ... bash /opt/jaot/deploy/scripts/...` and the
-# replay command may target a worker container, so ship them at that exact path
-# to keep container + runbook consistent (IN-03).
+# Operator helper scripts (fire_queue_backlog_test.py), run with `docker exec` at the
+# same path they have on the host.
 COPY --chown=jaot:jaot deploy/scripts/ /opt/jaot/deploy/scripts/
 
 # Pre-download sentence-transformers model — read-only fs at runtime blocks the download.

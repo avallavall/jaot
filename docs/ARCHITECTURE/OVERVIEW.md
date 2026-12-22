@@ -166,13 +166,13 @@ registered, so keep the two in step.
 | `app.tasks.contact_tasks` | Public contact-form SMTP delivery, and the sweep that requeues messages saved while the broker was down |
 | `app.tasks.cron_tasks` | `cron_fire_task`: fires a trigger at each tick of its cron schedule |
 | `app.tasks.execution_reaper` | Settles stale executions, trigger runs and solver comparisons that no worker will finish |
-| `app.tasks.hexaly_platform_license_expiry` | Hexaly platform-licence expiry sweep |
+| `app.tasks.hexaly_platform_license_expiry` | Not a task module. Importing it registers the metric with the days the Hexaly licence has left, which only the worker that mounts the licence reports |
 | `app.tasks.solver_ports` | Not a task module. Importing it registers the host-side implementations of the solver domain's ports (D-16). This entry is the worker's registration point — drop it and every solve fails at its first port use |
 
 Beat is DB-backed (`sqlalchemy_celery_beat.schedulers:DatabaseScheduler`), so
-schedules survive a restart and are editable at runtime. Three entries are
-static, in `beat_schedule`: the Hexaly licence sweep (daily), and the reaper and
-the contact-message requeue (every 15 minutes). Trigger cron schedules are rows
+schedules survive a restart and are editable at runtime. Two entries are
+static, in `beat_schedule`: the reaper and the contact-message requeue (every 15
+minutes). Trigger cron schedules are rows
 added at runtime.
 
 ## Architecture Decision Records

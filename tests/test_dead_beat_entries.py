@@ -25,6 +25,7 @@ _ROWS = (
     "process-scheduled-withdrawals",
     "run-balance-reconciliation",
     "send-due-onboarding-emails",
+    "hexaly-platform-license-expiry-sweep",
     "requeue-unqueued-contact-messages",
     "cron_trigger_trg_keep",
 )
@@ -126,3 +127,51 @@ def test_only_the_onboarding_sweep_entry_is_removed(db_session: Session) -> None
 
     # A second run finds nothing left to remove.
     assert module.delete_dead_beat_entries(db_session.connection()) == 0
+
+
+_HEXALY_MIGRATION = (
+    Path(__file__).resolve().parents[1] / "infra/alembic/versions/20261222_drop_hexaly_beat.py"
+)
+
+
+def test_only_the_hexaly_sweep_entry_is_removed(db_session: Session) -> None:
+    """The generic worker ran it every day and had no licence to read."""
+    from sqlalchemy_celery_beat.models import CrontabSchedule, PeriodicTask
+
+    spec = importlib.util.spec_from_file_location("drop_hexaly_beat", _HEXALY_MIGRATION)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    daily = CrontabSchedule(minute="0", hour="0", timezone="UTC")
+    db_session.add(daily)
+    db_session.flush()
+    for name, task in [
+        ("hexaly-platform-license-expiry-sweep", "hexaly_platform_license_expiry_sweep"),
+        ("requeue-unqueued-contact-messages", "requeue_unqueued_contact_messages"),
+        ("cron_trigger_trg_keep", "app.tasks.cron_tasks.cron_fire_task"),
+    ]:
+        db_session.add(
+            PeriodicTask(
+                name=name, task=task, schedule_model=daily, args=json.dumps([]), enabled=True
+            )
+        )
+    db_session.commit()
+
+    removed = module.delete_dead_beat_entries(db_session.connection())
+    db_session.commit()
+
+    assert removed == 1
+    left = {name for (name,) in db_session.query(PeriodicTask.name)}
+    assert left >= {"requeue-unqueued-contact-messages", "cron_trigger_trg_keep"}
+    assert "hexaly-platform-license-expiry-sweep" not in left
+
+
+def test_every_static_beat_entry_is_a_task_that_exists() -> None:
+    """The other half: an entry whose task was deleted fails once per tick, for ever."""
+    from app.shared.core.celery_app import celery_app
+    from app.tasks.contact_tasks import requeue_unqueued_contact_messages
+    from app.tasks.execution_reaper import reap_stale_executions_task
+
+    scheduled = {entry["task"] for entry in celery_app.conf.beat_schedule.values()}
+
+    assert scheduled == {reap_stale_executions_task.name, requeue_unqueued_contact_messages.name}

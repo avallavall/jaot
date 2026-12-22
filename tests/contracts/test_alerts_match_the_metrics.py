@@ -179,12 +179,3 @@ class TestHexalyLicence:
 
     def test_no_licence_is_no_series(self, licence: Path) -> None:
         assert self._samples() == []
-
-    def test_the_daily_task_does_not_invent_one(self, licence: Path) -> None:
-        """It reported -1 wherever there is no Hexaly, which is an alert for ever."""
-        gauge = hexaly_platform_license_expiry.HEXALY_LICENSE_DAYS_REMAINING
-
-        result = hexaly_platform_license_expiry.hexaly_platform_license_expiry_impl()
-
-        assert result == {"days_remaining": -1, "fingerprint": None}
-        assert [s for family in gauge.collect() for s in family.samples] == []

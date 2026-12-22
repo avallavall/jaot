@@ -38,19 +38,6 @@ SOLVER_AUTO_ROUTE_DECISIONS = Counter(
     labelnames=["solver_used", "reason"],
 )
 
-# Hexaly platform license expiry (Phase 7.4 / D-07 / HEX-09)
-#
-# Cardinality is bounded by a single label (license_fingerprint = sha256[:8]
-# of the .lic plaintext). In production the series comes from
-# HexalyLicenseCollector, on the one worker that mounts the licence.
-
-HEXALY_LICENSE_DAYS_REMAINING = Gauge(
-    "jaot_hexaly_platform_license_days_remaining",
-    "Days until the platform Hexaly license expires (-1 if unknown/unparseable)",
-    labelnames=["license_fingerprint"],
-    multiprocess_mode="livemostrecent",
-)
-
 # LLM metrics
 #
 # Track upstream LLM failures separately from generic HTTP metrics so the

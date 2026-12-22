@@ -2,7 +2,7 @@
 
 Phase 7.4 / D-10 / HEX-08: extracted from the deleted ``app/services/license_crypto.py``.
 ``HexalyAdapter`` (this package) and ``app/tasks/hexaly_platform_license_expiry.py``
-(Celery beat sweep) are the only callers.
+(the Prometheus collector) are the only callers.
 
 This module is intentionally crypto-free — Fernet encryption was BYOL-specific
 and is removed in Plan 09. The ``.lic`` file is read as plaintext bytes from
